@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, announcementApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,7 +30,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Popover, PopoverTrigger, PopoverContent,
@@ -50,12 +50,13 @@ import {
   Activity, Gauge, MapPin, Calendar, Phone, Building2, TrendingUp,
   Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
   Bell, Edit, Railway, Timer, Trash2 as TrashIcon,
+  Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'my-reports' | 'profile';
-type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'users' | 'export';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'announcements' | 'my-reports' | 'profile';
+type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export';
 
 interface FootPlateReport {
   id: string;
@@ -136,6 +137,15 @@ interface RecentActivity {
   timestamp: string;
   meta?: Record<string, unknown>;
   userName?: string;
+}
+
+interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  priority: 'high' | 'medium' | 'low';
+  createdAt: string;
+  createdBy?: string;
 }
 
 // ==================== UTILITIES ====================
@@ -729,9 +739,9 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
   );
 }
 
-// ==================== TASK 6: STAT CARD COMPONENT ====================
-function StatCard({ label, value, icon, color, index }: {
-  label: string; value: number | string; icon: React.ReactNode; color: string; index?: number;
+// ==================== TASK 6: STAT CARD COMPONENT (ENHANCED) ====================
+function StatCard({ label, value, icon, color, index, trend }: {
+  label: string; value: number | string; icon: React.ReactNode; color: string; index?: number; trend?: 'up' | 'down' | null;
 }) {
   const borderMap: Record<string, string> = {
     green: 'border-t-green-500',
@@ -740,26 +750,47 @@ function StatCard({ label, value, icon, color, index }: {
     purple: 'border-t-purple-500',
     red: 'border-t-red-500',
   };
+  const bgGradientMap: Record<string, string> = {
+    green: 'from-green-500/10 to-green-500/5',
+    amber: 'from-amber-500/10 to-amber-500/5',
+    primary: 'from-primary/10 to-primary/5',
+    purple: 'from-purple-500/10 to-purple-500/5',
+    red: 'from-red-500/10 to-red-500/5',
+  };
+  const iconBgMap: Record<string, string> = {
+    green: 'bg-gradient-to-br from-green-500/20 to-green-600/10 dark:from-green-400/20 dark:to-green-500/10',
+    amber: 'bg-gradient-to-br from-amber-500/20 to-amber-600/10 dark:from-amber-400/20 dark:to-amber-500/10',
+    primary: 'bg-gradient-to-br from-primary/20 to-green-700/10 dark:from-primary/20 dark:to-green-600/10',
+    purple: 'bg-gradient-to-br from-purple-500/20 to-purple-600/10 dark:from-purple-400/20 dark:to-purple-500/10',
+    red: 'bg-gradient-to-br from-red-500/20 to-red-600/10 dark:from-red-400/20 dark:to-red-500/10',
+  };
   const borderColor = borderMap[color] || 'border-t-primary';
+  const bgGradient = bgGradientMap[color] || 'from-primary/10 to-primary/5';
+  const iconBg = iconBgMap[color] || iconBgMap.primary;
 
   return (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: (index || 0) * 0.08 }}>
-      <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-t-4 ${borderColor} group`}>
-        <CardContent className="pt-6">
+      <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-t-4 ${borderColor} group relative overflow-hidden`}>
+        <div className={`absolute inset-0 bg-gradient-to-br ${bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
+        <CardContent className="pt-6 relative">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground">{label}</p>
-              <motion.p
-                className="text-2xl font-bold text-primary mt-1"
-                key={String(value)}
-                initial={{ scale: 1.05 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.3 }}
-              >
-                {value}
-              </motion.p>
+              <div className="flex items-center gap-1.5">
+                <motion.p
+                  className="text-2xl font-bold text-primary mt-1"
+                  key={String(value)}
+                  initial={{ scale: 1.05 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {value}
+                </motion.p>
+                {trend === 'up' && <ArrowUpRight className="h-4 w-4 text-green-500 mt-1.5" />}
+                {trend === 'down' && <ArrowDownRight className="h-4 w-4 text-red-500 mt-1.5" />}
+              </div>
             </div>
-            <div className="w-11 h-11 rounded-full bg-muted/80 group-hover:bg-primary/10 flex items-center justify-center transition-colors">
+            <div className={`w-11 h-11 rounded-xl ${iconBg} flex items-center justify-center transition-all duration-200 group-hover:scale-110`}>
               {icon}
             </div>
           </div>
@@ -778,13 +809,24 @@ function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
     fromTime: toLocalDateTimeString(new Date()), toTime: '', signalCheck: 'normal',
   });
   const [loading, setLoading] = useState(false);
+  const firstInputRef = React.useRef<HTMLInputElement>(null);
   const updateField = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+  const resetForm = () => {
+    setForm({
+      reportingTime: toLocalDateTimeString(new Date()),
+      crewName: '', nominatedType: 'nominated', gradation: '', trainType: 'goods',
+      trainNo: '', locoNo: '', section: '', fromStation: '', toStation: '',
+      fromTime: toLocalDateTimeString(new Date()), toTime: '', signalCheck: 'normal',
+    });
+    toast.info('Form has been reset');
+  };
   const calcAvailableTime = () => {
     if (!form.fromTime || !form.toTime) return null;
     const diff = new Date(form.toTime).getTime() - new Date(form.fromTime).getTime();
     if (diff <= 0) return null;
     return `${Math.floor(diff / 3600000)}h ${Math.floor((diff % 3600000) / 60000)}m`;
   };
+  useEffect(() => { setTimeout(() => firstInputRef.current?.focus(), 100); }, []);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.crewName || !form.trainNo || !form.locoNo || !form.section || !form.fromStation || !form.toStation || !form.fromTime) { toast.error('Please fill all required fields'); return; }
@@ -799,34 +841,58 @@ function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
   const availableTime = calcAvailableTime();
   return (
     <motion.div {...fadeIn}>
-      <Card>
+      <Card className="border-l-4 border-l-primary">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg"><ClipboardList className="h-5 w-5 text-primary" />New Foot Plate Report</CardTitle>
           <CardDescription>Fill in the foot plate inspection details</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2"><Label>Reporting Time *</Label><Input type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} /></div>
-              <div className="space-y-2"><Label>Crew Name *</Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} /></div>
-              <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
-              <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} /></div>
-              <div className="space-y-2"><Label>Train Type</Label><Select value={form.trainType} onValueChange={(v) => updateField('trainType', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goods">Goods</SelectItem><SelectItem value="pass">Passenger</SelectItem></SelectContent></Select></div>
-              <div className="space-y-2"><Label>Train Number *</Label><Input placeholder="e.g. 12345" value={form.trainNo} onChange={(e) => updateField('trainNo', e.target.value)} /></div>
-              <div className="space-y-2"><Label>Loco Number *</Label><Input placeholder="e.g. WAG-9-12345" value={form.locoNo} onChange={(e) => updateField('locoNo', e.target.value)} /></div>
-              <div className="space-y-2"><Label>Section *</Label><Input placeholder="e.g. NDLS-CNB" value={form.section} onChange={(e) => updateField('section', e.target.value)} /></div>
-              <div className="space-y-2"><Label>From Station *</Label><Input placeholder="Origin station" value={form.fromStation} onChange={(e) => updateField('fromStation', e.target.value)} /></div>
-              <div className="space-y-2"><Label>To Station *</Label><Input placeholder="Destination station" value={form.toStation} onChange={(e) => updateField('toStation', e.target.value)} /></div>
-              <div className="space-y-2"><Label>From Time *</Label><Input type="datetime-local" value={form.fromTime} onChange={(e) => updateField('fromTime', e.target.value)} /></div>
-              <div className="space-y-2"><Label>To Time</Label><Input type="datetime-local" value={form.toTime} onChange={(e) => updateField('toTime', e.target.value)} /></div>
-              <div className="space-y-2"><Label>Signal Check</Label><Select value={form.signalCheck} onValueChange={(v) => updateField('signalCheck', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="abnormal">Abnormal</SelectItem><SelectItem value="not_checked">Not Checked</SelectItem></SelectContent></Select></div>
-              {availableTime && (
-                <div className="space-y-2"><Label>Available Time</Label>
-                  <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md text-green-800 dark:text-green-300 text-sm font-medium"><Clock className="h-4 w-4" />{availableTime}</div>
-                </div>
-              )}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Clock className="h-4 w-4" />Inspection Details</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Reporting Time *</Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} /></div>
+                <div className="space-y-2"><Label>Crew Name *</Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} /></div>
+                <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} /></div>
+              </div>
             </div>
-            <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+            <Separator />
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Train className="h-4 w-4" />Train Information</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Train Type</Label><Select value={form.trainType} onValueChange={(v) => updateField('trainType', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goods">Goods</SelectItem><SelectItem value="pass">Passenger</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Train Number *</Label><Input placeholder="e.g. 12345" value={form.trainNo} onChange={(e) => updateField('trainNo', e.target.value)} /></div>
+                <div className="space-y-2"><Label>Loco Number *</Label><Input placeholder="e.g. WAG-9-12345" value={form.locoNo} onChange={(e) => updateField('locoNo', e.target.value)} /></div>
+              </div>
+            </div>
+            <Separator />
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><MapPin className="h-4 w-4" />Route &amp; Schedule</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Section *</Label><Input placeholder="e.g. NDLS-CNB" value={form.section} onChange={(e) => updateField('section', e.target.value)} /></div>
+                <div className="space-y-2"><Label>From Station *</Label><Input placeholder="Origin station" value={form.fromStation} onChange={(e) => updateField('fromStation', e.target.value)} /></div>
+                <div className="space-y-2"><Label>To Station *</Label><Input placeholder="Destination station" value={form.toStation} onChange={(e) => updateField('toStation', e.target.value)} /></div>
+                <div className="space-y-2"><Label>From Time *</Label><Input type="datetime-local" value={form.fromTime} onChange={(e) => updateField('fromTime', e.target.value)} /></div>
+                <div className="space-y-2"><Label>To Time</Label><Input type="datetime-local" value={form.toTime} onChange={(e) => updateField('toTime', e.target.value)} /></div>
+                {availableTime && (
+                  <div className="space-y-2"><Label>Available Time</Label>
+                    <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md text-green-800 dark:text-green-300 text-sm font-medium"><Clock className="h-4 w-4" />{availableTime}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <Separator />
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Activity className="h-4 w-4" />Signal Check</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Signal Check</Label><Select value={form.signalCheck} onValueChange={(v) => updateField('signalCheck', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="abnormal">Abnormal</SelectItem><SelectItem value="not_checked">Not Checked</SelectItem></SelectContent></Select></div>
+              </div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
+            </div>
           </form>
         </CardContent>
       </Card>
@@ -844,7 +910,19 @@ function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
     runningRoomInspection: false, cvvrs: false, overspeed: false, remarks: '',
   });
   const [loading, setLoading] = useState(false);
+  const firstInputRef = React.useRef<HTMLInputElement>(null);
+  useEffect(() => { setTimeout(() => firstInputRef.current?.focus(), 100); }, []);
   const toggleCheck = (field: string) => setForm((f) => ({ ...f, [field]: !f[field as keyof typeof f] }));
+  const resetForm = () => {
+    setForm({
+      date: toDateString(new Date()),
+      cug: false, ba: false, callOut: false, whistlingCheck: false, speedCheck: false,
+      securingLoad: false, shunting: false, automaticSignal: false,
+      unauthorizedPerson: false, rsValveHandling: false, bagPacking: false,
+      runningRoomInspection: false, cvvrs: false, overspeed: false, remarks: '',
+    });
+    toast.info('Form has been reset');
+  };
   const checks: Array<{ key: string; label: string }> = [
     { key: 'cug', label: 'CUG (Communication)' }, { key: 'ba', label: 'BA (First Aid Box)' },
     { key: 'callOut', label: 'Call Out Procedure' }, { key: 'whistlingCheck', label: 'Whistling Rules' },
@@ -862,16 +940,22 @@ function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
   };
   return (
     <motion.div {...fadeIn}>
-      <Card>
+      <Card className="border-l-4 border-l-primary">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg"><Shield className="h-5 w-5 text-primary" />New Ambush Report</CardTitle>
           <CardDescription>Fill in the ambush inspection checklist</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-2"><Label>Date *</Label><Input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></div>
-            <div className="space-y-1">
-              <Label className="text-sm font-medium mb-3 block">Inspection Checklist</Label>
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Calendar className="h-4 w-4" />Schedule</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Date *</Label><Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></div>
+              </div>
+            </div>
+            <Separator />
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Inspection Checklist</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {checks.map((check) => (
                   <div key={check.key} className={`flex items-center justify-between rounded-lg border px-4 py-3 transition-colors ${form[check.key as keyof typeof form] ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-card border-border'}`}>
@@ -881,8 +965,15 @@ function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
                 ))}
               </div>
             </div>
-            <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} /></div>
-            <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+            <Separator />
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><FileText className="h-4 w-4" />Additional Notes</h4>
+              <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} /></div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
+            </div>
           </form>
         </CardContent>
       </Card>
@@ -929,13 +1020,32 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
     });
   }, [reports, searchQuery, type]);
 
-  if (loading) return <div className="space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>;
+  if (loading) return (
+    <div className="space-y-3">
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-3/4" />
+      <div className="skeleton-shimmer h-10 w-5/6" />
+    </div>
+  );
   if (!reports || reports.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground">
-        <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-4"><Inbox className="h-8 w-8 opacity-40" /></div>
-        <p className="font-medium">No reports found</p>
-        <p className="text-sm mt-1">Reports will appear here once submitted</p>
+      <div className="text-center py-16">
+        <div className="relative w-24 h-24 mx-auto mb-4">
+          <div className="absolute inset-0 rounded-full bg-primary/5" />
+          <div className="absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
+            <Inbox className="h-10 w-10 text-primary/30" />
+          </div>
+        </div>
+        <div className="flex items-center justify-center gap-1 mb-1">
+          <FileText className="h-4 w-4 text-muted-foreground/50" />
+          <p className="font-medium text-muted-foreground">No reports found</p>
+        </div>
+        <p className="text-sm text-muted-foreground/70 mt-1">Start your inspection journey by submitting your first report</p>
+        <Button variant="outline" size="sm" className="mt-4 gap-1.5" disabled>
+          <Plus className="h-3.5 w-3.5" />Submit Your First Report
+        </Button>
       </div>
     );
   }
@@ -1137,15 +1247,25 @@ function CLIDashboard() {
     { id: 'overview', label: 'Overview', icon: <HomeIcon className="h-4 w-4" /> },
     { id: 'foot-plate', label: 'Foot Plate Report', icon: <ClipboardList className="h-4 w-4" /> },
     { id: 'ambush', label: 'Ambush Report', icon: <Shield className="h-4 w-4" /> },
+    { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
   ];
+  const tabDescriptions: Record<string, string> = {
+    overview: 'View your inspection summary and recent activity',
+    'foot-plate': 'Submit a new foot plate inspection report',
+    ambush: 'Fill out the ambush inspection checklist',
+    announcements: 'Stay updated with the latest bulletins and notices',
+    'my-reports': 'View and manage all your submitted reports',
+    profile: 'Manage your profile information and settings',
+  };
   const handleSuccess = () => { setRefreshKey((k) => k + 1); setActiveTab('my-reports'); };
   const renderContent = () => {
     switch (activeTab) {
       case 'overview': return <CLIOverview userId={user?.id || ''} />;
       case 'foot-plate': return <FootPlateForm onSuccess={handleSuccess} />;
       case 'ambush': return <AmbushForm onSuccess={handleSuccess} />;
+      case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'profile': return <ProfilePage />;
     }
@@ -1155,10 +1275,38 @@ function CLIDashboard() {
       <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-5xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
-          <div className="mb-6"><h2 className="text-xl md:text-2xl font-bold text-foreground">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2></div>
+          <div className="mb-6">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
+              <span>Dashboard</span>
+              <ChevronRightIcon className="h-3 w-3" />
+              <span className="text-foreground font-medium">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl md:text-2xl font-bold text-foreground">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2>
+                <p className="text-sm text-muted-foreground mt-0.5">{tabDescriptions[activeTab] || ''}</p>
+              </div>
+              {activeTab === 'my-reports' && (
+                <Button size="sm" className="gap-1.5" onClick={() => setActiveTab('foot-plate')}><Plus className="h-3.5 w-3.5" />New Report</Button>
+              )}
+            </div>
+          </div>
           <AnimatePresence mode="wait"><div key={refreshKey + activeTab}>{renderContent()}</div></AnimatePresence>
         </div>
-        <footer className="mt-auto py-4 text-center text-xs text-muted-foreground border-t">&copy; {new Date().getFullYear()} CLI Work Monitoring System — Indian Railways</footer>
+        <footer className="mt-auto">
+          <div className="h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
+          <div className="py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4">
+              <span className="hover:text-foreground cursor-pointer transition-colors">Privacy Policy</span>
+              <span className="hover:text-foreground cursor-pointer transition-colors">Help</span>
+              <span className="hover:text-foreground cursor-pointer transition-colors">Contact</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-green-500" />Last sync: just now</span>
+              <span>&copy; {new Date().getFullYear()} CLI Work Monitoring System</span>
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
   );
@@ -1172,6 +1320,7 @@ function CLIOverview({ userId }: { userId: string }) {
   const [allAm, setAllAm] = useState<AmbushReport[]>([]);
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [loading, setLoading] = useState(true);
+  const { user } = useAuthStore();
 
   useEffect(() => {
     const load = async () => {
@@ -1190,7 +1339,18 @@ function CLIOverview({ userId }: { userId: string }) {
     load();
   }, [userId]);
 
-  if (loading) return <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
+  const greeting = useMemo(() => {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good Morning';
+    if (h < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }, []);
+
+  const currentDateTime = useMemo(() => {
+    return new Date().toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }, []);
+
+  if (loading) return <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{[1, 2, 3].map((i) => <div key={i} className="skeleton-shimmer h-28" />)}</div>;
 
   const today = new Date().toISOString().split('T')[0];
   const todayFp = fpReports.filter((r) => r.reportingTime.startsWith(today)).length;
@@ -1214,21 +1374,79 @@ function CLIOverview({ userId }: { userId: string }) {
     }),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
+  const initials = user?.name?.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'C';
+
   return (
     <div className="space-y-6">
+      {/* Welcome Banner with gradient, pattern overlay, greeting */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <Card className="bg-gradient-to-r from-primary to-green-700 text-primary-foreground border-0">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center text-2xl font-bold">{useAuthStore.getState().user?.name?.charAt(0)?.toUpperCase() || 'C'}</div>
-              <div>
-                <h3 className="text-xl font-bold">Welcome, {useAuthStore.getState().user?.name || 'Inspector'}!</h3>
-                <p className="text-sm opacity-80 mt-1">{useAuthStore.getState().user?.employeeId} &bull; {useAuthStore.getState().user?.hq || 'HQ'}</p>
+        <Card className="bg-gradient-to-r from-primary to-green-700 text-primary-foreground border-0 relative overflow-hidden">
+          <div className="absolute inset-0 opacity-10"
+            style={{
+              backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.1) 10px, rgba(255,255,255,0.1) 20px)`,
+            }}
+          />
+          <CardContent className="pt-6 pb-6 relative">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <motion.div
+                className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-2xl font-bold shadow-lg"
+                initial={{ scale: 0.8, rotate: -5 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
+              >
+                {initials}
+              </motion.div>
+              <div className="flex-1">
+                <p className="text-sm opacity-80">{greeting} &#x1F44B;</p>
+                <h3 className="text-xl font-bold">Welcome, {user?.name || 'Inspector'}!</h3>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-sm opacity-80">
+                  <span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5" />{user?.employeeId}</span>
+                  {user?.hq && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{user.hq}</span>}
+                </div>
+              </div>
+              <div className="hidden sm:block text-right">
+                <p className="text-xs opacity-70">{currentDateTime}</p>
               </div>
             </div>
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* Quick Actions Panel */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.15 }}>
+          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-green-300 dark:border-green-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-green-50/50 to-transparent dark:from-green-950/20 dark:to-transparent">
+            <CardContent className="pt-6 pb-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                  <ClipboardList className="h-6 w-6 text-green-600 dark:text-green-400 group-hover:text-primary-foreground" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-sm">New Foot Plate Report</p>
+                  <p className="text-xs text-muted-foreground">Submit a foot plate inspection</p>
+                </div>
+                <ChevronRightIcon className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.25 }}>
+          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-amber-300 dark:border-amber-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-amber-50/50 to-transparent dark:from-amber-950/20 dark:to-transparent">
+            <CardContent className="pt-6 pb-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                  <Shield className="h-6 w-6 text-amber-600 dark:text-amber-400 group-hover:text-primary-foreground" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-sm">New Ambush Report</p>
+                  <p className="text-xs text-muted-foreground">Fill out ambush checklist</p>
+                </div>
+                <ChevronRightIcon className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
 
       {hasReports && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
@@ -1262,7 +1480,7 @@ function CLIOverview({ userId }: { userId: string }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} />
         <StatCard label="Today's Ambush" value={todayAm} icon={<Shield className="h-6 w-6 text-amber-600" />} color="amber" index={1} />
-        <StatCard label="Total Reports" value={allFp.length + allAm.length} icon={<FileText className="h-6 w-6 text-primary" />} color="primary" index={2} />
+        <StatCard label="Total Reports" value={allFp.length + allAm.length} icon={<FileText className="h-6 w-6 text-primary" />} color="primary" index={2} trend={weekFp + weekAm > 0 ? 'up' : null} />
       </div>
 
       {/* TASK 7: Recent Inspections Section */}
@@ -1587,14 +1805,24 @@ function AdminDashboard() {
     { id: 'overview', label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'cli-performance', label: 'CLI Performance', icon: <TrendingUp className="h-4 w-4" /> },
     { id: 'reports', label: 'Reports', icon: <FileText className="h-4 w-4" /> },
+    { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
   ];
+  const tabDescriptions: Record<string, string> = {
+    overview: 'System-wide statistics and performance metrics',
+    'cli-performance': 'Track individual CLI inspection performance',
+    reports: 'View and manage all inspection reports',
+    announcements: 'Create and manage system announcements',
+    users: 'Manage CLI user accounts and permissions',
+    export: 'Export report data as CSV or PDF',
+  };
   const renderContent = () => {
     switch (activeTab) {
       case 'overview': return <AdminOverview />;
       case 'cli-performance': return <CLIPerformance />;
       case 'reports': return <AdminReports />;
+      case 'announcements': return <AnnouncementsPanel isAdmin={true} />;
       case 'users': return <UsersManagement />;
       case 'export': return <ExportData />;
     }
@@ -1604,10 +1832,38 @@ function AdminDashboard() {
       <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
-          <div className="mb-6"><h2 className="text-xl md:text-2xl font-bold">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2></div>
+          <div className="mb-6">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
+              <span>Dashboard</span>
+              <ChevronRightIcon className="h-3 w-3" />
+              <span className="text-foreground font-medium">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl md:text-2xl font-bold">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2>
+                <p className="text-sm text-muted-foreground mt-0.5">{tabDescriptions[activeTab] || ''}</p>
+              </div>
+              {activeTab === 'announcements' && (
+                <Button size="sm" className="gap-1.5" onClick={() => toast.info('Use the Create button in the panel below')}><Plus className="h-3.5 w-3.5" />New Announcement</Button>
+              )}
+            </div>
+          </div>
           <AnimatePresence mode="wait"><div key={activeTab}>{renderContent()}</div></AnimatePresence>
         </div>
-        <footer className="mt-auto py-4 text-center text-xs text-muted-foreground border-t">&copy; {new Date().getFullYear()} CLI Work Monitoring System — Indian Railways</footer>
+        <footer className="mt-auto">
+          <div className="h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
+          <div className="py-4 px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4">
+              <span className="hover:text-foreground cursor-pointer transition-colors">Privacy Policy</span>
+              <span className="hover:text-foreground cursor-pointer transition-colors">Help</span>
+              <span className="hover:text-foreground cursor-pointer transition-colors">Contact</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-green-500" />Last sync: just now</span>
+              <span>&copy; {new Date().getFullYear()} CLI Work Monitoring System</span>
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
   );
@@ -1849,7 +2105,246 @@ function AdminOverview() {
           </Card>
         </motion.div>
       )}
+
+      {/* Insights Widget */}
+      {hasData && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
+          <Card className="hover:shadow-md transition-shadow">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2"><Zap className="h-4 w-4 text-amber-500" />Insights</CardTitle>
+              <CardDescription>Key performance indicators derived from your data</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <InsightCard
+                  label="Most Active CLI"
+                  value={(() => {
+                    const sorted = [...data.cliPerformance].sort((a, b) => b.totalReports - a.totalReports);
+                    return sorted[0] ? sorted[0].name : 'N/A';
+                  })()}
+                  icon={<TrendingUp className="h-5 w-5 text-green-600" />}
+                  color="green"
+                />
+                <InsightCard
+                  label="Busiest Section"
+                  value={(() => {
+                    const sorted = [...data.sectionStats].sort((a, b) => b.count - a.count);
+                    return sorted[0] ? sorted[0].section : 'N/A';
+                  })()}
+                  icon={<MapPin className="h-5 w-5 text-amber-600" />}
+                  color="amber"
+                />
+                <InsightCard
+                  label="Avg Reports/CLI"
+                  value={summary.totalCLIs > 0 ? (summary.totalReports / summary.totalCLIs).toFixed(1) : '0'}
+                  icon={<BarChart3 className="h-5 w-5 text-primary" />}
+                  color="primary"
+                />
+                <InsightCard
+                  label="Compliance Rate"
+                  value={(() => {
+                    const stats = data.ambushCheckStats;
+                    const total = stats?.total || 0;
+                    if (total === 0) return 'N/A';
+                    const passKeys = ['cug', 'ba', 'callOut', 'whistling', 'speedCheck', 'securingLoad', 'shunting', 'autoSignal', 'cvvrs'];
+                    let totalPass = 0;
+                    let totalChecks = 0;
+                    passKeys.forEach((k) => {
+                      if (stats[k] !== undefined) { totalPass += stats[k]; totalChecks += total; }
+                    });
+                    return totalChecks > 0 ? `${Math.round((totalPass / totalChecks) * 100)}%` : 'N/A';
+                  })()}
+                  icon={<CheckCircle2 className="h-5 w-5 text-purple-600" />}
+                  color="purple"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
     </div>
+  );
+}
+
+// ==================== INSIGHT CARD COMPONENT ====================
+function InsightCard({ label, value, icon, color }: {
+  label: string; value: string; icon: React.ReactNode; color: string;
+}) {
+  const colorMap: Record<string, string> = {
+    green: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800',
+    amber: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800',
+    primary: 'bg-primary/5 dark:bg-primary/10 border-primary/20',
+    purple: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800',
+  };
+  return (
+    <div className={`p-3 rounded-lg border ${colorMap[color] || colorMap.primary}`}>
+      <div className="flex items-center gap-2 mb-1.5">
+        {icon}
+        <span className="text-xs text-muted-foreground">{label}</span>
+      </div>
+      <p className="text-sm font-bold truncate">{value}</p>
+    </div>
+  );
+}
+
+// ==================== ANNOUNCEMENTS PANEL ====================
+function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({ title: '', content: '', priority: 'medium' as 'high' | 'medium' | 'low' });
+  const [creating, setCreating] = useState(false);
+
+  const fetchAnnouncements = useCallback(async () => {
+    setLoading(true);
+    try {
+      const token = (() => { if (typeof window === 'undefined') return ''; const s = localStorage.getItem('cli-auth-storage'); if (s) { try { return JSON.parse(s)?.state?.token || ''; } catch { return ''; } } return ''; })();
+      const res = await fetch('/api/announcements', { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) {
+        const data = await res.json() as { announcements: Announcement[] };
+        setAnnouncements(data.announcements || []);
+      } else {
+        setAnnouncements([]);
+      }
+    } catch {
+      setAnnouncements([]);
+    }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { fetchAnnouncements(); }, [fetchAnnouncements]);
+
+  const handleCreate = async () => {
+    if (!createForm.title || !createForm.content) { toast.error('Title and content are required'); return; }
+    setCreating(true);
+    try {
+      const token = (() => { const s = localStorage.getItem('cli-auth-storage'); if (s) { try { return JSON.parse(s)?.state?.token || ''; } catch { return ''; } } return ''; })();
+      const res = await fetch('/api/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(createForm),
+      });
+      if (res.ok) {
+        toast.success('Announcement created successfully!');
+        setCreateOpen(false);
+        setCreateForm({ title: '', content: '', priority: 'medium' });
+        fetchAnnouncements();
+      } else {
+        const data = await res.json() as { error?: string };
+        toast.error(data.error || 'Failed to create announcement');
+      }
+    } catch { toast.error('Failed to create announcement'); }
+    finally { setCreating(false); }
+  };
+
+  const priorityBadge = (priority: string) => {
+    const map: Record<string, { label: string; className: string }> = {
+      high: { label: 'High', className: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800' },
+      medium: { label: 'Medium', className: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800' },
+      low: { label: 'Low', className: 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800' },
+    };
+    const info = map[priority] || map.medium;
+    return <Badge variant="outline" className={info.className}>{info.label}</Badge>;
+  };
+
+  return (
+    <motion.div {...fadeIn}>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Bell className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg">Announcements</CardTitle>
+            </div>
+            {isAdmin && (
+              <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />Create</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Create Announcement</DialogTitle>
+                    <DialogDescription>Post a new bulletin for all CLI inspectors</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-2">
+                    <div className="space-y-2">
+                      <Label>Title</Label>
+                      <Input placeholder="Announcement title" value={createForm.title} onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Content</Label>
+                      <Textarea placeholder="Write your announcement here..." value={createForm.content} onChange={(e) => setCreateForm((f) => ({ ...f, content: e.target.value }))} rows={4} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Priority</Label>
+                      <Select value={createForm.priority} onValueChange={(v) => setCreateForm((f) => ({ ...f, priority: v as 'high' | 'medium' | 'low' }))}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="high">High</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="low">Low</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCreate} disabled={creating}>{creating ? 'Creating...' : 'Create Announcement'}</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+          <CardDescription>{isAdmin ? 'Create and manage system-wide announcements' : 'Stay updated with the latest bulletins and notices'}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="space-y-3">
+              <div className="skeleton-shimmer h-20 w-full" />
+              <div className="skeleton-shimmer h-20 w-3/4" />
+              <div className="skeleton-shimmer h-20 w-5/6" />
+            </div>
+          ) : announcements.length === 0 ? (
+            <div className="text-center py-16">
+              <div className="relative w-24 h-24 mx-auto mb-4">
+                <div className="absolute inset-0 rounded-full bg-amber-500/5" />
+                <div className="absolute inset-2 rounded-full bg-amber-500/10 flex items-center justify-center">
+                  <Megaphone className="h-10 w-10 text-amber-500/30" />
+                </div>
+              </div>
+              <p className="font-medium text-muted-foreground">No announcements yet</p>
+              <p className="text-sm text-muted-foreground/70 mt-1">{isAdmin ? 'Create your first announcement to keep the team informed' : 'Check back later for updates from your administrator'}</p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-96 overflow-y-auto">
+              {announcements.map((a) => (
+                <motion.div
+                  key={a.id}
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="p-4 rounded-lg border hover:bg-muted/30 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="text-sm font-semibold truncate">{a.title}</h4>
+                        {priorityBadge(a.priority)}
+                      </div>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{a.content}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground/60">
+                    <Clock className="h-3 w-3" />
+                    <span>{formatRelativeTime(a.createdAt)}</span>
+                    {a.createdBy && <span>&bull; by {a.createdBy}</span>}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 

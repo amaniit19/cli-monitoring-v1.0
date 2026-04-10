@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
         phone: user.phone,
         role: user.role,
         hq: user.hq,
+        createdAt: user.createdAt,
       },
     });
   } catch (error) {

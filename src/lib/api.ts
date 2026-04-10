@@ -91,3 +91,12 @@ export const userApi = {
 export const adminUserApi = {
   getUserDetail: (userId: string) => apiRequest(`/api/admin/users/${userId}`),
 };
+
+export const userStatsApi = {
+  getStats: () => apiRequest('/api/user/stats'),
+};
+
+export const announcementApi = {
+  getAll: () => apiRequest('/api/announcements'),
+  create: (data: Record<string, unknown>) => apiRequest('/api/announcements', { method: 'POST', body: data }),
+};

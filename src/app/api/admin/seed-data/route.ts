@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
           fromTime: reportDate,
           toTime: endDate,
           signalCheck,
+          availableTime: `${(endHour - reportDate.getHours())}h ${Math.floor(Math.random() * 60)}m`,
           dayNight: hour >= 6 && hour < 18 ? 'day' : (hour >= 18 && hour < 22 ? 'night' : 'wee_hours'),
         },
       });
