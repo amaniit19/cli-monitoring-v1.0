@@ -67,6 +67,7 @@ export const adminApi = {
     apiRequest('/api/admin/users', { method: 'PATCH', body: { userId, isActive } }),
   seedAdmin: (employeeId: string, password: string, token: string) =>
     apiRequest('/api/admin/seed', { method: 'POST', body: { employeeId, password }, headers: { Authorization: `Bearer ${token}` } }),
+  seedSampleData: () => apiRequest('/api/admin/seed-data', { method: 'POST' }),
 };
 
 export const reportsApi = {

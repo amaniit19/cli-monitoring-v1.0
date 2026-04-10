@@ -27,34 +27,42 @@ export async function GET(request: NextRequest) {
       startDate = new Date(now.getFullYear(), 0, 1);
     }
 
+    // Simple count queries instead of complex include with _count + where
     const users = await db.user.findMany({
       where: { role: 'CLI', isActive: true },
-      include: {
-        _count: {
-          select: {
-            footPlateReports: { where: { reportingTime: { gte: startDate } } },
-            ambushReports: { where: { date: { gte: startDate } } },
-          },
-        },
-      },
       orderBy: { name: 'asc' },
     });
 
-    const cliPerformance = users.map((u) => ({
-      id: u.id,
-      name: u.name,
-      employeeId: u.employeeId,
-      hq: u.hq,
-      phone: u.phone,
-      footPlateCount: u._count.footPlateReports,
-      ambushCount: u._count.ambushReports,
-      totalReports: u._count.footPlateReports + u._count.ambushReports,
-    }));
+    const cliPerformance = await Promise.all(
+      users.map(async (u) => {
+        const [footPlateCount, ambushCount] = await Promise.all([
+          db.footPlateReport.count({ where: { userId: u.id, reportingTime: { gte: startDate } } }),
+          db.ambushReport.count({ where: { userId: u.id, date: { gte: startDate } } }),
+        ]);
+        return {
+          id: u.id,
+          name: u.name,
+          employeeId: u.employeeId,
+          hq: u.hq,
+          phone: u.phone,
+          footPlateCount,
+          ambushCount,
+          totalReports: footPlateCount + ambushCount,
+        };
+      })
+    );
 
-    const footPlateReports = await db.footPlateReport.findMany({
-      where: { reportingTime: { gte: startDate } },
-      select: { reportingTime: true, dayNight: true },
-    });
+    const [totalFootPlate, totalAmbush, footPlateReports, ambushReports] = await Promise.all([
+      db.footPlateReport.count({ where: { reportingTime: { gte: startDate } } }),
+      db.ambushReport.count({ where: { date: { gte: startDate } } }),
+      db.footPlateReport.findMany({
+        where: { reportingTime: { gte: startDate } },
+        select: { reportingTime: true, dayNight: true },
+      }),
+      db.ambushReport.findMany({
+        where: { date: { gte: startDate } },
+      }),
+    ]);
 
     const dayCount = footPlateReports.filter((r) => r.dayNight === 'day').length;
     const nightCount = footPlateReports.filter((r) => r.dayNight === 'night').length;
@@ -64,10 +72,6 @@ export async function GET(request: NextRequest) {
       by: ['section'],
       where: { reportingTime: { gte: startDate } },
       _count: { id: true },
-    });
-
-    const ambushReports = await db.ambushReport.findMany({
-      where: { date: { gte: startDate } },
     });
 
     const ambushCheckStats = {
@@ -107,9 +111,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       summary: {
         totalCLIs: users.length,
-        totalFootPlate: footPlateReports.length,
-        totalAmbush: ambushReports.length,
-        totalReports: footPlateReports.length + ambushReports.length,
+        totalFootPlate,
+        totalAmbush,
+        totalReports: totalFootPlate + totalAmbush,
         dayCount, nightCount, weeHoursCount,
       },
       cliPerformance,
