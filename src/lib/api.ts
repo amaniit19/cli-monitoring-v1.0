@@ -76,6 +76,16 @@ export const adminApi = {
 
 export const reportsApi = {
   exportData: (params: string) => apiRequest(`/api/reports/export?${params}`),
+  getPdfUrl: (params: string) => {
+    let token = '';
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cli-auth-storage');
+      if (stored) {
+        try { token = JSON.parse(stored)?.state?.token || ''; } catch { /* ignore */ }
+      }
+    }
+    return `/api/reports/pdf?${params}&token=${encodeURIComponent(token)}`;
+  },
 };
 
 export const activityApi = {

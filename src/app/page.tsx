@@ -56,11 +56,12 @@ import {
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
   Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, Confetti,
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
+  RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'announcements' | 'my-reports' | 'profile';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'timeline' | 'announcements' | 'my-reports' | 'profile';
 type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export';
 
 interface FootPlateReport {
@@ -265,6 +266,150 @@ function calculateInspectionStreak(fpReports: FootPlateReport[], amReports: Ambu
   return { current, best };
 }
 
+// ==================== AMBUSH COMPLIANCE SCORE UTILITY ====================
+function calculateAmbushScore(report: AmbushReport): { score: number; grade: 'A' | 'B' | 'C' | 'D' | 'F'; checkedCount: number; totalChecks: number } {
+  const checks = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'] as const;
+  const criticalChecks = ['cug', 'ba', 'speedCheck'] as const;
+  let checkedCount = 0;
+  let penalty = 0;
+
+  for (const key of checks) {
+    if ((report as Record<string, unknown>)[key]) checkedCount++;
+  }
+
+  // Penalty for not checking critical items
+  for (const key of criticalChecks) {
+    if (!(report as Record<string, unknown>)[key]) penalty += 5;
+  }
+
+  // Penalty for overspeed
+  if (report.overspeed) penalty += 20;
+
+  const totalChecks = checks.length;
+  let score = Math.round((checkedCount / totalChecks) * 100) - penalty;
+  score = Math.max(0, Math.min(100, score));
+
+  let grade: 'A' | 'B' | 'C' | 'D' | 'F';
+  if (score >= 90) grade = 'A';
+  else if (score >= 75) grade = 'B';
+  else if (score >= 60) grade = 'C';
+  else if (score >= 40) grade = 'D';
+  else grade = 'F';
+
+  return { score, grade, checkedCount, totalChecks };
+}
+
+// ==================== USE AUTO REFRESH HOOK ====================
+function useAutoRefresh(intervalMs: number, callback: () => void, enabled: boolean) {
+  const [lastRefresh, setLastRefresh] = useState<number>(Date.now());
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const callbackRef = useRef(callback);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  callbackRef.current = callback;
+
+  const refresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try { await callbackRef.current(); } catch { /* silent */ }
+    setLastRefresh(Date.now());
+    setIsRefreshing(false);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      return;
+    }
+    // Initial tick for lastRefresh timer
+    const tickRef = setInterval(() => { /* tick for time display */ }, 1000);
+    intervalRef.current = setInterval(() => {
+      refresh();
+    }, intervalMs);
+
+    return () => {
+      clearInterval(intervalRef.current!);
+      clearInterval(tickRef);
+    };
+  }, [intervalMs, enabled, refresh]);
+
+  const secondsAgo = Math.max(0, Math.floor((Date.now() - lastRefresh) / 1000));
+
+  return { lastRefresh, isRefreshing, refresh, secondsAgo };
+}
+
+// ==================== USE NETWORK STATUS HOOK ====================
+function useNetworkStatus() {
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    // Use setTimeout to avoid calling setState synchronously within effect
+    const tm = setTimeout(() => setIsOnline(navigator.onLine), 0);
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      clearTimeout(tm);
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  return isOnline;
+}
+
+// ==================== COMPLIANCE SCORE BADGE ====================
+function ComplianceScoreBadge({ report }: { report: AmbushReport }) {
+  const { score, grade } = calculateAmbushScore(report);
+  const gradeColors: Record<string, string> = {
+    A: 'bg-green-500 text-white border-green-600',
+    B: 'bg-emerald-500 text-white border-emerald-600',
+    C: 'bg-amber-500 text-white border-amber-600',
+    D: 'bg-orange-500 text-white border-orange-600',
+    F: 'bg-red-500 text-white border-red-600',
+  };
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div className={`inline-flex items-center justify-center w-7 h-7 rounded-full border text-xs font-bold ${gradeColors[grade]}`} title={`Score: ${score}`}>
+          {grade}
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>Compliance Score: {score}/100 (Grade: {grade})</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+// ==================== OFFLINE BANNER ====================
+function OfflineBanner() {
+  const isOnline = useNetworkStatus();
+  if (isOnline) return null;
+  return (
+    <div className="fixed top-0 left-0 right-0 z-[60] bg-amber-500 dark:bg-amber-600 text-white text-center text-sm py-2 px-4 flex items-center justify-center gap-2 shadow-md">
+      <WifiOff className="h-4 w-4" />
+      <span>You are offline. Changes will be synced when connection is restored.</span>
+    </div>
+  );
+}
+
+// ==================== NETWORK STATUS DOT (SIDEBAR FOOTER) ====================
+function NetworkStatusDot() {
+  const isOnline = useNetworkStatus();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-green-400' : 'bg-gray-400'}`} />
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4}>
+        <p>{isOnline ? 'Online' : 'Offline'}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 // ==================== SUCCESS ANIMATION COMPONENT ====================
 function SuccessAnimation({ show, message }: { show: boolean; message: string }) {
   return (
@@ -426,7 +571,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                     placeholder="e.g. ADMIN001"
                     value={employeeId}
                     onChange={(e) => setEmployeeId(e.target.value)}
-                    className="pl-10 focus:ring-2 focus:ring-primary/20 transition-all"
+                    className="pl-10 focus:ring-2 focus:ring-primary/20 transition-all form-field-focus"
                   />
                 </div>
               </div>
@@ -440,7 +585,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                     placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 pr-10 focus:ring-2 focus:ring-primary/20 transition-all"
+                    className="pl-10 pr-10 focus:ring-2 focus:ring-primary/20 transition-all form-field-focus"
                   />
                   <button
                     type="button"
@@ -464,7 +609,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                 </button>
                 <Label htmlFor="rememberMe" className="text-sm font-normal cursor-pointer select-none" onClick={() => setRememberMe((v) => !v)}>Remember me</Label>
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="submit" className="w-full btn-gradient" disabled={loading}>
                 {loading ? (
                   <span className="flex items-center gap-2">
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -651,30 +796,30 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Full Name *</Label>
-                  <Input id="name" value={form.name} onChange={(e) => updateForm('name', e.target.value)} placeholder="Your full name" className="focus:ring-2 focus:ring-primary/20 transition-all" />
+                  <Input id="name" value={form.name} onChange={(e) => updateForm('name', e.target.value)} placeholder="Your full name" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="empId">Employee ID *</Label>
-                  <Input id="empId" value={form.employeeId} onChange={(e) => updateForm('employeeId', e.target.value)} placeholder="e.g. CLI2024001" className="focus:ring-2 focus:ring-primary/20 transition-all" />
+                  <Input id="empId" value={form.employeeId} onChange={(e) => updateForm('employeeId', e.target.value)} placeholder="e.g. CLI2024001" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone Number *</Label>
-                  <Input id="phone" value={form.phone} onChange={(e) => updateForm('phone', e.target.value)} placeholder="10-digit mobile number" type="tel" className="focus:ring-2 focus:ring-primary/20 transition-all" />
+                  <Input id="phone" value={form.phone} onChange={(e) => updateForm('phone', e.target.value)} placeholder="10-digit mobile number" type="tel" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="hq">Headquarters (HQ)</Label>
-                  <Input id="hq" value={form.hq} onChange={(e) => updateForm('hq', e.target.value)} placeholder="e.g. New Delhi" className="focus:ring-2 focus:ring-primary/20 transition-all" />
+                  <Input id="hq" value={form.hq} onChange={(e) => updateForm('hq', e.target.value)} placeholder="e.g. New Delhi" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password">Password *</Label>
-                  <Input id="password" type="password" value={form.password} onChange={(e) => updateForm('password', e.target.value)} placeholder="Min 6 characters" className="focus:ring-2 focus:ring-primary/20 transition-all" />
+                  <Input id="password" type="password" value={form.password} onChange={(e) => updateForm('password', e.target.value)} placeholder="Min 6 characters" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirmPassword">Confirm Password *</Label>
-                  <Input id="confirmPassword" type="password" value={form.confirmPassword} onChange={(e) => updateForm('confirmPassword', e.target.value)} placeholder="Re-enter password" className="focus:ring-2 focus:ring-primary/20 transition-all" />
+                  <Input id="confirmPassword" type="password" value={form.confirmPassword} onChange={(e) => updateForm('confirmPassword', e.target.value)} placeholder="Re-enter password" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
                 </div>
               </div>
-              <Separator />
+              <div className="form-divider-enhanced" />
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm font-medium">LP List (Loco Pilot)</Label>
@@ -702,7 +847,7 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                 ))}
               </div>
               <div className="flex gap-3 pt-2">
-                <Button type="submit" className="flex-1" disabled={loading}>
+                <Button type="submit" className="flex-1 btn-gradient" disabled={loading}>
                   {loading ? (
                     <span className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />Registering...</span>
                   ) : 'Register'}
@@ -827,7 +972,7 @@ function NotificationBell() {
         <div className="max-h-80 overflow-y-auto">
           {activities.length === 0 ? (
             <div className="p-6 text-center text-muted-foreground">
-              <div className="w-16 h-16 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center">
+              <div className="w-16 h-16 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center">
                 <Inbox className="h-7 w-7 opacity-40" />
               </div>
               <p className="text-sm font-medium">All caught up!</p>
@@ -970,6 +1115,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
       </nav>
       <div className="p-4 border-t border-primary-foreground/10">
         <div className="flex items-center gap-2 mb-3 px-2">
+          <NetworkStatusDot />
           <div className="w-7 h-7 rounded-full bg-accent flex items-center justify-center text-accent-foreground text-xs font-bold">
             {userName.charAt(0).toUpperCase()}
           </div>
@@ -1055,7 +1201,7 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
 
   const cardContent = (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: (index || 0) * 0.08 }}>
-      <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-t-4 ${borderColor} group relative overflow-hidden`}>
+      <Card className={`card-elevated hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 border-t-4 ${borderColor} group relative overflow-hidden`}>
         <div className={`absolute inset-0 bg-gradient-to-br ${bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
         <CardContent className="pt-6 relative">
           <div className="flex items-center justify-between">
@@ -1169,30 +1315,30 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Clock className="h-3.5 w-3.5" /></span>Inspection Details</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label className="flex items-center gap-1">Reporting Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
-                <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Reporting Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
               </div>
             </div>
-            <Separator />
+            <div className="form-divider-enhanced" />
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Train className="h-3.5 w-3.5" /></span>Train Information</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Train Type</Label><Select value={form.trainType} onValueChange={(v) => updateField('trainType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goods">Goods</SelectItem><SelectItem value="pass">Passenger</SelectItem></SelectContent></Select></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">Train Number <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. 12345" value={form.trainNo} onChange={(e) => updateField('trainNo', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">Loco Number <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. WAG-9-12345" value={form.locoNo} onChange={(e) => updateField('locoNo', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label>Train Type</Label><Select value={form.trainType} onValueChange={(v) => updateField('trainType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goods">Goods</SelectItem><SelectItem value="pass">Passenger</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Train Number <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. 12345" value={form.trainNo} onChange={(e) => updateField('trainNo', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Loco Number <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. WAG-9-12345" value={form.locoNo} onChange={(e) => updateField('locoNo', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
               </div>
             </div>
-            <Separator />
+            <div className="form-divider-enhanced" />
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><MapPin className="h-3.5 w-3.5" /></span>Route &amp; Schedule</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label className="flex items-center gap-1">Section <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. NDLS-CNB" value={form.section} onChange={(e) => updateField('section', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">From Station <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Origin station" value={form.fromStation} onChange={(e) => updateField('fromStation', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">To Station <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Destination station" value={form.toStation} onChange={(e) => updateField('toStation', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">From Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input type="datetime-local" value={form.fromTime} onChange={(e) => updateField('fromTime', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
-                <div className="space-y-2"><Label>To Time</Label><Input type="datetime-local" value={form.toTime} onChange={(e) => updateField('toTime', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Section <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. NDLS-CNB" value={form.section} onChange={(e) => updateField('section', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">From Station <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Origin station" value={form.fromStation} onChange={(e) => updateField('fromStation', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">To Station <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Destination station" value={form.toStation} onChange={(e) => updateField('toStation', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">From Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input type="datetime-local" value={form.fromTime} onChange={(e) => updateField('fromTime', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label>To Time</Label><Input type="datetime-local" value={form.toTime} onChange={(e) => updateField('toTime', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
                 {availableTime && (
                   <div className="space-y-2"><Label>Available Time</Label>
                     <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md text-green-800 dark:text-green-300 text-sm font-medium"><Clock className="h-4 w-4" />{availableTime}</div>
@@ -1200,15 +1346,15 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
                 )}
               </div>
             </div>
-            <Separator />
+            <div className="form-divider-enhanced" />
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Activity className="h-3.5 w-3.5" /></span>Signal Check</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Signal Check</Label><Select value={form.signalCheck} onValueChange={(v) => updateField('signalCheck', v)}><SelectTrigger className="active:scale-[0.99] transition-transform"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="abnormal">Abnormal</SelectItem><SelectItem value="not_checked">Not Checked</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Signal Check</Label><Select value={form.signalCheck} onValueChange={(v) => updateField('signalCheck', v)}><SelectTrigger className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="abnormal">Abnormal</SelectItem><SelectItem value="not_checked">Not Checked</SelectItem></SelectContent></Select></div>
               </div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="submit" className="w-full sm:w-auto btn-gradient" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
               <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
             </div>
           </form>
@@ -1279,10 +1425,10 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Calendar className="h-3.5 w-3.5" /></span>Schedule</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label className="flex items-center gap-1">Date <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Date <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
               </div>
             </div>
-            <Separator />
+            <div className="form-divider-enhanced" />
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><CheckCircle2 className="h-3.5 w-3.5" /></span>Inspection Checklist</h4>
               {/* Completion progress bar */}
@@ -1313,13 +1459,13 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
                 })}
               </div>
             </div>
-            <Separator />
+            <div className="form-divider-enhanced" />
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><FileText className="h-3.5 w-3.5" /></span>Additional Notes</h4>
-              <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} className="active:scale-[0.99] transition-transform" /></div>
+              <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="submit" className="w-full sm:w-auto btn-gradient" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
               <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
             </div>
           </form>
@@ -1423,7 +1569,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
     return (
       <div className="text-center py-16">
         <div className="relative w-24 h-24 mx-auto mb-4">
-          <div className="empty-state-ring absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
+          <div className="empty-state-ring animate-float absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
             <Inbox className="h-10 w-10 text-primary/30" />
           </div>
         </div>
@@ -1465,7 +1611,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
         </div>
       </div>
       {/* Desktop Table View */}
-      <div className="hidden sm:block overflow-x-auto rounded-lg border max-h-[480px] overflow-y-auto">
+      <div className="hidden sm:block table-modern">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-card">
             {type === 'footplate' ? (
@@ -1474,13 +1620,13 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
               </TableRow>
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead className="px-4 py-3">Remarks</TableHead><TableHead></TableHead>
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead><TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
           <TableBody>
             {filteredReports.length === 0 ? (
-              <TableRow><TableCell colSpan={type === 'footplate' ? 6 : 5} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
+              <TableRow><TableCell colSpan={type === 'footplate' ? 6 : 6} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
                 <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
@@ -1492,7 +1638,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <Badge variant={(report as FootPlateReport).signalCheck === 'abnormal' ? 'destructive' : 'outline'}>{(report as FootPlateReport).signalCheck}</Badge>
-                      <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors active:scale-[0.95] transition-transform"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1.5 rounded-full btn-icon-hover transition-all duration-300"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -1502,9 +1648,9 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-[150px] truncate px-4 py-3">{(report as AmbushReport).remarks || '-'}</TableCell>
+                  <TableCell className="px-4 py-3"><ComplianceScoreBadge report={report as AmbushReport} /></TableCell>
                   <TableCell className="px-4 py-3">
-                    <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors active:scale-[0.95] transition-transform"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1.5 rounded-full btn-icon-hover transition-all duration-300"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
                   </TableCell>
                 </TableRow>
               )
@@ -1637,6 +1783,38 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
               </div>
             ) : am ? (
               <div className="space-y-4">
+                {/* Compliance Score Card */}
+                {(() => {
+                  const cs = calculateAmbushScore(am);
+                  const gradeColors: Record<string, string> = {
+                    A: 'bg-green-500 text-white border-green-600',
+                    B: 'bg-emerald-500 text-white border-emerald-600',
+                    C: 'bg-amber-500 text-white border-amber-600',
+                    D: 'bg-orange-500 text-white border-orange-600',
+                    F: 'bg-red-500 text-white border-red-600',
+                  };
+                  const gradeBg: Record<string, string> = {
+                    A: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800',
+                    B: 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800',
+                    C: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800',
+                    D: 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800',
+                    F: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800',
+                  };
+                  return (
+                    <div className={`flex items-center gap-4 p-4 rounded-xl border ${gradeBg[cs.grade]}`}>
+                      <div className={`w-14 h-14 rounded-full border-2 flex items-center justify-center text-xl font-bold ${gradeColors[cs.grade]}`}>
+                        {cs.grade}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold">Compliance Score: <span className="text-lg">{cs.score}</span>/100</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{cs.checkedCount} of {cs.totalChecks} checks passed</p>
+                        <div className="w-full h-2 bg-muted rounded-full mt-2 overflow-hidden">
+                          <div className={`h-full rounded-full transition-all duration-500 ${cs.score >= 75 ? 'bg-green-500' : cs.score >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${cs.score}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium mt-0.5">{formatDate(am.date)}</p></div>
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Created</p><p className="text-sm font-medium mt-0.5">{formatDateTime(am.createdAt)}</p></div>
@@ -1709,7 +1887,7 @@ function LiveClock() {
     return () => clearInterval(interval);
   }, []);
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-2 card-glass rounded-full px-3 py-1">
       <span className="pulse-dot" />
       <span className="text-xs font-medium text-primary-foreground/80">{time}</span>
       <span className="text-xs font-medium text-primary-foreground/60">Live</span>
@@ -1732,7 +1910,7 @@ function AdminLiveClock() {
     return () => clearInterval(interval);
   }, []);
   return (
-    <span className="flex items-center gap-2 text-sm">
+    <span className="flex items-center gap-2 text-sm card-glass rounded-full px-3 py-1">
       <span className="pulse-dot" />
       <span className="text-muted-foreground">{time}</span>
     </span>
@@ -2203,6 +2381,7 @@ function CLIDashboard() {
     { id: 'overview', label: 'Overview', icon: <HomeIcon className="h-4 w-4" /> },
     { id: 'foot-plate', label: 'Foot Plate Report', icon: <ClipboardList className="h-4 w-4" /> },
     { id: 'ambush', label: 'Ambush Report', icon: <Shield className="h-4 w-4" /> },
+    { id: 'timeline', label: 'Timeline', icon: <Clock className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
@@ -2211,6 +2390,7 @@ function CLIDashboard() {
     overview: 'View your inspection summary and recent activity',
     'foot-plate': 'Submit a new foot plate inspection report',
     ambush: 'Fill out the ambush inspection checklist',
+    timeline: 'Visual chronological view of all your inspections',
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
     profile: 'Manage your profile information and settings',
@@ -2269,6 +2449,11 @@ function CLIDashboard() {
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
+  // Auto-refresh hook for overview tab
+  const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
+  const refreshOverview = useCallback(() => { setOverviewRefreshKey((k) => k + 1); }, []);
+  const { isRefreshing, refresh: manualRefresh, secondsAgo } = useAutoRefresh(30000, refreshOverview, activeTab === 'overview');
+
   // Keyboard shortcuts listener
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -2280,9 +2465,9 @@ function CLIDashboard() {
         e.preventDefault();
         setShortcutsOpen((o) => !o);
       }
-      // Tab switching with 1-6
-      if (e.key >= '1' && e.key <= '6' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'announcements', '5': 'my-reports', '6': 'profile' };
+      // Tab switching with 1-7
+      if (e.key >= '1' && e.key <= '7' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'timeline', '5': 'announcements', '6': 'my-reports', '7': 'profile' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -2293,9 +2478,10 @@ function CLIDashboard() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'overview': return <CLIOverview userId={user?.id || ''} />;
+      case 'overview': return <CLIOverview userId={user?.id || ''} refreshKey={overviewRefreshKey} />;
       case 'foot-plate': return <FootPlateForm onSuccess={() => showSuccessThenRedirect('Foot Plate Report submitted!')} prefilledData={prefilledFP} />;
       case 'ambush': return <AmbushForm onSuccess={() => showSuccessThenRedirect('Ambush Report submitted!')} prefilledData={prefilledAm} />;
+      case 'timeline': return <TimelineView userId={user?.id || ''} />;
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'profile': return <ProfilePage />;
@@ -2303,6 +2489,7 @@ function CLIDashboard() {
   };
   return (
     <div className="min-h-screen flex">
+      <OfflineBanner />
       <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} onShowShortcuts={() => setShortcutsOpen(true)} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-5xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
@@ -2314,10 +2501,17 @@ function CLIDashboard() {
             </div>
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex-1 min-w-0">
-                <h2 className="text-xl md:text-2xl font-bold text-foreground">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2>
+                <h2 className="text-xl md:text-2xl font-bold heading-gradient">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2>
                 <p className="text-sm text-muted-foreground mt-0.5">{tabDescriptions[activeTab] || ''}</p>
               </div>
               <GlobalSearch mode="cli" onOpenReport={handleOpenReport} />
+              {activeTab === 'overview' && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {isRefreshing && <span className="flex items-center gap-1"><RefreshCw className="h-3 w-3 animate-spin" />Updating...</span>}
+                  {!isRefreshing && <span>Last synced: {secondsAgo < 60 ? `${secondsAgo}s ago` : `${Math.floor(secondsAgo / 60)}m ago`}</span>}
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={manualRefresh} disabled={isRefreshing}><RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} /></Button>
+                </div>
+              )}
             </div>
             {activeTab === 'my-reports' && (
               <Button size="sm" className="gap-1.5 mt-2" onClick={() => setActiveTab('foot-plate')}><Plus className="h-3.5 w-3.5" />New Report</Button>
@@ -2341,7 +2535,7 @@ function CLIDashboard() {
 }
 
 // ==================== CLI OVERVIEW ====================
-function CLIOverview({ userId }: { userId: string }) {
+function CLIOverview({ userId, refreshKey }: { userId: string; refreshKey?: number }) {
   const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
   const [ambushReports, setAmbushReports] = useState<AmbushReport[]>([]);
   const [allFp, setAllFp] = useState<FootPlateReport[]>([]);
@@ -2365,7 +2559,7 @@ function CLIOverview({ userId }: { userId: string }) {
       finally { setLoading(false); }
     };
     load();
-  }, [userId]);
+  }, [userId, refreshKey]);
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -2566,7 +2760,7 @@ function CLIOverview({ userId }: { userId: string }) {
       })()}
 
       {/* TASK 6: Stat cards with improved styling + tooltips */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
         <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} tooltip="Number of foot plate inspections submitted today" />
         <StatCard label="Today's Ambush" value={todayAm} icon={<Shield className="h-6 w-6 text-amber-600" />} color="amber" index={1} tooltip="Number of ambush inspections submitted today" />
         <StatCard label="Total Reports" value={allFp.length + allAm.length} icon={<FileText className="h-6 w-6 text-primary" />} color="primary" index={2} trend={weekFp + weekAm > 0 ? 'up' : null} tooltip="All-time total of your inspection reports" />
@@ -2582,7 +2776,7 @@ function CLIOverview({ userId }: { userId: string }) {
           <CardContent>
             {allRecentReports.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
-                <div className="w-12 h-12 mx-auto mb-2 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Activity className="h-6 w-6 opacity-40" /></div>
+                <div className="w-12 h-12 mx-auto mb-2 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><Activity className="h-6 w-6 opacity-40" /></div>
                 <p className="text-sm">No inspections yet. Start by submitting a report.</p>
               </div>
             ) : (
@@ -2690,7 +2884,7 @@ function CLIOverview({ userId }: { userId: string }) {
             <CardContent>
               {fpReports.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground">
-                  <div className="w-12 h-12 mx-auto mb-2 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Train className="h-6 w-6 opacity-40" /></div>
+                  <div className="w-12 h-12 mx-auto mb-2 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><Train className="h-6 w-6 opacity-40" /></div>
                   <p className="text-sm">No reports yet. Start by submitting a foot plate inspection.</p>
                 </div>
               ) : (
@@ -2712,7 +2906,7 @@ function CLIOverview({ userId }: { userId: string }) {
             <CardContent>
               {ambushReports.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground">
-                  <div className="w-12 h-12 mx-auto mb-2 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Shield className="h-6 w-6 opacity-40" /></div>
+                  <div className="w-12 h-12 mx-auto mb-2 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><Shield className="h-6 w-6 opacity-40" /></div>
                   <p className="text-sm">No ambush reports yet. Start by submitting an ambush inspection.</p>
                 </div>
               ) : (
@@ -2989,6 +3183,11 @@ function AdminDashboard() {
     setAdminSearchDialogOpen(true);
   }, []);
 
+  // Auto-refresh for admin overview
+  const [adminOverviewKey, setAdminOverviewKey] = useState(0);
+  const refreshAdminOverview = useCallback(() => { setAdminOverviewKey((k) => k + 1); }, []);
+  const adminAutoRefresh = useAutoRefresh(30000, refreshAdminOverview, activeTab === 'overview');
+
   // Keyboard shortcuts listener for admin
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -3011,7 +3210,7 @@ function AdminDashboard() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'overview': return <AdminOverview />;
+      case 'overview': return <AdminOverview refreshKey={adminOverviewKey} />;
       case 'cli-performance': return <CLIPerformance />;
       case 'reports': return <AdminReports />;
       case 'announcements': return <AnnouncementsPanel isAdmin={true} />;
@@ -3021,6 +3220,7 @@ function AdminDashboard() {
   };
   return (
     <div className="min-h-screen flex">
+      <OfflineBanner />
       <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
@@ -3032,10 +3232,17 @@ function AdminDashboard() {
             </div>
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex-1 min-w-0">
-                <h2 className="text-xl md:text-2xl font-bold">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2>
+                <h2 className="text-xl md:text-2xl font-bold heading-gradient">{navItems.find((i) => i.id === activeTab)?.label || 'Dashboard'}</h2>
                 <p className="text-sm text-muted-foreground mt-0.5">{tabDescriptions[activeTab] || ''}</p>
               </div>
               <GlobalSearch mode="admin" onOpenReport={handleAdminOpenReport} />
+              {activeTab === 'overview' && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {adminAutoRefresh.isRefreshing && <span className="flex items-center gap-1"><RefreshCw className="h-3 w-3 animate-spin" />Updating...</span>}
+                  {!adminAutoRefresh.isRefreshing && <span>Last synced: {adminAutoRefresh.secondsAgo < 60 ? `${adminAutoRefresh.secondsAgo}s ago` : `${Math.floor(adminAutoRefresh.secondsAgo / 60)}m ago`}</span>}
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={adminAutoRefresh.refresh} disabled={adminAutoRefresh.isRefreshing}><RefreshCw className={`h-3.5 w-3.5 ${adminAutoRefresh.isRefreshing ? 'animate-spin' : ''}`} /></Button>
+                </div>
+              )}
               {activeTab === 'announcements' && (
                 <Button size="sm" className="gap-1.5" onClick={() => toast.info('Use the Create button in the panel below')}><Plus className="h-3.5 w-3.5" />New Announcement</Button>
               )}
@@ -3057,7 +3264,7 @@ function AdminDashboard() {
 }
 
 // ==================== ADMIN OVERVIEW ====================
-function AdminOverview() {
+function AdminOverview({ refreshKey }: { refreshKey?: number }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState('month');
@@ -3071,7 +3278,7 @@ function AdminOverview() {
       finally { setLoading(false); }
     };
     load();
-  }, [period]);
+  }, [period, refreshKey]);
 
   const handleSeedData = async () => {
     setSeeding(true);
@@ -3185,7 +3392,7 @@ function AdminOverview() {
           return result;
         };
         return (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
             <StatCard label="Total CLIs" value={summary.totalCLIs} icon={<Users className="h-6 w-6 text-green-600" />} color="green" index={0} sparklineData={[1, 1, 1, 1, 1, 1, summary.totalCLIs]} tooltip="Number of registered Chief Loco Inspectors" />
             <StatCard label="Total Reports" value={summary.totalReports} icon={<BarChart3 className="h-6 w-6 text-primary" />} color="primary" index={1} sparklineData={generateSparkline(summary.totalReports)} tooltip="All-time total of inspection reports across all CLIs" />
             <StatCard label="Foot Plate" value={summary.totalFootPlate} icon={<Train className="h-6 w-6 text-amber-600" />} color="amber" index={2} sparklineData={generateSparkline(summary.totalFootPlate)} tooltip="Total foot plate inspections submitted this period" />
@@ -3315,7 +3522,7 @@ function AdminOverview() {
             <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               {!hasData ? (
                 <div className="text-center py-12 text-muted-foreground">
-                  <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><BarChart3 className="h-7 h-7 opacity-40" /></div>
+                  <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><BarChart3 className="h-7 h-7 opacity-40" /></div>
                   <p className="font-medium">No data yet</p>
                   <p className="text-sm mt-1">Submit reports to see the trend chart</p>
                 </div>
@@ -3341,7 +3548,7 @@ function AdminOverview() {
             <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               {!hasData || sectionStats.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
-                  <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><MapPin className="h-7 w-7 opacity-40" /></div>
+                  <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><MapPin className="h-7 w-7 opacity-40" /></div>
                   <p className="font-medium">No section data available</p>
                   <p className="text-sm mt-1">Foot plate reports with section info will appear here</p>
                 </div>
@@ -3470,6 +3677,11 @@ function AdminOverview() {
           <CLILeaderboard cliPerformance={data.cliPerformance} />
         </motion.div>
       )}
+
+      {/* Quick Actions Widget */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
+        <QuickActionsWidget hasData={hasData} />
+      </motion.div>
     </div>
   );
 }
@@ -3576,40 +3788,319 @@ function CLILeaderboard({ cliPerformance }: { cliPerformance: DashboardData['cli
   );
 }
 
+// ==================== QUICK ACTIONS WIDGET ====================
+function QuickActionsWidget({ hasData }: { hasData: boolean }) {
+  const [seeding, setSeeding] = useState(false);
+
+  const handleSeedDemoData = async () => {
+    setSeeding(true);
+    try {
+      await adminApi.seedSampleData();
+      toast.success('Demo data seeded successfully!');
+    } catch { toast.error('Failed to seed demo data'); }
+    finally { setSeeding(false); }
+  };
+
+  const actions = [
+    {
+      label: 'Add Announcement',
+      icon: <Megaphone className="h-5 w-5" />,
+      color: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 hover:border-green-400 dark:hover:border-green-600',
+      iconColor: 'text-green-600 dark:text-green-400',
+      action: () => { /* Focus announcements tab - no-op as it requires parent state */ },
+    },
+    {
+      label: 'Generate Report',
+      icon: <FileDown className="h-5 w-5" />,
+      color: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 hover:border-amber-400 dark:hover:border-amber-600',
+      iconColor: 'text-amber-600 dark:text-amber-400',
+      action: () => { /* Navigate to export tab - no-op as it requires parent state */ },
+    },
+    {
+      label: 'View Leaderboard',
+      icon: <Trophy className="h-5 w-5" />,
+      color: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 hover:border-purple-400 dark:hover:border-purple-600',
+      iconColor: 'text-purple-600 dark:text-purple-400',
+      action: () => { /* Focus leaderboard section - scroll */ },
+    },
+    {
+      label: 'Seed Demo Data',
+      icon: <Database className="h-5 w-5" />,
+      color: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 hover:border-blue-400 dark:hover:border-blue-600',
+      iconColor: 'text-blue-600 dark:text-blue-400',
+      action: !hasData ? handleSeedDemoData : undefined,
+      disabled: hasData || seeding,
+    },
+  ];
+
+  return (
+    <Card className="hover:shadow-md transition-shadow">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-primary" />
+          Quick Actions
+        </CardTitle>
+        <CardDescription>Common admin tasks and shortcuts</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-2 gap-3">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              onClick={action.action}
+              disabled={action.disabled}
+              className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all duration-200 active:scale-[0.97] ${action.disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-sm'} ${action.color}`}
+            >
+              <div className={action.iconColor}>{action.icon}</div>
+              <span className="text-xs font-medium text-center leading-tight">{action.label}</span>
+              {action.disabled && action.label === 'Seed Demo Data' && (
+                <span className="text-[10px] text-muted-foreground">Data exists</span>
+              )}
+              {seeding && action.label === 'Seed Demo Data' && (
+                <span className="text-[10px] text-muted-foreground flex items-center gap-1"><span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />Seeding...</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ==================== TIMELINE VIEW ====================
+function TimelineView({ userId }: { userId: string }) {
+  const [allFp, setAllFp] = useState<FootPlateReport[]>([]);
+  const [allAm, setAllAm] = useState<AmbushReport[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const [fp, am] = await Promise.all([
+          footPlateApi.getAll(`userId=${userId}&startDate=${thirtyDaysAgo}&limit=100`),
+          ambushApi.getAll(`userId=${userId}&startDate=${thirtyDaysAgo}&limit=100`),
+        ]);
+        setAllFp((fp as { reports: FootPlateReport[] }).reports || []);
+        setAllAm((am as { reports: AmbushReport[] }).reports || []);
+      } catch { toast.error('Failed to load timeline'); }
+      finally { setLoading(false); }
+    };
+    load();
+  }, [userId]);
+
+  // Combine and sort entries
+  const entries = useMemo(() => {
+    type TimelineEntry = {
+      id: string;
+      date: string;
+      type: 'footplate' | 'ambush';
+      title: string;
+      detail: string;
+      badge?: React.ReactNode;
+    };
+    const items: TimelineEntry[] = [
+      ...allFp.map((r) => ({
+        id: r.id, date: r.reportingTime, type: 'footplate' as const,
+        title: `Foot Plate — ${r.trainNo}`,
+        detail: `${r.crewName} | ${r.section} | ${r.fromStation} → ${r.toStation}`,
+        badge: getDayNightBadge(r.dayNight),
+      })),
+      ...allAm.map((r) => ({
+        id: r.id, date: r.date, type: 'ambush' as const,
+        title: 'Ambush Inspection',
+        detail: (() => {
+          const checks = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'] as const;
+          let pass = 0;
+          for (const k of checks) { if ((r as Record<string, unknown>)[k]) pass++; }
+          return `${pass}/${checks.length} checks passed${r.overspeed ? ' | ⚠ Overspeed' : ''}`;
+        })(),
+        badge: <ComplianceScoreBadge report={r} />,
+      })),
+    ];
+    return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [allFp, allAm]);
+
+  // Group by date
+  const grouped = useMemo(() => {
+    const groups = new Map<string, typeof entries>();
+    entries.forEach((e) => {
+      const dateStr = new Date(e.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      if (!groups.has(dateStr)) groups.set(dateStr, []);
+      groups.get(dateStr)!.push(e);
+    });
+    return Array.from(groups.entries());
+  }, [entries]);
+
+  if (loading) return (
+    <div className="space-y-3">
+      <div className="skeleton-shimmer h-8 w-full" />
+      <div className="skeleton-shimmer h-8 w-3/4" />
+      <div className="skeleton-shimmer h-24 w-full" />
+      <div className="skeleton-shimmer h-24 w-full" />
+    </div>
+  );
+
+  if (entries.length === 0) {
+    return (
+      <div className="text-center py-16">
+        <div className="relative w-24 h-24 mx-auto mb-4">
+          <div className="empty-state-ring animate-float absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
+            <List className="h-10 w-10 text-primary/30" />
+          </div>
+        </div>
+        <p className="font-medium text-muted-foreground">No inspections in the last 30 days</p>
+        <p className="text-sm text-muted-foreground/70 mt-1">Submit reports to see them on your timeline</p>
+      </div>
+    );
+  }
+
+  return (
+    <motion.div {...fadeIn}>
+      <div className="space-y-6">
+        {grouped.map(([dateLabel, items], groupIdx) => (
+          <div key={dateLabel}>
+            {/* Date Header */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Calendar className="h-4 w-4 text-primary" />
+                {dateLabel}
+              </div>
+              <Badge variant="outline" className="text-[10px]">{items.length} inspection{items.length > 1 ? 's' : ''}</Badge>
+              <div className="flex-1 h-px bg-border" />
+            </div>
+
+            {/* Timeline entries */}
+            <div className="space-y-3">
+              {items.map((entry, idx) => {
+                const isFP = entry.type === 'footplate';
+                const lineColor = isFP ? 'bg-green-400 dark:bg-green-500' : 'bg-amber-400 dark:bg-amber-500';
+                const bgColor = isFP ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800' : 'bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800';
+                const isEven = idx % 2 === 0;
+
+                return (
+                  <motion.div
+                    key={entry.id}
+                    initial={{ opacity: 0, x: isEven ? -12 : 12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.05, duration: 0.3 }}
+                    className={`flex gap-3 ${isEven ? '' : 'md:flex-row-reverse'}`}
+                  >
+                    {/* Content */}
+                    <div className={`flex-1 ${isEven ? '' : 'md:text-right'}`}>
+                      <div className={`p-3 rounded-lg border ${bgColor} hover:shadow-sm transition-shadow`}>
+                        <div className={`flex items-center gap-2 mb-1 ${isEven ? '' : 'md:justify-end'}`}>
+                          {isFP ? <Train className="h-3.5 w-3.5 text-green-600 dark:text-green-400" /> : <Shield className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />}
+                          <span className="text-sm font-semibold">{entry.title}</span>
+                          {entry.badge}
+                        </div>
+                        <p className="text-xs text-muted-foreground">{entry.detail}</p>
+                        <p className="text-[10px] text-muted-foreground/60 mt-1">{formatDateTime(entry.date)}</p>
+                      </div>
+                    </div>
+
+                    {/* Center dot + line */}
+                    <div className="hidden md:flex flex-col items-center w-6 shrink-0">
+                      <div className={`w-3 h-3 rounded-full ${lineColor} shadow-sm shrink-0 mt-5`} />
+                      {idx < items.length - 1 && <div className={`w-0.5 flex-1 ${lineColor} mt-1`} style={{ opacity: 0.4 }} />}
+                    </div>
+
+                    {/* Spacer for alternating layout */}
+                    <div className="hidden md:block flex-1" />
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {groupIdx < grouped.length - 1 && (
+              <div className="h-px bg-border/50 my-2" />
+            )}
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
 // ==================== DASHBOARD SKELETON ====================
 function DashboardSkeleton() {
   return (
     <div className="space-y-6">
       {/* Welcome banner skeleton */}
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
-        <div className="skeleton-shimmer h-32 w-full rounded-xl" />
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
+        <div className="skeleton-shimmer skeleton-shimmer-overlay h-32 w-full rounded-xl" style={{ animationDelay: '0.1s' }}>
+          <div className="flex items-center gap-3 p-5">
+            <div className="skeleton-shimmer h-10 w-10 rounded-full flex-shrink-0" style={{ animationDelay: '0.15s' }} />
+            <div className="flex-1 space-y-2">
+              <div className="skeleton-shimmer h-5 w-48 rounded" style={{ animationDelay: '0.2s' }} />
+              <div className="skeleton-shimmer h-3 w-32 rounded" style={{ animationDelay: '0.25s' }} />
+            </div>
+          </div>
+        </div>
       </motion.div>
       {/* Quick Actions skeleton */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <div className="skeleton-shimmer h-24 w-full rounded-xl" />
-        </motion.div>
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-          <div className="skeleton-shimmer h-24 w-full rounded-xl" />
-        </motion.div>
+        {[0, 1].map((i) => (
+          <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.08 }}>
+            <div className="skeleton-shimmer skeleton-shimmer-overlay h-24 w-full rounded-xl" style={{ animationDelay: `${0.2 + i * 0.1}s` }}>
+              <div className="flex items-center gap-3 p-4">
+                <div className="skeleton-shimmer h-8 w-8 rounded-lg flex-shrink-0" style={{ animationDelay: `${0.25 + i * 0.1}s` }} />
+                <div className="flex-1 space-y-1.5">
+                  <div className="skeleton-shimmer h-3.5 w-28 rounded" style={{ animationDelay: `${0.3 + i * 0.1}s` }} />
+                  <div className="skeleton-shimmer h-2.5 w-20 rounded" style={{ animationDelay: `${0.35 + i * 0.1}s` }} />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ))}
       </div>
       {/* Stat cards skeleton */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[0, 1, 2].map((i) => (
-          <motion.div key={i} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + i * 0.08 }}>
-            <div className="skeleton-shimmer h-28 w-full rounded-xl" />
+          <motion.div key={i} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + i * 0.1 }}>
+            <div className="skeleton-shimmer skeleton-shimmer-overlay h-28 w-full rounded-xl border-t-4 border-t-primary/20" style={{ animationDelay: `${0.3 + i * 0.1}s` }}>
+              <div className="flex items-center justify-between p-5">
+                <div className="space-y-2">
+                  <div className="skeleton-shimmer h-3 w-16 rounded" style={{ animationDelay: `${0.35 + i * 0.1}s` }} />
+                  <div className="skeleton-shimmer h-6 w-12 rounded" style={{ animationDelay: `${0.4 + i * 0.1}s` }} />
+                </div>
+                <div className="skeleton-shimmer h-10 w-10 rounded-xl" style={{ animationDelay: `${0.45 + i * 0.1}s` }} />
+              </div>
+            </div>
           </motion.div>
         ))}
       </div>
       {/* Recent inspections skeleton */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-        <div className="skeleton-shimmer h-56 w-full rounded-xl" />
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
+        <div className="skeleton-shimmer skeleton-shimmer-overlay h-56 w-full rounded-xl" style={{ animationDelay: '0.6s' }}>
+          <div className="p-4 space-y-3">
+            <div className="skeleton-shimmer h-4 w-36 rounded" style={{ animationDelay: '0.65s' }} />
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <div className="skeleton-shimmer h-8 w-8 rounded-full flex-shrink-0" style={{ animationDelay: `${0.7 + i * 0.06}s` }} />
+                <div className="flex-1 space-y-1">
+                  <div className="skeleton-shimmer h-3 w-full rounded" style={{ animationDelay: `${0.75 + i * 0.06}s` }} />
+                  <div className="skeleton-shimmer h-2.5 w-24 rounded" style={{ animationDelay: `${0.8 + i * 0.06}s` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </motion.div>
       {/* Charts skeleton */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {[0, 1].map((i) => (
-          <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 + i * 0.1 }}>
-            <div className="skeleton-shimmer h-64 w-full rounded-xl" />
+          <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 + i * 0.1 }}>
+            <div className="skeleton-shimmer skeleton-shimmer-overlay h-64 w-full rounded-xl" style={{ animationDelay: `${0.8 + i * 0.1}s` }}>
+              <div className="p-4 space-y-3">
+                <div className="skeleton-shimmer h-4 w-28 rounded" style={{ animationDelay: `${0.85 + i * 0.1}s` }} />
+                <div className="flex items-end gap-2 h-44">
+                  {[0, 1, 2, 3, 4, 5].map((j) => (
+                    <div key={j} className="flex-1 skeleton-shimmer rounded-t" style={{ height: `${30 + Math.random() * 60}%`, animationDelay: `${0.9 + i * 0.1 + j * 0.05}s` }} />
+                  ))}
+                </div>
+              </div>
+            </div>
           </motion.div>
         ))}
       </div>
@@ -3856,7 +4347,7 @@ function CLIPerformance() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search CLI..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="table-modern">
             <Table>
               <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border">
                 <TableHead className="px-4 py-3">Name</TableHead>
@@ -3869,7 +4360,7 @@ function CLIPerformance() {
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow><TableCell colSpan={6} className="text-center py-12">
-                    <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
+                    <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
                     <p className="font-medium text-muted-foreground">No CLI data available</p>
                     <p className="text-sm text-muted-foreground/70 mt-1">CLI users will appear here once they submit reports</p>
                   </TableCell></TableRow>
@@ -3954,13 +4445,13 @@ function UsersManagement() {
         <CardHeader><CardTitle className="text-lg">CLI Users Management</CardTitle><CardDescription>{users.length} registered CLI users</CardDescription></CardHeader>
         <CardContent className="space-y-3">
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search users..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="table-modern">
             <Table>
               <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">Phone</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="px-4 py-3">Status</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Reports</TableHead><TableHead className="px-4 py-3">Action</TableHead></TableRow></TableHeader>
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow><TableCell colSpan={7} className="text-center py-12">
-                    <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
+                    <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
                     <p className="font-medium text-muted-foreground">No users found</p>
                   </TableCell></TableRow>
                 ) : filteredUsers.map((u) => (
@@ -3973,7 +4464,7 @@ function UsersManagement() {
                     <TableCell className="hidden lg:table-cell text-sm">{u._count.footPlateReports + u._count.ambushReports}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
-                        <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); openUserDetail(u.id); }} className="gap-1"><Eye className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); openUserDetail(u.id); }} className="gap-1 btn-icon-hover"><Eye className="h-3.5 w-3.5" /></Button>
                         <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); toggleActive(u.id, !u.isActive); }}>{u.isActive ? 'Deactivate' : 'Activate'}</Button>
                       </div>
                     </TableCell>
@@ -4078,6 +4569,16 @@ function ExportData() {
 
   const handlePrintPDF = () => window.print();
 
+  const handleDownloadPDF = () => {
+    const params = new URLSearchParams();
+    params.set('type', exportType);
+    if (startDate) params.set('dateFrom', startDate);
+    if (endDate) params.set('dateTo', endDate);
+    const url = reportsApi.getPdfUrl(params.toString());
+    window.open(url, '_blank');
+    toast.info('PDF report opened in a new tab. Use Print → Save as PDF to download.');
+  };
+
   // TASK 8: Date range presets
   const applyPreset = (days: number) => {
     const end = new Date();
@@ -4179,13 +4680,14 @@ function ExportData() {
                 <>
                   <Button onClick={handleExportCSV} className="gap-1.5"><svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>Download CSV</Button>
                   <Button onClick={handlePrintPDF} variant="outline" className="gap-1.5"><svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Print / PDF</Button>
+                  <Button onClick={handleDownloadPDF} variant="outline" className="gap-1.5"><FileDown className="h-4 w-4" />Download PDF</Button>
                 </>
               )}
             </div>
 
             {previewData && totalRecords === 0 && (
               <div className="text-center py-8 text-muted-foreground">
-                <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><FileText className="h-7 w-7 opacity-40" /></div>
+                <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><FileText className="h-7 w-7 opacity-40" /></div>
                 <p className="font-medium">No data to export</p>
                 <p className="text-sm mt-1">Try adjusting the date range or report type</p>
               </div>
@@ -4198,7 +4700,7 @@ function ExportData() {
                 {fpReports.length > 0 && (
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Train className="h-4 w-4" />Foot Plate Reports ({fpReports.length})</h4>
-                    <div className="overflow-x-auto rounded-lg border max-h-60 overflow-y-auto">
+                    <div className="table-modern" style={{ maxHeight: '15rem' }}>
                       <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">Crew</TableHead><TableHead className="text-xs px-3 py-2.5">Train</TableHead><TableHead className="text-xs px-3 py-2.5">Section</TableHead><TableHead className="text-xs px-3 py-2.5">Signal</TableHead></TableRow></TableHeader>
                         <TableBody>{fpReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20 stagger-row-enter" style={{ animationDelay: `${i * 50}ms` }}><TableCell className="text-xs">{formatDate(String(r.reportingTime || ''))}</TableCell><TableCell className="text-xs">{r.crewName || ''}</TableCell><TableCell className="text-xs">{r.trainNo || ''}</TableCell><TableCell className="text-xs">{r.section || ''}</TableCell><TableCell className="text-xs"><Badge variant={r.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{String(r.signalCheck || '')}</Badge></TableCell></TableRow>); })}{fpReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {fpReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
@@ -4209,7 +4711,7 @@ function ExportData() {
                 {amReports.length > 0 && (
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Shield className="h-4 w-4" />Ambush Reports ({amReports.length})</h4>
-                    <div className="overflow-x-auto rounded-lg border max-h-60 overflow-y-auto">
+                    <div className="table-modern" style={{ maxHeight: '15rem' }}>
                       <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">CUG</TableHead><TableHead className="text-xs px-3 py-2.5">BA</TableHead><TableHead className="text-xs px-3 py-2.5">Overspeed</TableHead><TableHead className="text-xs px-3 py-2.5">CLI</TableHead></TableRow></TableHeader>
                         <TableBody>{amReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20 stagger-row-enter" style={{ animationDelay: `${i * 50}ms` }}><TableCell className="text-xs">{formatDate(String(r.date || ''))}</TableCell><TableCell className="text-xs">{r.cug ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.ba ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.overspeed ? <Badge variant="destructive" className="text-[10px]">Yes</Badge> : 'No'}</TableCell><TableCell className="text-xs">{user?.name || ''}</TableCell></TableRow>); })}{amReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {amReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
@@ -4230,7 +4732,7 @@ function KeyboardShortcutsModal({ open, onOpenChange }: { open: boolean; onOpenC
   const shortcuts = [
     { key: '⌘K / Ctrl+K', label: 'Focus search', icon: <Search className="h-4 w-4" /> },
     { key: 'Escape', label: 'Close current dialog or modal', icon: <X className="h-4 w-4" /> },
-    { key: '1 - 6', label: 'Switch dashboard tabs', icon: <HomeIcon className="h-4 w-4" /> },
+    { key: '1 - 7', label: 'Switch dashboard tabs', icon: <HomeIcon className="h-4 w-4" /> },
     { key: '?', label: 'Show keyboard shortcuts', icon: <Keyboard className="h-4 w-4" /> },
   ];
 

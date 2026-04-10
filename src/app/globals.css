@@ -123,51 +123,8 @@
 }
 
 /* ========================================
-   CUSTOM SCROLLBAR — Railway Green Theme
+   CUSTOM SCROLLBAR — Enhanced (see TASK 6 at EOF)
    ======================================== */
-
-/* Webkit browsers (Chrome, Safari, Edge) */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: oklch(0.55 0.08 155 / 0.45);
-  border-radius: 9999px;
-  transition: background 0.2s ease;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.45 0.10 155 / 0.7);
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Dark mode scrollbars */
-.dark ::-webkit-scrollbar-thumb {
-  background: oklch(0.45 0.08 155 / 0.5);
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.55 0.10 155 / 0.8);
-}
-
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: oklch(0.55 0.08 155 / 0.45) transparent;
-}
-
-.dark * {
-  scrollbar-color: oklch(0.45 0.08 155 / 0.5) transparent;
-}
 
 /* ========================================
    PRINT STYLES
@@ -873,4 +830,444 @@ textarea:focus-within {
 
 .dark .chart-fade-overlay::after {
   background: linear-gradient(to bottom, transparent, oklch(0.18 0.03 155 / 0.6));
+}
+
+/* ========================================
+   TASK 1: CARD ELEVATED — Subtle shadow & hover lift
+   ======================================== */
+
+.card-elevated {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
+  transition: box-shadow 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.card-elevated:hover {
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.06);
+  transform: translateY(-2px);
+}
+
+.dark .card-elevated {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.dark .card-elevated:hover {
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+}
+
+/* ========================================
+   TASK 1: CARD GLASS — Glassmorphism
+   ======================================== */
+
+.card-glass {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.06);
+}
+
+.dark .card-glass {
+  background: rgba(24, 39, 58, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+/* ========================================
+   TASK 2: HEADING GRADIENT — Green to Teal
+   ======================================== */
+
+.heading-gradient {
+  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.50 0.12 180));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.dark .heading-gradient {
+  background: linear-gradient(135deg, oklch(0.65 0.15 145), oklch(0.65 0.12 195));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ========================================
+   TASK 3: FORM FIELD FOCUS — Glowing green border
+   ======================================== */
+
+.form-field-focus {
+  transition: border-color 0.3s ease-out, box-shadow 0.3s ease-out, transform 0.15s ease-out;
+}
+
+.form-field-focus:focus {
+  border-color: oklch(0.55 0.17 145);
+  box-shadow: 0 0 0 3px oklch(0.55 0.17 145 / 0.15), 0 0 12px oklch(0.55 0.17 145 / 0.08);
+  outline: none;
+}
+
+.dark .form-field-focus:focus {
+  border-color: oklch(0.65 0.15 145);
+  box-shadow: 0 0 0 3px oklch(0.65 0.15 145 / 0.15), 0 0 12px oklch(0.65 0.15 145 / 0.1);
+}
+
+/* Form select trigger variant */
+.form-field-focus [role="combobox"],
+.form-field-select-focus {
+  transition: border-color 0.3s ease-out, box-shadow 0.3s ease-out;
+}
+
+.form-field-focus [role="combobox"]:focus,
+.form-field-select-focus:focus-within {
+  border-color: oklch(0.55 0.17 145) !important;
+  box-shadow: 0 0 0 3px oklch(0.55 0.17 145 / 0.15), 0 0 12px oklch(0.55 0.17 145 / 0.08) !important;
+  outline: none;
+}
+
+.dark .form-field-focus [role="combobox"]:focus,
+.dark .form-field-select-focus:focus-within {
+  border-color: oklch(0.65 0.15 145) !important;
+  box-shadow: 0 0 0 3px oklch(0.65 0.15 145 / 0.15), 0 0 12px oklch(0.65 0.15 145 / 0.1) !important;
+}
+
+/* ========================================
+   TASK 3: ENHANCED FORM SECTION DIVIDER
+   ======================================== */
+
+.form-divider-enhanced {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, oklch(0.55 0.08 155 / 0.2) 20%, oklch(0.55 0.08 155 / 0.2) 80%, transparent);
+  margin: 0.75rem 0;
+}
+
+.dark .form-divider-enhanced {
+  background: linear-gradient(90deg, transparent, oklch(0.45 0.08 155 / 0.25) 20%, oklch(0.45 0.08 155 / 0.25) 80%, transparent);
+}
+
+/* ========================================
+   TASK 4: TABLE MODERN — Clean & rounded
+   ======================================== */
+
+.table-modern {
+  border-radius: 0.75rem;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+  border: 1px solid oklch(0.89 0.02 140);
+  max-height: 480px;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+.dark .table-modern {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  border-color: oklch(0.35 0.04 155);
+}
+
+.table-modern thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.table-modern thead tr {
+  background: oklch(0.55 0.17 145 / 0.08);
+}
+
+.dark .table-modern thead tr {
+  background: oklch(0.45 0.10 155 / 0.15);
+}
+
+.table-modern thead th {
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: oklch(0.35 0.06 155);
+  padding: 0.75rem 1rem;
+  border-bottom: 2px solid oklch(0.55 0.08 155 / 0.15);
+}
+
+.dark .table-modern thead th {
+  color: oklch(0.75 0.08 155);
+  border-bottom-color: oklch(0.45 0.08 155 / 0.2);
+}
+
+.table-modern tbody td {
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid oklch(0.89 0.02 140 / 0.6);
+}
+
+.dark .table-modern tbody td {
+  border-bottom-color: oklch(0.30 0.04 155 / 0.6);
+}
+
+.table-modern tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Custom scrollbar inside table-modern */
+.table-modern::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.table-modern::-webkit-scrollbar-track {
+  background: transparent;
+  border-left: 1px solid oklch(0.89 0.02 140 / 0.4);
+}
+
+.dark .table-modern::-webkit-scrollbar-track {
+  border-left-color: oklch(0.30 0.04 155 / 0.4);
+}
+
+.table-modern::-webkit-scrollbar-thumb {
+  background: oklch(0.55 0.08 155 / 0.4);
+  border-radius: 9999px;
+  transition: background 0.2s ease, width 0.2s ease;
+}
+
+.table-modern::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.45 0.10 155 / 0.7);
+}
+
+.dark .table-modern::-webkit-scrollbar-thumb {
+  background: oklch(0.45 0.08 155 / 0.5);
+}
+
+.dark .table-modern::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0.10 155 / 0.8);
+}
+
+/* ========================================
+   TASK 5: BUTTON GRADIENT — Green to Teal
+   ======================================== */
+
+.btn-gradient {
+  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.50 0.12 180));
+  color: oklch(0.98 0.005 120);
+  border: none;
+  transition: all 0.3s ease-out;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-gradient:hover {
+  background: linear-gradient(135deg, oklch(0.40 0.12 155), oklch(0.45 0.12 180));
+  box-shadow: 0 4px 14px oklch(0.45 0.12 155 / 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-gradient:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 0 2px 8px oklch(0.45 0.12 155 / 0.25);
+}
+
+.btn-gradient:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ========================================
+   TASK 5: BUTTON ICON HOVER — Circular hover
+   ======================================== */
+
+.btn-icon-hover {
+  position: relative;
+  border-radius: 9999px;
+  transition: all 0.3s ease-out;
+}
+
+.btn-icon-hover:hover {
+  background: oklch(0.55 0.08 155 / 0.1);
+  box-shadow: 0 0 0 4px oklch(0.55 0.08 155 / 0.06);
+}
+
+.btn-icon-hover:active {
+  transform: scale(0.92);
+  background: oklch(0.55 0.08 155 / 0.15);
+}
+
+.dark .btn-icon-hover:hover {
+  background: oklch(0.65 0.10 155 / 0.12);
+  box-shadow: 0 0 0 4px oklch(0.65 0.10 155 / 0.08);
+}
+
+.dark .btn-icon-hover:active {
+  background: oklch(0.65 0.10 155 / 0.18);
+}
+
+/* ========================================
+   TASK 6: ENHANCED SCROLLBAR — Wider on hover
+   ======================================== */
+
+/* Override existing scrollbar for enhanced version */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  border: 1px solid oklch(0.89 0.02 140 / 0.3);
+  border-radius: 9999px;
+  margin: 2px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: oklch(0.55 0.08 155 / 0.35);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background 0.25s ease, border-color 0.25s ease, border-width 0.25s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.45 0.10 155 / 0.6);
+  border-color: oklch(0.45 0.10 155 / 0.08);
+  border-width: 1px;
+  background-clip: border-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Dark mode scrollbars */
+.dark ::-webkit-scrollbar-track {
+  border-color: oklch(0.30 0.04 155 / 0.3);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.45 0.08 155 / 0.4);
+  border-color: transparent;
+  background-clip: content-box;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0.10 155 / 0.7);
+  border-color: oklch(0.55 0.10 155 / 0.08);
+  border-width: 1px;
+  background-clip: border-box;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.55 0.08 155 / 0.35) transparent;
+}
+
+.dark * {
+  scrollbar-color: oklch(0.45 0.08 155 / 0.4) transparent;
+}
+
+/* ========================================
+   TASK 7: SKELETON SHIMMER OVERLAY
+   ======================================== */
+
+.skeleton-shimmer-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.95 0.01 155 / 0.4) 40%,
+    oklch(0.95 0.01 155 / 0.6) 50%,
+    oklch(0.95 0.01 155 / 0.4) 60%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-loading 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dark .skeleton-shimmer-overlay::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.45 0.05 155 / 0.2) 40%,
+    oklch(0.45 0.05 155 / 0.35) 50%,
+    oklch(0.45 0.05 155 / 0.2) 60%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+}
+
+/* ========================================
+   TASK 8: ANIMATE FADE IN UP
+   ======================================== */
+
+@keyframes animFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: animFadeInUp 0.5s ease-out both;
+}
+
+/* ========================================
+   TASK 8: ANIMATE SCALE IN
+   ======================================== */
+
+@keyframes animScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-scale-in {
+  animation: animScaleIn 0.4s ease-out both;
+}
+
+/* ========================================
+   TASK 8: ANIMATE SLIDE IN RIGHT
+   ======================================== */
+
+@keyframes animSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: animSlideInRight 0.4s ease-out both;
+}
+
+/* ========================================
+   TASK 8: ANIMATE FLOAT
+   ======================================== */
+
+@keyframes animFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-float {
+  animation: animFloat 3s ease-in-out infinite;
 }
