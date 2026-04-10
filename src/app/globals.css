@@ -120,3 +120,241 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ========================================
+   CUSTOM SCROLLBAR — Railway Green Theme
+   ======================================== */
+
+/* Webkit browsers (Chrome, Safari, Edge) */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: oklch(0.55 0.08 155 / 0.45);
+  border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.45 0.10 155 / 0.7);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Dark mode scrollbars */
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.45 0.08 155 / 0.5);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.55 0.10 155 / 0.8);
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.55 0.08 155 / 0.45) transparent;
+}
+
+.dark * {
+  scrollbar-color: oklch(0.45 0.08 155 / 0.5) transparent;
+}
+
+/* ========================================
+   PRINT STYLES
+   ======================================== */
+
+@media print {
+  /* Hide non-content elements */
+  aside,
+  nav,
+  button:not([type="submit"]),
+  .no-print,
+  [data-radix-popper-content-wrapper],
+  [role="dialog"],
+  [data-state="open"],
+  .sheet-overlay,
+  .fixed {
+    display: none !important;
+  }
+
+  /* Reset layout for print */
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 11pt;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Make main content full width */
+  main,
+  .main-content {
+    margin: 0 !important;
+    padding: 0.5in !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Remove card backgrounds, shadows, borders */
+  [class*="rounded"],
+  [class*="shadow"],
+  .card,
+  [class*="bg-"] {
+    background: white !important;
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    border-radius: 0 !important;
+  }
+
+  /* Clean table styling for print */
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  th,
+  td {
+    border: 1px solid #333 !important;
+    padding: 6px 10px !important;
+    text-align: left !important;
+    font-size: 10pt;
+  }
+
+  thead {
+    display: table-header-group !important;
+    background: #f5f5f5 !important;
+  }
+
+  thead th {
+    font-weight: 700 !important;
+    background: #f5f5f5 !important;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Ensure links show URLs */
+  a[href]:after {
+    content: none;
+  }
+
+  /* Page breaks */
+  h1, h2, h3 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  /* Hide decorative/interactive elements */
+  svg[class*="animate-"],
+  .animate-spin,
+  .animate-pulse {
+    display: none !important;
+  }
+}
+
+/* ========================================
+   FOCUS-VISIBLE STYLES — Green Ring
+   ======================================== */
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="combobox"]:focus-visible,
+[role="switch"]:focus-visible {
+  outline: 2px solid oklch(0.45 0.10 155);
+  outline-offset: 2px;
+  transition: outline-color 0.2s ease, outline-offset 0.2s ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible {
+  outline: 2px solid oklch(0.45 0.10 155);
+  outline-offset: 2px;
+  transition: outline-color 0.2s ease, outline-offset 0.2s ease;
+}
+
+.dark input:focus-visible,
+.dark textarea:focus-visible,
+.dark select:focus-visible,
+.dark button:focus-visible,
+.dark a:focus-visible {
+  outline-color: oklch(0.65 0.10 155);
+}
+
+/* ========================================
+   ANIMATION KEYFRAMES
+   ======================================== */
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes pulse-slow {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ========================================
+   UTILITY CLASSES
+   ======================================== */
+
+.card-hover-lift {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.card-hover-lift:hover {
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  transform: translateY(-4px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .dark .card-hover-lift:hover {
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+  }
+}

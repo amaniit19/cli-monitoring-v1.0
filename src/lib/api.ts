@@ -53,11 +53,15 @@ export const authApi = {
 export const footPlateApi = {
   submit: (data: Record<string, unknown>) => apiRequest('/api/foot-plate', { method: 'POST', body: data }),
   getAll: (params?: string) => apiRequest(`/api/foot-plate${params ? `?${params}` : ''}`),
+  getById: (id: string) => apiRequest(`/api/foot-plate/${id}`),
+  delete: (id: string) => apiRequest(`/api/foot-plate/${id}`, { method: 'DELETE' }),
 };
 
 export const ambushApi = {
   submit: (data: Record<string, unknown>) => apiRequest('/api/ambush', { method: 'POST', body: data }),
   getAll: (params?: string) => apiRequest(`/api/ambush${params ? `?${params}` : ''}`),
+  getById: (id: string) => apiRequest(`/api/ambush/${id}`),
+  delete: (id: string) => apiRequest(`/api/ambush/${id}`, { method: 'DELETE' }),
 };
 
 export const adminApi = {
@@ -76,4 +80,14 @@ export const reportsApi = {
 
 export const activityApi = {
   getRecent: () => apiRequest('/api/recent-activity'),
+};
+
+export const userApi = {
+  updateProfile: (data: Record<string, unknown>) => apiRequest('/api/user/profile', { method: 'PATCH', body: data }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiRequest('/api/user/password', { method: 'PATCH', body: { currentPassword, newPassword } }),
+};
+
+export const adminUserApi = {
+  getUserDetail: (userId: string) => apiRequest(`/api/admin/users/${userId}`),
 };

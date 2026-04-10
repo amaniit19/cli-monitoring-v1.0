@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -49,7 +49,7 @@ import {
   AlertTriangle, CheckCircle2, XCircle, Eye, ChevronLeft, ChevronRight,
   Activity, Gauge, MapPin, Calendar, Phone, Building2, TrendingUp,
   Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
-  Bell, Edit, Railway, Timer,
+  Bell, Edit, Railway, Timer, Trash2 as TrashIcon,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -897,6 +897,9 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [detailReport, setDetailReport] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [version, setVersion] = useState(0);
 
   const fetchReports = useCallback(async () => {
     setLoading(true);
@@ -909,7 +912,8 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
       setTotalPages(data.pagination.totalPages);
     } catch { toast.error('Failed to load reports'); }
     finally { setLoading(false); }
-  }, [type, page, userId]);
+  }, [type, page, userId, version]);
+
   useEffect(() => { fetchReports(); }, [fetchReports]);
 
   const filteredReports = useMemo(() => {
@@ -950,7 +954,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
               </TableRow>
             ) : (
               <TableRow className="bg-muted/50">
-                <TableHead>Date</TableHead><TableHead className="hidden sm:table-cell">CUG</TableHead><TableHead className="hidden sm:table-cell">BA</TableHead><TableHead className="hidden sm:table-cell">Overspeed</TableHead><TableHead>Remarks</TableHead>
+                <TableHead>Date</TableHead><TableHead className="hidden sm:table-cell">CUG</TableHead><TableHead className="hidden sm:table-cell">BA</TableHead><TableHead className="hidden sm:table-cell">Overspeed</TableHead><TableHead>Remarks</TableHead><TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
@@ -959,21 +963,29 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
               <TableRow><TableCell colSpan={type === 'footplate' ? 6 : 5} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20">
+                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
                   <TableCell className="text-xs">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
                   <TableCell className="text-sm font-medium">{(report as FootPlateReport).crewName}</TableCell>
                   <TableCell className="text-sm">{(report as FootPlateReport).trainNo}</TableCell>
                   <TableCell className="text-sm">{(report as FootPlateReport).section}</TableCell>
                   <TableCell>{getDayNightBadge((report as FootPlateReport).dayNight)}</TableCell>
-                  <TableCell><Badge variant={(report as FootPlateReport).signalCheck === 'abnormal' ? 'destructive' : 'outline'}>{(report as FootPlateReport).signalCheck}</Badge></TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Badge variant={(report as FootPlateReport).signalCheck === 'abnormal' ? 'destructive' : 'outline'}>{(report as FootPlateReport).signalCheck}</Badge>
+                      <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ) : (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20">
+                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
                   <TableCell className="text-xs">{formatDate((report as AmbushReport).date)}</TableCell>
                   <TableCell className="hidden sm:table-cell"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="hidden sm:table-cell"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="hidden sm:table-cell">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
                   <TableCell className="text-xs text-muted-foreground max-w-[150px] truncate">{(report as AmbushReport).remarks || '-'}</TableCell>
+                  <TableCell>
+                    <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                  </TableCell>
                 </TableRow>
               )
             ))}
@@ -993,7 +1005,126 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
           <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="gap-1"><span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4" /></Button>
         </div>
       )}
+      <ReportDetailDialog reportId={detailReport} type={type} open={detailOpen} onClose={() => { setDetailOpen(false); setVersion((v) => v + 1); }} />
     </div>
+  );
+}
+
+// ==================== REPORT DETAIL DIALOG ====================
+function ReportDetailDialog({ reportId, type, open, onClose }: { reportId: string | null; type: 'footplate' | 'ambush'; open: boolean; onClose: () => void }) {
+  const [report, setReport] = useState<FootPlateReport | AmbushReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (open && reportId) {
+      setLoading(true);
+      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      api.getById(reportId).then((data) => {
+        setReport(data as FootPlateReport | AmbushReport);
+      }).catch(() => { toast.error('Failed to load report'); setReport(null); })
+      .finally(() => { setLoading(false); });
+    } else { setReport(null); }
+  }, [open, reportId, type]);
+
+  const handleDelete = async () => {
+    if (!reportId) return;
+    setDeleting(true);
+    try {
+      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      await api.delete(reportId);
+      toast.success('Report deleted successfully');
+      onClose();
+    } catch { toast.error('Failed to delete report'); }
+    finally { setDeleting(false); }
+  };
+
+  const fp = type === 'footplate' ? report as FootPlateReport : null;
+  const am = type === 'footplate' ? null : report as AmbushReport;
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {type === 'footplate' ? <Train className="h-5 w-5 text-primary" /> : <Shield className="h-5 w-5 text-amber-600" />}
+            {type === 'footplate' ? 'Foot Plate Report' : 'Ambush Report'} Details
+          </DialogTitle>
+          <DialogDescription>Full inspection report information</DialogDescription>
+        </DialogHeader>
+        {loading ? (
+          <div className="space-y-3 py-4"><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-3/4" /><Skeleton className="h-6 w-5/6" /></div>
+        ) : report ? (
+          <div className="space-y-4 py-2">
+            {type === 'footplate' && fp ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Reporting Time</p><p className="text-sm font-medium mt-0.5">{formatDateTime(fp.reportingTime)}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Crew Name</p><p className="text-sm font-medium mt-0.5">{fp.crewName}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Train Number</p><p className="text-sm font-medium mt-0.5">{fp.trainNo}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Loco Number</p><p className="text-sm font-medium mt-0.5">{fp.locoNo}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Section</p><p className="text-sm font-medium mt-0.5">{fp.section}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Train Type</p><p className="text-sm font-medium mt-0.5">{fp.trainType}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">From Station</p><p className="text-sm font-medium mt-0.5">{fp.fromStation}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">To Station</p><p className="text-sm font-medium mt-0.5">{fp.toStation}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">From Time</p><p className="text-sm font-medium mt-0.5">{formatDateTime(fp.fromTime)}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">To Time</p><p className="text-sm font-medium mt-0.5">{fp.toTime ? formatDateTime(fp.toTime) : '—'}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Available Time</p><p className="text-sm font-medium mt-0.5">{fp.availableTime || '—'}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Shift</p><div className="mt-0.5">{getDayNightBadge(fp.dayNight)}</div></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Nomination</p><p className="text-sm font-medium mt-0.5">{fp.nominatedType}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Signal Check</p><div className="mt-0.5"><Badge variant={fp.signalCheck === 'abnormal' ? 'destructive' : 'outline'}>{fp.signalCheck}</Badge></div></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Gradation</p><p className="text-sm font-medium mt-0.5">{fp.gradation || '—'}</p></div>
+              </div>
+            ) : am ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium mt-0.5">{formatDate(am.date)}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Created</p><p className="text-sm font-medium mt-0.5">{formatDateTime(am.createdAt)}</p></div>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold mb-2">Inspection Checklist</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { key: 'cug', label: 'CUG' }, { key: 'ba', label: 'BA' },
+                      { key: 'callOut', label: 'Call Out' }, { key: 'whistlingCheck', label: 'Whistling' },
+                      { key: 'speedCheck', label: 'Speed Check' }, { key: 'securingLoad', label: 'Securing Load' },
+                      { key: 'shunting', label: 'Shunting' }, { key: 'automaticSignal', label: 'Auto Signal' },
+                      { key: 'unauthorizedPerson', label: 'Unauthorized' }, { key: 'rsValveHandling', label: 'RS Valve' },
+                      { key: 'bagPacking', label: 'Bag Packing' }, { key: 'runningRoomInspection', label: 'Running Room' },
+                      { key: 'cvvrs', label: 'CVVRS' }, { key: 'overspeed', label: 'Overspeed' },
+                    ].map((item) => (
+                      <div key={item.key} className={`flex items-center justify-between px-3 py-2 rounded-lg border text-sm ${
+                        (am as Record<string, unknown>)[item.key]
+                          ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+                          : 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800'
+                      }`}>
+                        <span>{item.label}</span>
+                        <span className={typeof (am as Record<string, unknown>)[item.key] === 'boolean' && (am as Record<string, unknown>)[item.key] ? 'text-green-600' : 'text-red-500'}>
+                          {(am as Record<string, unknown>)[item.key] ? '✓ Pass' : '✗ Fail'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {am.remarks && (
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground">Remarks</p>
+                    <p className="text-sm mt-0.5">{am.remarks}</p>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="text-center py-8 text-muted-foreground"><p>Report not found</p></div>
+        )}
+        <DialogFooter className="gap-2">
+          <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting || !report}>
+            {deleting ? 'Deleting...' : <><TrashIcon className="h-3.5 w-3.5 mr-1" />Delete</>}
+          </Button>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1234,9 +1365,13 @@ function CLIOverview({ userId }: { userId: string }) {
 
 // ==================== TASK 3: IMPROVED PROFILE PAGE ====================
 function ProfilePage() {
-  const { user } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', phone: '', hq: '' });
+  const [saving, setSaving] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [changingPw, setChangingPw] = useState(false);
 
   // Parse LP/ALP lists from user data
   const parsedLpList = useMemo(() => {
@@ -1249,6 +1384,32 @@ function ProfilePage() {
   const handleEditOpen = () => {
     setEditForm({ name: user?.name || '', phone: user?.phone || '', hq: user?.hq || '' });
     setEditOpen(true);
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editForm.name) { toast.error('Name is required'); return; }
+    setSaving(true);
+    try {
+      const updated = await userApi.updateProfile(editForm) as { id: string; name: string; phone: string; hq: string };
+      updateUser({ name: updated.name, phone: updated.phone, hq: updated.hq });
+      toast.success('Profile updated successfully!');
+      setEditOpen(false);
+    } catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Failed to update profile'); }
+    finally { setSaving(false); }
+  };
+
+  const handleChangePassword = async () => {
+    if (!pwForm.currentPassword || !pwForm.newPassword) { toast.error('Please fill all fields'); return; }
+    if (pwForm.newPassword.length < 6) { toast.error('New password must be at least 6 characters'); return; }
+    if (pwForm.newPassword !== pwForm.confirmPassword) { toast.error('Passwords do not match'); return; }
+    setChangingPw(true);
+    try {
+      await userApi.changePassword(pwForm.currentPassword, pwForm.newPassword);
+      toast.success('Password changed successfully!');
+      setPasswordOpen(false);
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Failed to change password'); }
+    finally { setChangingPw(false); }
   };
 
   const initials = user?.name?.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
@@ -1275,6 +1436,10 @@ function ProfilePage() {
                 )}
                 <Button variant="outline" size="sm" className="mt-3 gap-1.5" onClick={handleEditOpen}>
                   <Edit className="h-3.5 w-3.5" />Edit Profile
+                </Button>
+                <Button variant="outline" size="sm" className="mt-3 gap-1.5" onClick={() => setPasswordOpen(true)}>
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                  Change Password
                 </Button>
               </div>
             </div>
@@ -1378,7 +1543,35 @@ function ProfilePage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
-            <Button onClick={() => { toast.info('Profile update not yet connected to backend'); setEditOpen(false); }}>Save Changes</Button>
+            <Button onClick={handleSaveProfile} disabled={saving}>{saving ? 'Saving...' : 'Save Changes'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Change Password Dialog */}
+      <Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Password</DialogTitle>
+            <DialogDescription>Update your account password</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Current Password</Label>
+              <Input type="password" value={pwForm.currentPassword} onChange={(e) => setPwForm((f) => ({ ...f, currentPassword: e.target.value }))} placeholder="Enter current password" />
+            </div>
+            <div className="space-y-2">
+              <Label>New Password</Label>
+              <Input type="password" value={pwForm.newPassword} onChange={(e) => setPwForm((f) => ({ ...f, newPassword: e.target.value }))} placeholder="Min 6 characters" />
+            </div>
+            <div className="space-y-2">
+              <Label>Confirm New Password</Label>
+              <Input type="password" value={pwForm.confirmPassword} onChange={(e) => setPwForm((f) => ({ ...f, confirmPassword: e.target.value }))} placeholder="Re-enter new password" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPasswordOpen(false)}>Cancel</Button>
+            <Button onClick={handleChangePassword} disabled={changingPw}>{changingPw ? 'Changing...' : 'Update Password'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1757,12 +1950,28 @@ function UsersManagement() {
   const [users, setUsers] = useState<Array<{ id: string; name: string; employeeId: string; phone: string; hq: string | null; isActive: boolean; createdAt: string; _count: { footPlateReports: number; ambushReports: number }; }>>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [detailUser, setDetailUser] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [userDetail, setUserDetail] = useState<Record<string, unknown> | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const loadUsers = useCallback(async () => {
     try { setUsers((await adminApi.getUsers() as { users: typeof users }).users || []); }
     catch { toast.error('Failed to load users'); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { loadUsers(); }, [loadUsers]);
+
+  const openUserDetail = async (userId: string) => {
+    setDetailUser(userId);
+    setDetailOpen(true);
+    setDetailLoading(true);
+    try {
+      const data = await adminUserApi.getUserDetail(userId) as Record<string, unknown>;
+      setUserDetail(data);
+    } catch { toast.error('Failed to load user details'); }
+    finally { setDetailLoading(false); }
+  };
+
   const toggleActive = async (userId: string, isActive: boolean) => {
     try { await adminApi.updateUser(userId, isActive); toast.success(`User ${isActive ? 'activated' : 'deactivated'}`); loadUsers(); }
     catch { toast.error('Failed to update user'); }
@@ -1789,14 +1998,19 @@ function UsersManagement() {
                     <p className="font-medium text-muted-foreground">No users found</p>
                   </TableCell></TableRow>
                 ) : filteredUsers.map((u) => (
-                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20">
+                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer" onClick={() => openUserDetail(u.id)}>
                     <TableCell className="font-medium">{u.name}</TableCell>
                     <TableCell className="hidden sm:table-cell text-sm">{u.employeeId}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{u.phone}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{u.hq || '-'}</TableCell>
                     <TableCell><Badge variant={u.isActive ? 'default' : 'destructive'}>{u.isActive ? 'Active' : 'Inactive'}</Badge></TableCell>
                     <TableCell className="hidden lg:table-cell text-sm">{u._count.footPlateReports + u._count.ambushReports}</TableCell>
-                    <TableCell><Button variant="outline" size="sm" onClick={() => toggleActive(u.id, !u.isActive)}>{u.isActive ? 'Deactivate' : 'Activate'}</Button></TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); openUserDetail(u.id); }} className="gap-1"><Eye className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); toggleActive(u.id, !u.isActive); }}>{u.isActive ? 'Deactivate' : 'Activate'}</Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -1804,6 +2018,43 @@ function UsersManagement() {
           </div>
         </CardContent>
       </Card>
+
+      {/* User Detail Dialog */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><User className="h-5 w-5 text-primary" />User Details</DialogTitle>
+          </DialogHeader>
+          {detailLoading ? (
+            <div className="space-y-3 py-4"><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-3/4" /><Skeleton className="h-6 w-5/6" /></div>
+          ) : userDetail ? (
+            <div className="space-y-4 py-2">
+              <div className="flex items-center gap-4 p-4 rounded-lg bg-primary/5 border border-primary/20">
+                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-xl font-bold">
+                  {(userDetail.name as string)?.charAt(0)?.toUpperCase() || 'U'}
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold">{userDetail.name as string}</h3>
+                  <p className="text-sm text-muted-foreground">{userDetail.employeeId as string} &bull; {userDetail.hq as string || 'No HQ'}</p>
+                  <Badge variant={userDetail.isActive ? 'default' : 'destructive'} className="mt-1">{userDetail.isActive ? 'Active' : 'Inactive'}</Badge>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Phone</p><p className="text-sm font-medium mt-0.5">{userDetail.phone as string}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Member Since</p><p className="text-sm font-medium mt-0.5">{userDetail.createdAt ? formatDate(userDetail.createdAt as string) : '-'}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Foot Plate Reports</p><p className="text-sm font-bold mt-0.5 text-green-600">{userDetail.footPlateCount as number}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Ambush Reports</p><p className="text-sm font-bold mt-0.5 text-amber-600">{userDetail.ambushCount as number}</p></div>
+              </div>
+              {userDetail.lastActivity && (
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Last Activity</p><p className="text-sm font-medium mt-0.5">{formatDateTime(userDetail.lastActivity as string)}</p></div>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground"><p>User not found</p></div>
+          )}
+          <DialogFooter><Button variant="outline" onClick={() => setDetailOpen(false)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 }
