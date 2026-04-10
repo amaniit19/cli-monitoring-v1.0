@@ -666,6 +666,192 @@ textarea:focus-within {
 }
 
 /* ========================================
+   SUCCESS ANIMATION — Gradient Ring Pulse
+   ======================================== */
+
+@keyframes successRingPulse {
+  0% { transform: scale(1); opacity: 0.6; }
+  50% { transform: scale(1.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+.success-ring-pulse {
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  border: 2px solid oklch(0.55 0.17 145);
+  animation: successRingPulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.success-ring-pulse-2 {
+  position: absolute;
+  inset: -8px;
+  border-radius: 9999px;
+  border: 2px solid oklch(0.55 0.17 145);
+  animation: successRingPulse 2s ease-in-out 0.7s infinite;
+  pointer-events: none;
+}
+
+/* ========================================
+   SUCCESS ANIMATION — Shimmer Shine
+   ======================================== */
+
+@keyframes successShimmer {
+  0% { transform: translateX(-100%) skewX(-15deg); }
+  100% { transform: translateX(200%) skewX(-15deg); }
+}
+
+.success-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent 20%, oklch(0.95 0.02 155 / 0.3) 50%, transparent 80%);
+  animation: successShimmer 1.5s ease-in-out 0.3s both;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.dark .success-shimmer::after {
+  background: linear-gradient(90deg, transparent 20%, oklch(0.40 0.06 155 / 0.2) 50%, transparent 80%);
+}
+
+/* ========================================
+   ROTATING GRADIENT BORDER — Avatar
+   ======================================== */
+
+@keyframes rotateGradient {
+  0% { --gradient-angle: 0deg; }
+  100% { --gradient-angle: 360deg; }
+}
+
+@property --gradient-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.avatar-rotating-border {
+  position: relative;
+  padding: 3px;
+  border-radius: 9999px;
+  background: conic-gradient(from var(--gradient-angle), oklch(0.55 0.17 145), oklch(0.77 0.15 75), oklch(0.55 0.10 200), oklch(0.65 0.18 55), oklch(0.55 0.17 145));
+  animation: rotateGradient 4s linear infinite;
+}
+
+.dark .avatar-rotating-border {
+  background: conic-gradient(from var(--gradient-angle), oklch(0.65 0.15 145), oklch(0.77 0.15 75), oklch(0.55 0.10 200), oklch(0.65 0.18 55), oklch(0.65 0.15 145));
+}
+
+.avatar-rotating-border > * {
+ border-radius: 9999px;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ width: 100%;
+ height: 100%;
+}
+
+/* ========================================
+   STAGGERED ROW ENTRANCE ANIMATION
+   ======================================== */
+
+@keyframes rowFadeIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.stagger-row-enter {
+  animation: rowFadeIn 0.35s ease-out both;
+}
+
+/* ========================================
+   TABLE ROW HOVER — Left Border Accent
+   ======================================== */
+
+.table-row-hover-green {
+  transition: border-left-color 0.2s ease, background-color 0.15s ease;
+  border-left: 3px solid transparent;
+}
+
+.table-row-hover-green:hover {
+  border-left-color: oklch(0.55 0.17 145);
+}
+
+.table-row-hover-amber {
+  transition: border-left-color 0.2s ease, background-color 0.15s ease;
+  border-left: 3px solid transparent;
+}
+
+.table-row-hover-amber:hover {
+  border-left-color: oklch(0.77 0.15 75);
+}
+
+.dark .table-row-hover-green:hover {
+  border-left-color: oklch(0.65 0.15 145);
+}
+
+.dark .table-row-hover-amber:hover {
+  border-left-color: oklch(0.80 0.15 75);
+}
+
+/* ========================================
+   BACK TO TOP BUTTON
+   ======================================== */
+
+@keyframes fadeInBtn {
+  from { opacity: 0; transform: translateY(8px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.back-to-top-btn {
+  animation: fadeInBtn 0.3s ease-out;
+}
+
+/* ========================================
+   CHECKLIST STATUS DOTS
+   ======================================== */
+
+@keyframes dotPulse {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.55 0.17 145 / 0.4); }
+  50% { box-shadow: 0 0 0 4px oklch(0.55 0.17 145 / 0); }
+}
+
+@keyframes dotPulseDark {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.65 0.15 145 / 0.4); }
+  50% { box-shadow: 0 0 0 4px oklch(0.65 0.15 145 / 0); }
+}
+
+.checklist-dot-checked {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: oklch(0.55 0.17 145);
+  animation: dotPulse 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.dark .checklist-dot-checked {
+  background: oklch(0.65 0.15 145);
+  animation-name: dotPulseDark;
+}
+
+.checklist-dot-unchecked {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: oklch(0.70 0.02 155);
+  flex-shrink: 0;
+}
+
+.dark .checklist-dot-unchecked {
+  background: oklch(0.45 0.03 155);
+}
+
+/* ========================================
    CHART GRADIENT FADE OVERLAY
    ======================================== */
 

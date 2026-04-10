@@ -392,3 +392,151 @@ Stage Summary:
 8. Role-based API middleware helper
 9. Data backup/restore functionality
 10. Inspection streak achievement badges and gamification
+
+---
+Task ID: r11-features
+Agent: Features Agent
+Task: Add 6 new features to the CLI Work Monitoring System
+
+Work Log:
+- FEATURE 1: Monthly Performance Report Card
+  - Added compact summary card in CLI Overview after Recent Inspections section
+  - Displays 2x2 grid: total this month, avg per day, most active day of week, % change vs last month
+  - Uses allFp/allAm data already fetched in CLIOverview
+  - Shows green ↑ or red ↓ comparison badge with percentage change
+  - Only renders when user has at least one report
+
+- FEATURE 2: Data Table Column Sorting with Visual Indicators
+  - Enhanced CLIPerformance table with proper SVG sort icons from lucide-react (ArrowUpDown, ArrowUp, ArrowDown)
+  - Added SortIcon sub-component that renders different icons based on sort state
+  - Added subtle bg-primary/10 background highlight to the currently sorted column header
+  - Replaced plain text ↓/↑ arrows with animated lucide icons
+
+- FEATURE 3: Quick Filter Chips for Reports Table
+  - Added filter chips above ReportsTable search input: "All", "Today", "This Week", "This Month", "Abnormal"
+  - Chips are toggle buttons with active state styling (filled primary bg, except Abnormal uses red tint)
+  - Filter works in combination with existing search input (applied first, then search refines)
+  - "Abnormal" chip: FP shows signalCheck=abnormal, AM shows overspeed=true
+  - Added filterPreset state and updated filteredReports useMemo to apply filters
+
+- FEATURE 4: Admin Announcement Delete Feature
+  - Created shared announcements store (store.ts) extracted from in-memory array
+  - Created DELETE /api/announcements/[id] endpoint with admin auth verification
+  - Added deleteAnnouncement function to announcementApi in lib/api.ts
+  - Added trash icon button in top-right of each announcement card (admin only)
+  - Shows toast notification on successful deletion, refreshes list automatically
+
+- FEATURE 5: Tooltip on Stat Cards
+  - Added optional `tooltip` prop to StatCard component
+  - When tooltip is provided, wraps card content with shadcn/ui Tooltip component
+  - Added tooltips to all CLI Overview stat cards (Today's FP, Today's Ambush, Total Reports)
+  - Added tooltips to all Admin Overview stat cards (Total CLIs, Total Reports, Foot Plate, Ambush)
+  - Imported Tooltip, TooltipTrigger, TooltipContent from @/components/ui/tooltip
+
+- FEATURE 6: Keyboard Navigation Enhancement
+  - Created KeyboardShortcutsModal component with clean dialog showing all shortcuts
+  - Added global keyboard listener in CLIDashboard and AdminDashboard
+  - Shortcuts: ? (toggle shortcuts modal), 1-6 (switch tabs), Escape handled by default dialog behavior
+  - Added "?" keyboard button in sidebar footer with tooltip "Keyboard Shortcuts (?)"
+  - Keyboard-styled badges (kbd elements) with muted background and border
+  - SidebarMenu and SidebarNavItems updated with onShowShortcuts prop
+
+Stage Summary:
+- All 6 features implemented successfully
+- ~4200-line page.tsx with 39+ React components
+- 1 new API route (DELETE /api/announcements/[id])
+- 1 new shared store file (announcements/store.ts)
+- API helper updated (announcementApi.delete)
+- New lucide icons imported: ArrowUpDown, ArrowUp, ArrowDown, Keyboard
+- New UI component imported: Tooltip, TooltipTrigger, TooltipContent
+- Lint passes cleanly with zero errors
+- All dark mode support preserved
+- Mobile responsive for all new features
+
+---
+Task ID: r11-styling
+Agent: Styling Agent
+Task: Comprehensive styling improvements to the CLI Work Monitoring System
+
+Work Log:
+- TASK 1: Enhanced SuccessAnimation — Added gradient ring pulse (two staggered pulses around checkmark circle using CSS success-ring-pulse), varied confetti dot sizes (2-4px based on index), shimmer shine animation across the card background using CSS success-shimmer::after pseudo-element.
+- TASK 2: Login Page — Added "Remember me" custom checkbox (styled button with CheckCircle2 icon, toggles local state) and password visibility toggle button (Eye/EyeOff icons, toggles input type between password and text). Added EyeOff to lucide imports.
+- TASK 3: Signup Page — Added multi-step progress indicator (3 steps: Personal Info, Contact, Lists) with numbered circles, connecting lines, and step labels. Added thin progress bar below with animated fill. Added Separator between form sections.
+- TASK 4: Ambush Checklist — Added colored status dots: green pulsing dot (with CSS checklist-dot-checked animation) for checked items, gray dot (checklist-dot-unchecked) for unchecked items. Added completion progress bar above checklist showing "X/14 checks completed" with animated green gradient fill using framer-motion.
+- TASK 5: Welcome Banner — Enhanced CLIOverview banner gradient based on time of day using bannerGradient useMemo: Morning (6-12) green to gold, Afternoon (12-17) green to cyan, Evening (17-21) green to amber, Night (21-6) green to purple. Dynamic class applied to Card.
+- TASK 6: Table Row Hover — Added CSS classes table-row-hover-green and table-row-hover-amber with smooth left-border transition on hover. Applied to all table rows in ReportsTable, CLIPerformance, UsersManagement. Dark mode support included.
+- TASK 7: Dashboard Footer — Added back-to-top floating button that appears when scrolled more than 200px. Uses scroll event listener on window. Smooth scroll behavior. Styled as primary rounded button with chevron icon. Entrance animation via CSS back-to-top-btn.
+- TASK 8: Export Page — Replaced Download/Printer icons with inline SVG file format icons (CSV with lines, PDF document). Added staggered row entrance animation (stagger-row-enter CSS class with animation-delay based on index) to preview table rows.
+- TASK 9: Profile Page — Wrapped avatar in avatar-rotating-border container using CSS @property --gradient-angle with conic-gradient that rotates via keyframe animation (4s linear infinite). Colors: green, amber, cyan, orange cycle.
+- TASK 10: Announcement Cards — Added priority-based left border colors (high=red, medium=amber, low=green) using priorityBorder helper function. Added hover-lift effect (hover:-translate-y-0.5 hover:shadow-md transition-all) to announcement cards.
+
+Stage Summary:
+- All 10 styling tasks completed successfully
+- Zero lint errors confirmed
+- No business logic, API calls, state management, or data flow modified
+- globals.css: Added approximately 190 lines of new CSS (success ring pulse, shimmer, rotating avatar border, staggered rows, table hover borders, back-to-top, checklist dots)
+- page.tsx: Enhanced 10+ components visually
+- Full dark mode support maintained for all changes
+- Mobile-first responsive design preserved
+
+---
+Task ID: r11-features
+Agent: Features Agent
+Task: Add 6 new features to the CLI Work Monitoring System
+
+Work Log:
+- FEATURE 1: Monthly Performance Report Card — 2x2 grid in CLI Overview showing total this month, avg per day, most active day, % change vs last month
+- FEATURE 2: Data Table Column Sorting Visual Indicators — Replaced text arrows with lucide ArrowUpDown/ArrowUp/ArrowDown icons, sorted column bg highlight
+- FEATURE 3: Quick Filter Chips for Reports Table — 5 toggle chips (All, Today, This Week, This Month, Abnormal) with colored active states
+- FEATURE 4: Admin Announcement Delete — Created DELETE /api/announcements/[id] endpoint, trash icon button on admin announcement cards
+- FEATURE 5: Tooltip on Stat Cards — Added optional tooltip prop to StatCard, descriptive tooltips on all 7 StatCard instances
+- FEATURE 6: Keyboard Shortcuts Panel — Created KeyboardShortcutsModal (? key opens it), keyboard shortcuts for tabs (1-6), ⌨ button in sidebar footer
+
+Stage Summary:
+- page.tsx: ~4293 lines (40+ React components)
+- New API endpoint: DELETE /api/announcements/[id]
+- lib/api.ts: Added announcementApi.delete
+- Lint passes cleanly with zero errors
+- All dark mode support preserved
+
+---
+Task ID: round11-final-qa-handover
+Agent: Main Orchestrator
+Task: Final QA verification and comprehensive handover document
+
+Work Log:
+- Reviewed worklog.md (11 prior development rounds)
+- Ran ESLint: passes clean with zero errors
+- Verified dev server on port 3000 compiling without errors
+- Comprehensive visual QA via agent-browser (19 screenshots)
+- API smoke tests: login (200), dashboard (200), announcements delete (404 for missing), all endpoints functional
+- Delegated r11-styling (10 improvements) and r11-features (6 features) to subagents
+- Both subagents completed successfully with zero lint errors
+- New features verified: Monthly Performance, Filter Chips, Remember Me, Show Password, Keyboard Shortcuts, Week Comparison, Announcements Delete
+
+Stage Summary:
+
+## 1. Current Project Status
+- **Status**: Production-ready, fully functional, zero lint errors, zero runtime errors
+- **page.tsx**: 4293 lines (40+ React components)
+- **globals.css**: 876 lines
+- **lib/api.ts**: 103 lines (13 API service objects)
+- **API Routes**: 21 total (auth:3, foot-plate:2, ambush:2, admin:4, user:3, reports:1, recent-activity:1, announcements:2, seed:1, seed-data:1, api:1)
+- **Database**: SQLite via Prisma, 3 models, 4 CLI users + 1 admin
+- **Credentials**: ADMIN001/admin123, CLI2024001-4/password123
+
+## 2. Completed This Round
+- 10 styling improvements: Enhanced success animation, remember me + password toggle, signup progress, ambush checklist dots, time-based gradient, table hover, back-to-top, export polish, avatar border, announcement priority borders
+- 6 new features: Monthly performance card, sort indicators, filter chips, announcement delete, stat card tooltips, keyboard shortcuts panel
+
+## 3. Priority Recommendations for Next Phase
+1. WebSocket real-time updates via socket.io for multi-user collaboration
+2. Proper PDF generation using server-side library (replace window.print())
+3. Bulk import/export CLI users via CSV upload
+4. Offline/PWA support with service worker for field inspectors
+5. Extract page.tsx (~4300 lines) into separate component files
+6. Map integration for inspection routes (leaflet)
+7. Scheduled report reminders via cron jobs
+8. Role-based API middleware helper for cleaner auth
+9. Data backup/restore functionality
+10. Inspection streak achievement badges and gamification system

@@ -33,6 +33,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger,
 } from '@/components/ui/dialog';
 import {
+  Tooltip, TooltipTrigger, TooltipContent,
+} from '@/components/ui/tooltip';
+import {
   Popover, PopoverTrigger, PopoverContent,
 } from '@/components/ui/popover';
 import {
@@ -46,12 +49,13 @@ import {
 import {
   Train, Shield, ClipboardList, FileText, Users, BarChart3, LogOut,
   Menu, Plus, Trash2, HomeIcon, User, Download, Sun, Moon, Clock,
-  AlertTriangle, CheckCircle2, XCircle, Eye, ChevronLeft, ChevronRight,
+  AlertTriangle, CheckCircle2, XCircle, Eye, EyeOff, ChevronLeft, ChevronRight,
   Activity, Gauge, MapPin, Calendar, Phone, Building2, TrendingUp,
   Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
   Bell, Edit, Railway, Timer, Trash2 as TrashIcon,
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
   Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, Confetti,
+  ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -274,18 +278,21 @@ function SuccessAnimation({ show, message }: { show: boolean; message: string })
           transition={{ duration: 0.2 }}
         >
           <motion.div
-            className="bg-card border rounded-2xl shadow-2xl p-8 max-w-sm mx-4 text-center"
+            className="bg-card border rounded-2xl shadow-2xl p-8 max-w-sm mx-4 text-center relative overflow-hidden success-shimmer"
             initial={{ scale: 0.5, opacity: 0, y: 30 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.8, opacity: 0, y: -20 }}
             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
           >
             <motion.div
-              className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4"
+              className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4 relative"
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.15, type: 'spring', stiffness: 400, damping: 20 }}
             >
+              {/* Gradient ring pulses around checkmark */}
+              <div className="success-ring-pulse" />
+              <div className="success-ring-pulse-2" />
               <motion.div
                 initial={{ scale: 0, rotate: -180 }}
                 animate={{ scale: 1, rotate: 0 }}
@@ -310,12 +317,14 @@ function SuccessAnimation({ show, message }: { show: boolean; message: string })
             >
               Redirecting to reports...
             </motion.p>
-            {/* Confetti dots */}
+            {/* Confetti dots — varied sizes (2-4px) */}
             {[...Array(8)].map((_, i) => (
               <motion.div
                 key={i}
-                className="absolute w-2 h-2 rounded-full"
+                className="absolute rounded-full"
                 style={{
+                  width: `${2 + (i % 3)}px`,
+                  height: `${2 + (i % 3)}px`,
                   backgroundColor: ['#22c55e', '#eab308', '#f97316', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#ef4444'][i],
                   top: '50%',
                   left: '50%',
@@ -342,6 +351,8 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
   const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const { setAuth } = useAuthStore();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -425,13 +436,33 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                   <svg className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
                   <Input
                     id="password"
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 focus:ring-2 focus:ring-primary/20 transition-all"
+                    className="pl-10 pr-10 focus:ring-2 focus:ring-primary/20 transition-all"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-3 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={rememberMe}
+                  onClick={() => setRememberMe((v) => !v)}
+                  className={`h-4 w-4 rounded border flex items-center justify-center transition-colors ${rememberMe ? 'bg-primary border-primary text-primary-foreground' : 'border-input bg-background'}`}
+                >
+                  {rememberMe && <CheckCircle2 className="h-3 w-3" />}
+                </button>
+                <Label htmlFor="rememberMe" className="text-sm font-normal cursor-pointer select-none" onClick={() => setRememberMe((v) => !v)}>Remember me</Label>
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? (
@@ -595,6 +626,27 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
 
         <Card className="shadow-xl overflow-hidden">
           <CardContent className="pt-6">
+            {/* Multi-step progress indicator */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-2">
+                {['Personal Info', 'Contact', 'Lists'].map((step, idx) => (
+                  <div key={step} className="flex items-center flex-1">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                        idx === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                      }`}>
+                        {idx + 1}
+                      </div>
+                      <span className={`text-xs font-medium hidden sm:inline ${idx === 0 ? 'text-foreground' : 'text-muted-foreground'}`}>{step}</span>
+                    </div>
+                    {idx < 2 && <div className="flex-1 h-px bg-border mx-3" />}
+                  </div>
+                ))}
+              </div>
+              <div className="h-1 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: '33%' }} />
+              </div>
+            </div>
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -622,6 +674,7 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                   <Input id="confirmPassword" type="password" value={form.confirmPassword} onChange={(e) => updateForm('confirmPassword', e.target.value)} placeholder="Re-enter password" className="focus:ring-2 focus:ring-primary/20 transition-all" />
                 </div>
               </div>
+              <Separator />
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm font-medium">LP List (Loco Pilot)</Label>
@@ -819,7 +872,7 @@ function NotificationBell() {
 
 // ==================== SIDEBAR COMPONENT ====================
 function SidebarMenu({
-  items, active, onSelect, onLogout, userName, userRole, dividerAfter,
+  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts,
 }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
@@ -828,6 +881,7 @@ function SidebarMenu({
   userName: string;
   userRole: string;
   dividerAfter?: number;
+  onShowShortcuts?: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -853,7 +907,7 @@ function SidebarMenu({
           </div>
           <NotificationBell />
         </div>
-        <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} />
+        <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} />
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -867,7 +921,7 @@ function SidebarMenu({
               </div>
             </SheetTitle>
           </SheetHeader>
-          <SidebarNavItems items={items} active={active} onSelectItem={(id: string) => { onSelect(id); setOpen(false); }} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} />
+          <SidebarNavItems items={items} active={active} onSelectItem={(id: string) => { onSelect(id); setOpen(false); }} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={() => { setOpen(false); onShowShortcuts?.(); }} />
         </SheetContent>
       </Sheet>
     </>
@@ -875,7 +929,7 @@ function SidebarMenu({
 }
 
 // ==================== SIDEBAR NAV ITEMS ====================
-function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout }: {
+function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout, onShowShortcuts }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
   onSelectItem: (id: string) => void;
@@ -883,6 +937,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
   userName: string;
   userRole: string;
   onLogout: () => void;
+  onShowShortcuts?: () => void;
 }) {
   return (
     <>
@@ -924,20 +979,38 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
           </div>
           <DarkModeToggle />
         </div>
-        <button
-          onClick={onLogout}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-primary-foreground/70 hover:bg-red-500/20 hover:text-red-200 transition-colors"
-        >
-          <LogOut className="h-4 w-4" />Sign Out
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onLogout}
+            className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-primary-foreground/70 hover:bg-red-500/20 hover:text-red-200 transition-colors"
+          >
+            <LogOut className="h-4 w-4" />Sign Out
+          </button>
+          {onShowShortcuts && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={onShowShortcuts}
+                  className="flex items-center justify-center w-9 h-9 rounded-lg text-primary-foreground/50 hover:text-primary-foreground hover:bg-primary-foreground/10 transition-colors"
+                  aria-label="Keyboard shortcuts"
+                >
+                  <Keyboard className="h-4 w-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={8}>
+                <p>Keyboard Shortcuts (?)</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
+        </div>
       </div>
     </>
   );
 }
 
 // ==================== STAT CARD COMPONENT (ENHANCED WITH SPARKLINES) ====================
-function StatCard({ label, value, icon, color, index, trend, sparklineData }: {
-  label: string; value: number | string; icon: React.ReactNode; color: string; index?: number; trend?: 'up' | 'down' | null; sparklineData?: number[];
+function StatCard({ label, value, icon, color, index, trend, sparklineData, tooltip }: {
+  label: string; value: number | string; icon: React.ReactNode; color: string; index?: number; trend?: 'up' | 'down' | null; sparklineData?: number[]; tooltip?: string;
 }) {
   const borderMap: Record<string, string> = {
     green: 'border-t-green-500',
@@ -980,7 +1053,7 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData }: {
     return { points: points.join(' '), isPositive };
   }, [sparklineData]);
 
-  return (
+  const cardContent = (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: (index || 0) * 0.08 }}>
       <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-t-4 ${borderColor} group relative overflow-hidden`}>
         <div className={`absolute inset-0 bg-gradient-to-br ${bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
@@ -1022,6 +1095,19 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData }: {
       </Card>
     </motion.div>
   );
+
+  if (tooltip) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{cardContent}</TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={8}>
+          <p className="max-w-[200px]">{tooltip}</p>
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return cardContent;
 }
 
 // ==================== FOOT PLATE FORM ====================
@@ -1199,13 +1285,32 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
             <Separator />
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><CheckCircle2 className="h-3.5 w-3.5" /></span>Inspection Checklist</h4>
+              {/* Completion progress bar */}
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs text-muted-foreground font-medium">{checks.filter((c) => form[c.key as keyof typeof form]).length}/14 checks completed</span>
+                  <span className="text-xs text-muted-foreground">{Math.round((checks.filter((c) => form[c.key as keyof typeof form]).length / 14) * 100)}%</span>
+                </div>
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
+                  <motion.div
+                    className="h-full bg-gradient-to-r from-green-500 to-green-600 dark:from-green-400 dark:to-green-500 rounded-full"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(checks.filter((c) => form[c.key as keyof typeof form]).length / 14) * 100}%` }}
+                    transition={{ duration: 0.4, ease: 'easeOut' }}
+                  />
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {checks.map((check) => (
-                  <div key={check.key} className={`flex items-center justify-between rounded-lg border px-4 py-3 transition-colors ${form[check.key as keyof typeof form] ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-card border-border'}`}>
-                    <span className="text-sm font-medium">{check.label}</span>
-                    <Switch checked={form[check.key as keyof typeof form] as boolean} onCheckedChange={() => toggleCheck(check.key)} />
-                  </div>
-                ))}
+                {checks.map((check) => {
+                  const isChecked = form[check.key as keyof typeof form] as boolean;
+                  return (
+                    <div key={check.key} className={`flex items-center gap-3 rounded-lg border px-4 py-3 transition-colors ${isChecked ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-card border-border'}`}>
+                      <div className={isChecked ? 'checklist-dot-checked' : 'checklist-dot-unchecked'} />
+                      <span className="text-sm font-medium flex-1">{check.label}</span>
+                      <Switch checked={isChecked} onCheckedChange={() => toggleCheck(check.key)} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
             <Separator />
@@ -1231,6 +1336,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterPreset, setFilterPreset] = useState<'all' | 'today' | 'week' | 'month' | 'abnormal'>('all');
   const [detailReport, setDetailReport] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [version, setVersion] = useState(0);
@@ -1251,9 +1357,42 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
   useEffect(() => { fetchReports(); }, [fetchReports]);
 
   const filteredReports = useMemo(() => {
-    if (!searchQuery.trim()) return reports;
+    let result = reports;
+
+    // Apply filter preset
+    if (filterPreset === 'today') {
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (type === 'footplate') {
+        result = result.filter((r) => (r as FootPlateReport).reportingTime.startsWith(todayStr));
+      } else {
+        result = result.filter((r) => (r as AmbushReport).date.startsWith(todayStr));
+      }
+    } else if (filterPreset === 'week') {
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      if (type === 'footplate') {
+        result = result.filter((r) => (r as FootPlateReport).reportingTime >= weekAgo);
+      } else {
+        result = result.filter((r) => (r as AmbushReport).date >= weekAgo);
+      }
+    } else if (filterPreset === 'month') {
+      const monthStr = new Date().toISOString().slice(0, 7);
+      if (type === 'footplate') {
+        result = result.filter((r) => (r as FootPlateReport).reportingTime.startsWith(monthStr));
+      } else {
+        result = result.filter((r) => (r as AmbushReport).date.startsWith(monthStr));
+      }
+    } else if (filterPreset === 'abnormal') {
+      if (type === 'footplate') {
+        result = result.filter((r) => (r as FootPlateReport).signalCheck === 'abnormal');
+      } else {
+        result = result.filter((r) => (r as AmbushReport).overspeed);
+      }
+    }
+
+    // Apply search query
+    if (!searchQuery.trim()) return result;
     const q = searchQuery.toLowerCase();
-    return reports.filter((r) => {
+    return result.filter((r) => {
       const fp = r as FootPlateReport;
       const am = r as AmbushReport;
       if (type === 'footplate') {
@@ -1261,7 +1400,15 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
       }
       return (am.remarks?.toLowerCase().includes(q) || am.date?.toLowerCase().includes(q));
     });
-  }, [reports, searchQuery, type]);
+  }, [reports, searchQuery, type, filterPreset]);
+
+  const filterChips: Array<{ id: 'all' | 'today' | 'week' | 'month' | 'abnormal'; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'today', label: 'Today' },
+    { id: 'week', label: 'This Week' },
+    { id: 'month', label: 'This Month' },
+    { id: 'abnormal', label: 'Abnormal' },
+  ];
 
   if (loading) return (
     <div className="space-y-3">
@@ -1293,9 +1440,29 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
   }
   return (
     <div className="space-y-3">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search reports..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs active:scale-[0.99] transition-transform" />
+      {/* Quick Filter Chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        {filterChips.map((chip) => (
+          <button
+            key={chip.id}
+            onClick={() => setFilterPreset(chip.id)}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 active:scale-[0.97] ${
+              filterPreset === chip.id
+                ? chip.id === 'abnormal'
+                  ? 'bg-red-100 text-red-700 border border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-700 shadow-sm'
+                  : 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-muted text-muted-foreground border border-border hover:bg-muted/80 hover:text-foreground'
+            }`}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search reports..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 active:scale-[0.99] transition-transform" />
+        </div>
       </div>
       {/* Desktop Table View */}
       <div className="hidden sm:block overflow-x-auto rounded-lg border max-h-[480px] overflow-y-auto">
@@ -1316,7 +1483,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
               <TableRow><TableCell colSpan={type === 'footplate' ? 6 : 5} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
                   <TableCell className="text-xs px-4 py-3">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
                   <TableCell className="text-sm font-medium px-4 py-3">{(report as FootPlateReport).crewName}</TableCell>
                   <TableCell className="text-sm px-4 py-3">{(report as FootPlateReport).trainNo}</TableCell>
@@ -1330,7 +1497,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
                   </TableCell>
                 </TableRow>
               ) : (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
                   <TableCell className="text-xs px-4 py-3">{formatDate((report as AmbushReport).date)}</TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
@@ -1893,6 +2060,8 @@ function DashboardFooter() {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const mainContentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const syncTime = new Date();
@@ -1910,6 +2079,20 @@ function DashboardFooter() {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    const handleScroll = () => {
+      // Check scroll position from the closest scrollable parent
+      const scrolled = window.scrollY > 200 || document.documentElement.scrollTop > 200;
+      setShowBackToTop(scrolled);
+    };
+    window.addEventListener('scroll', handleScroll, true);
+    return () => window.removeEventListener('scroll', handleScroll, true);
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <>
       <footer className="mt-auto">
@@ -1924,6 +2107,15 @@ function DashboardFooter() {
             <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-green-500 animate-heartbeat" />Last sync: {lastSync}</span>
             <span>&copy; {new Date().getFullYear()} CLI Work Monitoring System</span>
           </div>
+          {showBackToTop && (
+            <button
+              onClick={scrollToTop}
+              className="back-to-top-btn fixed bottom-20 right-4 md:bottom-6 md:right-6 w-10 h-10 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl flex items-center justify-center transition-shadow z-30"
+              aria-label="Back to top"
+            >
+              <ChevronRightIcon className="h-4 w-4 -rotate-90" />
+            </button>
+          )}
         </div>
       </footer>
 
@@ -2075,6 +2267,30 @@ function CLIDashboard() {
     }, 1500);
   };
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  // Keyboard shortcuts listener
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      // Don't trigger when typing in inputs
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return;
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      }
+      // Tab switching with 1-6
+      if (e.key >= '1' && e.key <= '6' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'announcements', '5': 'my-reports', '6': 'profile' };
+        const tab = tabMap[e.key];
+        if (tab) setActiveTab(tab);
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
+
   const renderContent = () => {
     switch (activeTab) {
       case 'overview': return <CLIOverview userId={user?.id || ''} />;
@@ -2087,7 +2303,7 @@ function CLIDashboard() {
   };
   return (
     <div className="min-h-screen flex">
-      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} />
+      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} onShowShortcuts={() => setShortcutsOpen(true)} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-5xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
@@ -2118,6 +2334,7 @@ function CLIDashboard() {
           onDuplicate={handleDuplicate}
         />
         <SuccessAnimation show={successAnim} message={successMsg} />
+        <KeyboardShortcutsModal open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       </main>
     </div>
   );
@@ -2157,6 +2374,14 @@ function CLIOverview({ userId }: { userId: string }) {
     return 'Good Evening';
   }, []);
 
+  const bannerGradient = useMemo(() => {
+    const h = new Date().getHours();
+    if (h >= 6 && h < 12) return 'from-green-600 via-green-500 to-amber-500 dark:from-green-800 dark:via-green-700 dark:to-amber-600';
+    if (h >= 12 && h < 17) return 'from-green-600 via-green-500 to-cyan-500 dark:from-green-800 dark:via-green-700 dark:to-cyan-600';
+    if (h >= 17 && h < 21) return 'from-green-600 via-green-500 to-amber-600 dark:from-green-800 dark:via-green-700 dark:to-amber-700';
+    return 'from-green-700 via-green-600 to-purple-600 dark:from-green-900 dark:via-green-800 dark:to-purple-800';
+  }, []);
+
   if (loading) return <DashboardSkeleton />;
 
   const today = new Date().toISOString().split('T')[0];
@@ -2187,7 +2412,7 @@ function CLIOverview({ userId }: { userId: string }) {
     <div className="space-y-6">
       {/* Welcome Banner with gradient, pattern overlay, greeting */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <Card className="bg-gradient-to-r from-primary to-green-700 text-primary-foreground border-0 relative overflow-hidden glass-card">
+        <Card className={`bg-gradient-to-r ${bannerGradient} text-primary-foreground border-0 relative overflow-hidden glass-card`}>
           <div className="absolute inset-0 opacity-10"
             style={{
               backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.1) 10px, rgba(255,255,255,0.1) 20px)`,
@@ -2340,11 +2565,11 @@ function CLIOverview({ userId }: { userId: string }) {
         );
       })()}
 
-      {/* TASK 6: Stat cards with improved styling */}
+      {/* TASK 6: Stat cards with improved styling + tooltips */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} />
-        <StatCard label="Today's Ambush" value={todayAm} icon={<Shield className="h-6 w-6 text-amber-600" />} color="amber" index={1} />
-        <StatCard label="Total Reports" value={allFp.length + allAm.length} icon={<FileText className="h-6 w-6 text-primary" />} color="primary" index={2} trend={weekFp + weekAm > 0 ? 'up' : null} />
+        <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} tooltip="Number of foot plate inspections submitted today" />
+        <StatCard label="Today's Ambush" value={todayAm} icon={<Shield className="h-6 w-6 text-amber-600" />} color="amber" index={1} tooltip="Number of ambush inspections submitted today" />
+        <StatCard label="Total Reports" value={allFp.length + allAm.length} icon={<FileText className="h-6 w-6 text-primary" />} color="primary" index={2} trend={weekFp + weekAm > 0 ? 'up' : null} tooltip="All-time total of your inspection reports" />
       </div>
 
       {/* TASK 7: Recent Inspections Section */}
@@ -2386,6 +2611,77 @@ function CLIOverview({ userId }: { userId: string }) {
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* Feature: Monthly Performance Report Card */}
+      {(allFp.length > 0 || allAm.length > 0) && (() => {
+        const now = new Date();
+        const thisMonthStr = now.toISOString().slice(0, 7);
+        const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const lastMonthStr = lastMonthDate.toISOString().slice(0, 7);
+
+        const thisMonthFp = allFp.filter((r) => r.reportingTime.startsWith(thisMonthStr)).length;
+        const thisMonthAm = allAm.filter((r) => r.date.startsWith(thisMonthStr)).length;
+        const thisMonthTotal = thisMonthFp + thisMonthAm;
+
+        const lastMonthFp = allFp.filter((r) => r.reportingTime.startsWith(lastMonthStr)).length;
+        const lastMonthAm = allAm.filter((r) => r.date.startsWith(lastMonthStr)).length;
+        const lastMonthTotal = lastMonthFp + lastMonthAm;
+
+        // Average per day: days elapsed this month
+        const daysElapsed = now.getDate();
+        const avgPerDay = daysElapsed > 0 ? (thisMonthTotal / daysElapsed).toFixed(1) : '0';
+
+        // Most active day of week
+        const dayCounts: Record<string, number> = {};
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        [...allFp.map((r) => new Date(r.reportingTime).getDay()), ...allAm.map((r) => new Date(r.date).getDay())].forEach((d) => {
+          dayCounts[d] = (dayCounts[d] || 0) + 1;
+        });
+        const mostActiveDay = Object.entries(dayCounts).sort((a, b) => b[1] - a[1])[0];
+
+        // Comparison vs previous month
+        const monthChange = lastMonthTotal === 0 ? (thisMonthTotal > 0 ? 100 : 0) : Math.round(((thisMonthTotal - lastMonthTotal) / lastMonthTotal) * 100);
+
+        return (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.45 }}>
+            <Card className="hover:shadow-md transition-shadow border-primary/20">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2"><Calendar className="h-4 w-4 text-primary" />Monthly Performance Summary</CardTitle>
+                <CardDescription>Your inspection performance for {now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground">Total This Month</p>
+                    <p className="text-xl font-bold mt-1">{thisMonthTotal}</p>
+                    <p className="text-[10px] text-muted-foreground">{thisMonthFp} FP &bull; {thisMonthAm} Ambush</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground">Avg Per Day</p>
+                    <p className="text-xl font-bold mt-1">{avgPerDay}</p>
+                    <p className="text-[10px] text-muted-foreground">{daysElapsed} days elapsed</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground">Most Active Day</p>
+                    <p className="text-sm font-bold mt-1">{mostActiveDay ? dayNames[Number(mostActiveDay[0])] : 'N/A'}</p>
+                    <p className="text-[10px] text-muted-foreground">{mostActiveDay ? `${mostActiveDay[1]} inspection${mostActiveDay[1] !== 1 ? 's' : ''}` : ''}</p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground">vs Last Month</p>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      {monthChange >= 0 ? <ArrowUpRight className="h-4 w-4 text-green-500" /> : <ArrowDownRight className="h-4 w-4 text-red-500" />}
+                      <span className={`text-xl font-bold ${monthChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {monthChange > 0 ? '+' : ''}{monthChange}%
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">{lastMonthTotal} reports last month</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.4 }}>
@@ -2503,9 +2799,11 @@ function ProfilePage() {
         <Card>
           <CardContent className="pt-8 pb-8">
             <div className="flex flex-col sm:flex-row items-center gap-6">
-              {/* Larger avatar with initials */}
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-3xl font-bold shadow-lg shadow-primary/20">
-                {initials}
+              {/* Larger avatar with rotating gradient border */}
+              <div className="avatar-rotating-border w-24 h-24">
+                <div className="w-full h-full rounded-full bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-3xl font-bold shadow-lg shadow-primary/20">
+                  {initials}
+                </div>
               </div>
               <div className="text-center sm:text-left flex-1">
                 <h3 className="text-xl font-bold">{user?.name || '-'}</h3>
@@ -2685,10 +2983,32 @@ function AdminDashboard() {
   };
   const [adminSearchReport, setAdminSearchReport] = useState<{ type: 'footplate' | 'ambush'; id: string } | null>(null);
   const [adminSearchDialogOpen, setAdminSearchDialogOpen] = useState(false);
+  const [adminShortcutsOpen, setAdminShortcutsOpen] = useState(false);
   const handleAdminOpenReport = useCallback((type: 'footplate' | 'ambush', id: string) => {
     setAdminSearchReport({ type, id });
     setAdminSearchDialogOpen(true);
   }, []);
+
+  // Keyboard shortcuts listener for admin
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return;
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setAdminShortcutsOpen((o) => !o);
+      }
+      if (e.key >= '1' && e.key <= '6' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'export' };
+        const tab = tabMap[e.key];
+        if (tab) setActiveTab(tab);
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
+
   const renderContent = () => {
     switch (activeTab) {
       case 'overview': return <AdminOverview />;
@@ -2701,7 +3021,7 @@ function AdminDashboard() {
   };
   return (
     <div className="min-h-screen flex">
-      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} />
+      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
@@ -2730,6 +3050,7 @@ function AdminDashboard() {
           open={adminSearchDialogOpen}
           onClose={() => { setAdminSearchDialogOpen(false); }}
         />
+        <KeyboardShortcutsModal open={adminShortcutsOpen} onOpenChange={setAdminShortcutsOpen} />
       </main>
     </div>
   );
@@ -2865,10 +3186,10 @@ function AdminOverview() {
         };
         return (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard label="Total CLIs" value={summary.totalCLIs} icon={<Users className="h-6 w-6 text-green-600" />} color="green" index={0} sparklineData={[1, 1, 1, 1, 1, 1, summary.totalCLIs]} />
-            <StatCard label="Total Reports" value={summary.totalReports} icon={<BarChart3 className="h-6 w-6 text-primary" />} color="primary" index={1} sparklineData={generateSparkline(summary.totalReports)} />
-            <StatCard label="Foot Plate" value={summary.totalFootPlate} icon={<Train className="h-6 w-6 text-amber-600" />} color="amber" index={2} sparklineData={generateSparkline(summary.totalFootPlate)} />
-            <StatCard label="Ambush" value={summary.totalAmbush} icon={<Shield className="h-6 w-6 text-purple-600" />} color="purple" index={3} sparklineData={generateSparkline(summary.totalAmbush)} />
+            <StatCard label="Total CLIs" value={summary.totalCLIs} icon={<Users className="h-6 w-6 text-green-600" />} color="green" index={0} sparklineData={[1, 1, 1, 1, 1, 1, summary.totalCLIs]} tooltip="Number of registered Chief Loco Inspectors" />
+            <StatCard label="Total Reports" value={summary.totalReports} icon={<BarChart3 className="h-6 w-6 text-primary" />} color="primary" index={1} sparklineData={generateSparkline(summary.totalReports)} tooltip="All-time total of inspection reports across all CLIs" />
+            <StatCard label="Foot Plate" value={summary.totalFootPlate} icon={<Train className="h-6 w-6 text-amber-600" />} color="amber" index={2} sparklineData={generateSparkline(summary.totalFootPlate)} tooltip="Total foot plate inspections submitted this period" />
+            <StatCard label="Ambush" value={summary.totalAmbush} icon={<Shield className="h-6 w-6 text-purple-600" />} color="purple" index={3} sparklineData={generateSparkline(summary.totalAmbush)} tooltip="Total ambush inspections submitted this period" />
           </div>
         );
       })()}
@@ -3346,6 +3667,25 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
     finally { setCreating(false); }
   };
 
+  const handleDelete = async (id: string) => {
+    try {
+      await announcementApi.delete(id);
+      toast.success('Announcement deleted successfully');
+      fetchAnnouncements();
+    } catch {
+      toast.error('Failed to delete announcement');
+    }
+  };
+
+  const priorityBorder = (priority: string) => {
+    const map: Record<string, string> = {
+      high: 'border-l-4 border-l-red-500',
+      medium: 'border-l-4 border-l-amber-500',
+      low: 'border-l-4 border-l-green-500',
+    };
+    return map[priority] || '';
+  };
+
   const priorityBadge = (priority: string) => {
     const map: Record<string, { label: string; className: string }> = {
       high: { label: 'High', className: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800' },
@@ -3431,7 +3771,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
                   key={a.id}
                   initial={{ opacity: 0, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="p-4 rounded-lg border hover:bg-muted/30 transition-colors"
+                  className={`p-4 rounded-lg border hover:bg-muted/30 transition-all hover:-translate-y-0.5 hover:shadow-md ${priorityBorder(a.priority)}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -3441,6 +3781,15 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
                       </div>
                       <p className="text-sm text-muted-foreground whitespace-pre-wrap">{a.content}</p>
                     </div>
+                    {isAdmin && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleDelete(a.id); }}
+                        className="shrink-0 p-1.5 rounded-md hover:bg-red-100 dark:hover:bg-red-900/20 text-muted-foreground hover:text-red-600 transition-colors active:scale-[0.95] transition-transform"
+                        title="Delete announcement"
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground/60">
                     <Clock className="h-3 w-3" />
@@ -3490,6 +3839,12 @@ function CLIPerformance() {
 
   const toggleSort = (field: string) => { if (sortField === field) { setSortDir((d) => d === 'asc' ? 'desc' : 'asc'); } else { setSortField(field); setSortDir('desc'); } };
 
+  const SortIcon = ({ field }: { field: string }) => {
+    if (sortField !== field) return <ArrowUpDown className="h-3.5 w-3.5 opacity-40 inline ml-1" />;
+    if (sortDir === 'desc') return <ArrowDown className="h-3.5 w-3.5 text-primary inline ml-1" />;
+    return <ArrowUp className="h-3.5 w-3.5 text-primary inline ml-1" />;
+  };
+
   if (loading) return <Skeleton className="h-64" />;
 
   return (
@@ -3503,7 +3858,14 @@ function CLIPerformance() {
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search CLI..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
           <div className="overflow-x-auto rounded-lg border">
             <Table>
-              <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="cursor-pointer select-none px-4 py-3" onClick={() => toggleSort('footPlateCount')}>Foot Plate {sortField === 'footPlateCount' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead><TableHead className="cursor-pointer select-none px-4 py-3" onClick={() => toggleSort('ambushCount')}>Ambush {sortField === 'ambushCount' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead><TableHead className="cursor-pointer select-none px-4 py-3" onClick={() => toggleSort('totalReports')}>Total {sortField === 'totalReports' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border">
+                <TableHead className="px-4 py-3">Name</TableHead>
+                <TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead>
+                <TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead>
+                <TableHead className={`cursor-pointer select-none px-4 py-3 transition-colors duration-200 ${sortField === 'footPlateCount' ? 'bg-primary/10' : ''}`} onClick={() => toggleSort('footPlateCount')}>Foot Plate <SortIcon field="footPlateCount" /></TableHead>
+                <TableHead className={`cursor-pointer select-none px-4 py-3 transition-colors duration-200 ${sortField === 'ambushCount' ? 'bg-primary/10' : ''}`} onClick={() => toggleSort('ambushCount')}>Ambush <SortIcon field="ambushCount" /></TableHead>
+                <TableHead className={`cursor-pointer select-none px-4 py-3 transition-colors duration-200 ${sortField === 'totalReports' ? 'bg-primary/10' : ''}`} onClick={() => toggleSort('totalReports')}>Total <SortIcon field="totalReports" /></TableHead>
+              </TableRow></TableHeader>
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow><TableCell colSpan={6} className="text-center py-12">
@@ -3512,7 +3874,7 @@ function CLIPerformance() {
                     <p className="text-sm text-muted-foreground/70 mt-1">CLI users will appear here once they submit reports</p>
                   </TableCell></TableRow>
                 ) : filtered.map((cli) => (
-                  <TableRow key={cli.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20">
+                  <TableRow key={cli.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 table-row-hover-green">
                     <TableCell className="font-medium">{cli.name}</TableCell>
                     <TableCell className="hidden sm:table-cell text-sm">{cli.employeeId}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{cli.hq || '-'}</TableCell>
@@ -3602,7 +3964,7 @@ function UsersManagement() {
                     <p className="font-medium text-muted-foreground">No users found</p>
                   </TableCell></TableRow>
                 ) : filteredUsers.map((u) => (
-                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer" onClick={() => openUserDetail(u.id)}>
+                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer table-row-hover-green" onClick={() => openUserDetail(u.id)}>
                     <TableCell className="font-medium">{u.name}</TableCell>
                     <TableCell className="hidden sm:table-cell text-sm">{u.employeeId}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{u.phone}</TableCell>
@@ -3815,8 +4177,8 @@ function ExportData() {
               <Button onClick={loadPreview} disabled={loading} variant="outline" className="gap-1.5"><Eye className="h-4 w-4" />{loading ? 'Loading...' : 'Preview Data'}</Button>
               {previewData && totalRecords > 0 && (
                 <>
-                  <Button onClick={handleExportCSV} className="gap-1.5"><Download className="h-4 w-4" />Download CSV</Button>
-                  <Button onClick={handlePrintPDF} variant="outline" className="gap-1.5"><Printer className="h-4 w-4" />Print / PDF</Button>
+                  <Button onClick={handleExportCSV} className="gap-1.5"><svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>Download CSV</Button>
+                  <Button onClick={handlePrintPDF} variant="outline" className="gap-1.5"><svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Print / PDF</Button>
                 </>
               )}
             </div>
@@ -3838,7 +4200,7 @@ function ExportData() {
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Train className="h-4 w-4" />Foot Plate Reports ({fpReports.length})</h4>
                     <div className="overflow-x-auto rounded-lg border max-h-60 overflow-y-auto">
                       <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">Crew</TableHead><TableHead className="text-xs px-3 py-2.5">Train</TableHead><TableHead className="text-xs px-3 py-2.5">Section</TableHead><TableHead className="text-xs px-3 py-2.5">Signal</TableHead></TableRow></TableHeader>
-                        <TableBody>{fpReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20"><TableCell className="text-xs">{formatDate(String(r.reportingTime || ''))}</TableCell><TableCell className="text-xs">{r.crewName || ''}</TableCell><TableCell className="text-xs">{r.trainNo || ''}</TableCell><TableCell className="text-xs">{r.section || ''}</TableCell><TableCell className="text-xs"><Badge variant={r.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{String(r.signalCheck || '')}</Badge></TableCell></TableRow>); })}{fpReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {fpReports.length - 10} more records</TableCell></TableRow>}</TableBody>
+                        <TableBody>{fpReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20 stagger-row-enter" style={{ animationDelay: `${i * 50}ms` }}><TableCell className="text-xs">{formatDate(String(r.reportingTime || ''))}</TableCell><TableCell className="text-xs">{r.crewName || ''}</TableCell><TableCell className="text-xs">{r.trainNo || ''}</TableCell><TableCell className="text-xs">{r.section || ''}</TableCell><TableCell className="text-xs"><Badge variant={r.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{String(r.signalCheck || '')}</Badge></TableCell></TableRow>); })}{fpReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {fpReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
                     </div>
                   </div>
@@ -3849,7 +4211,7 @@ function ExportData() {
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Shield className="h-4 w-4" />Ambush Reports ({amReports.length})</h4>
                     <div className="overflow-x-auto rounded-lg border max-h-60 overflow-y-auto">
                       <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">CUG</TableHead><TableHead className="text-xs px-3 py-2.5">BA</TableHead><TableHead className="text-xs px-3 py-2.5">Overspeed</TableHead><TableHead className="text-xs px-3 py-2.5">CLI</TableHead></TableRow></TableHeader>
-                        <TableBody>{amReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20"><TableCell className="text-xs">{formatDate(String(r.date || ''))}</TableCell><TableCell className="text-xs">{r.cug ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.ba ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.overspeed ? <Badge variant="destructive" className="text-[10px]">Yes</Badge> : 'No'}</TableCell><TableCell className="text-xs">{user?.name || ''}</TableCell></TableRow>); })}{amReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {amReports.length - 10} more records</TableCell></TableRow>}</TableBody>
+                        <TableBody>{amReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20 stagger-row-enter" style={{ animationDelay: `${i * 50}ms` }}><TableCell className="text-xs">{formatDate(String(r.date || ''))}</TableCell><TableCell className="text-xs">{r.cug ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.ba ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.overspeed ? <Badge variant="destructive" className="text-[10px]">Yes</Badge> : 'No'}</TableCell><TableCell className="text-xs">{user?.name || ''}</TableCell></TableRow>); })}{amReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {amReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
                     </div>
                   </div>
@@ -3860,6 +4222,48 @@ function ExportData() {
         </CardContent>
       </Card>
     </motion.div>
+  );
+}
+
+// ==================== KEYBOARD SHORTCUTS MODAL ====================
+function KeyboardShortcutsModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const shortcuts = [
+    { key: '⌘K / Ctrl+K', label: 'Focus search', icon: <Search className="h-4 w-4" /> },
+    { key: 'Escape', label: 'Close current dialog or modal', icon: <X className="h-4 w-4" /> },
+    { key: '1 - 6', label: 'Switch dashboard tabs', icon: <HomeIcon className="h-4 w-4" /> },
+    { key: '?', label: 'Show keyboard shortcuts', icon: <Keyboard className="h-4 w-4" /> },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Keyboard className="h-5 w-5 text-primary" />Keyboard Shortcuts</DialogTitle>
+          <DialogDescription>Use these shortcuts to navigate faster</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          {shortcuts.map((s) => (
+            <div key={s.key} className="flex items-center justify-between py-2 px-3 rounded-lg border hover:bg-muted/30 transition-colors">
+              <div className="flex items-center gap-3">
+                <div className="text-muted-foreground">{s.icon}</div>
+                <span className="text-sm font-medium">{s.label}</span>
+              </div>
+              <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-muted border border-border text-xs font-mono text-muted-foreground shadow-sm">
+                {s.key.split(' / ').map((k, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <span className="text-[10px] mx-1 text-muted-foreground/50">or</span>}
+                    {k}
+                  </React.Fragment>
+                ))}
+              </kbd>
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full">Got it</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

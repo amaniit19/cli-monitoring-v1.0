@@ -99,4 +99,5 @@ export const userStatsApi = {
 export const announcementApi = {
   getAll: () => apiRequest('/api/announcements'),
   create: (data: Record<string, unknown>) => apiRequest('/api/announcements', { method: 'POST', body: data }),
+  delete: (id: string) => apiRequest(`/api/announcements/${id}`, { method: 'DELETE' }),
 };
