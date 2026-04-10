@@ -51,7 +51,7 @@ import {
   Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
   Bell, Edit, Railway, Timer, Trash2 as TrashIcon,
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
-  Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail,
+  Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, Confetti,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -138,6 +138,7 @@ interface RecentActivity {
   timestamp: string;
   meta?: Record<string, unknown>;
   userName?: string;
+  severity?: 'normal' | 'abnormal' | 'urgent';
 }
 
 interface Announcement {
@@ -152,9 +153,9 @@ interface Announcement {
 // ==================== UTILITIES ====================
 function getDayNightBadge(dayNight: string) {
   const map: Record<string, { label: string; className: string }> = {
-    day: { label: 'Day', className: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800' },
-    night: { label: 'Night', className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' },
-    wee_hours: { label: 'Wee Hours', className: 'bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800' },
+    day: { label: 'Day Shift', className: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700 font-medium' },
+    night: { label: 'Night Shift', className: 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700 font-medium' },
+    wee_hours: { label: 'Wee Hours', className: 'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-900/30 dark:text-violet-300 dark:border-violet-700 font-medium' },
   };
   const info = map[dayNight] || { label: dayNight, className: '' };
   return <Badge variant="outline" className={info.className}>{info.label}</Badge>;
@@ -203,6 +204,138 @@ const fadeIn = {
   exit: { opacity: 0, y: -12 },
   transition: { duration: 0.3 },
 };
+
+// ==================== STREAK CALCULATION UTILITY ====================
+function calculateInspectionStreak(fpReports: FootPlateReport[], amReports: AmbushReport[]): { current: number; best: number } {
+  // Collect all unique dates with reports
+  const dateSet = new Set<string>();
+  fpReports.forEach((r) => {
+    dateSet.add(r.reportingTime.split('T')[0]);
+  });
+  amReports.forEach((r) => {
+    dateSet.add(r.date.split('T')[0]);
+  });
+  const dates = Array.from(dateSet).sort().reverse();
+
+  if (dates.length === 0) return { current: 0, best: 0 };
+
+  // Calculate current streak from today backwards
+  let current = 0;
+  const today = new Date();
+  const checkDate = new Date(today);
+  // Allow today to be part of the streak even if no report yet today
+  const todayStr = checkDate.toISOString().split('T')[0];
+  if (dateSet.has(todayStr)) {
+    current = 1;
+    checkDate.setDate(checkDate.getDate() - 1);
+  } else {
+    // Start checking from yesterday
+    checkDate.setDate(checkDate.getDate() - 1);
+  }
+  while (true) {
+    const ds = checkDate.toISOString().split('T')[0];
+    if (dateSet.has(ds)) {
+      current++;
+      checkDate.setDate(checkDate.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+
+  // Calculate best streak from all dates
+  let best = 1;
+  let streak = 1;
+  const sortedDates = Array.from(dateSet).sort();
+  for (let i = 1; i < sortedDates.length; i++) {
+    const prev = new Date(sortedDates[i - 1]);
+    const curr = new Date(sortedDates[i]);
+    const diffDays = Math.round((curr.getTime() - prev.getTime()) / (86400000));
+    if (diffDays === 1) {
+      streak++;
+      if (streak > best) best = streak;
+    } else {
+      streak = 1;
+    }
+  }
+
+  return { current, best };
+}
+
+// ==================== SUCCESS ANIMATION COMPONENT ====================
+function SuccessAnimation({ show, message }: { show: boolean; message: string }) {
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30 backdrop-blur-sm"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <motion.div
+            className="bg-card border rounded-2xl shadow-2xl p-8 max-w-sm mx-4 text-center"
+            initial={{ scale: 0.5, opacity: 0, y: 30 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.8, opacity: 0, y: -20 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+          >
+            <motion.div
+              className="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-4"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.15, type: 'spring', stiffness: 400, damping: 20 }}
+            >
+              <motion.div
+                initial={{ scale: 0, rotate: -180 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ delay: 0.3, type: 'spring', stiffness: 300, damping: 20 }}
+              >
+                <CheckCircle2 className="w-10 h-10 text-green-500" />
+              </motion.div>
+            </motion.div>
+            <motion.h3
+              className="text-xl font-bold mb-2"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              {message}
+            </motion.h3>
+            <motion.p
+              className="text-sm text-muted-foreground"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+            >
+              Redirecting to reports...
+            </motion.p>
+            {/* Confetti dots */}
+            {[...Array(8)].map((_, i) => (
+              <motion.div
+                key={i}
+                className="absolute w-2 h-2 rounded-full"
+                style={{
+                  backgroundColor: ['#22c55e', '#eab308', '#f97316', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#ef4444'][i],
+                  top: '50%',
+                  left: '50%',
+                }}
+                initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
+                animate={{
+                  x: (Math.cos((i / 8) * Math.PI * 2)) * 120,
+                  y: (Math.sin((i / 8) * Math.PI * 2)) * 120,
+                  scale: [0, 1.5, 0],
+                  opacity: [1, 1, 0],
+                }}
+                transition={{ delay: 0.3, duration: 0.8, ease: 'easeOut' }}
+              />
+            ))}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 // ==================== LOGIN PAGE ====================
 function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
@@ -641,29 +774,42 @@ function NotificationBell() {
         <div className="max-h-80 overflow-y-auto">
           {activities.length === 0 ? (
             <div className="p-6 text-center text-muted-foreground">
-              <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3">
+              <div className="w-16 h-16 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center">
                 <Inbox className="h-7 w-7 opacity-40" />
               </div>
               <p className="text-sm font-medium">All caught up!</p>
               <p className="text-xs text-muted-foreground/60 mt-1">No new notifications</p>
             </div>
           ) : (
-            activities.map((item) => (
-              <div key={item.id} className="flex items-start gap-3 px-4 py-3 border-b last:border-0 hover:bg-muted/50 transition-colors">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                  item.type === 'footplate'
-                    ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
-                    : 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
-                }`}>
-                  {item.type === 'footplate' ? <Train className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
+            activities.map((item) => {
+              const severityBorder = item.severity === 'urgent'
+                ? 'border-l-4 border-l-red-500'
+                : item.severity === 'abnormal'
+                  ? 'border-l-4 border-l-amber-500'
+                  : 'border-l-4 border-l-green-500';
+              return (
+                <div key={item.id} className={`flex items-start gap-3 px-4 py-3 border-b last:border-0 hover:bg-muted/50 transition-colors ${severityBorder}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                    item.severity === 'urgent'
+                      ? 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'
+                      : item.severity === 'abnormal'
+                        ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
+                        : item.type === 'footplate'
+                          ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
+                          : 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
+                  }`}>
+                    {item.severity === 'urgent'
+                      ? <AlertTriangle className="h-4 w-4" />
+                      : item.type === 'footplate' ? <Train className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{item.title}</p>
+                    <p className="text-xs text-muted-foreground truncate">{item.subtitle}</p>
+                    <p className="text-[10px] text-muted-foreground/60 mt-0.5">{formatRelativeTime(item.timestamp)}</p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">{item.title}</p>
-                  <p className="text-xs text-muted-foreground truncate">{item.subtitle}</p>
-                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">{formatRelativeTime(item.timestamp)}</p>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </PopoverContent>
@@ -747,7 +893,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
               onClick={() => { onSelectItem(item.id); }}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 relative group ${
                 active === item.id
-                  ? 'bg-primary-foreground/15 text-primary-foreground font-medium'
+                  ? 'bg-primary-foreground/15 text-primary-foreground font-medium sidebar-active-glow'
                   : 'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
               }`}
             >
@@ -879,12 +1025,21 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData }: {
 }
 
 // ==================== FOOT PLATE FORM ====================
-function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
+function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefilledData?: Record<string, unknown> }) {
   const [form, setForm] = useState({
-    reportingTime: toLocalDateTimeString(new Date()),
-    crewName: '', nominatedType: 'nominated', gradation: '', trainType: 'goods',
-    trainNo: '', locoNo: '', section: '', fromStation: '', toStation: '',
-    fromTime: toLocalDateTimeString(new Date()), toTime: '', signalCheck: 'normal',
+    reportingTime: (prefilledData?.reportingTime as string) || toLocalDateTimeString(new Date()),
+    crewName: (prefilledData?.crewName as string) || '',
+    nominatedType: (prefilledData?.nominatedType as string) || 'nominated',
+    gradation: (prefilledData?.gradation as string) || '',
+    trainType: (prefilledData?.trainType as string) || 'goods',
+    trainNo: (prefilledData?.trainNo as string) || '',
+    locoNo: (prefilledData?.locoNo as string) || '',
+    section: (prefilledData?.section as string) || '',
+    fromStation: (prefilledData?.fromStation as string) || '',
+    toStation: (prefilledData?.toStation as string) || '',
+    fromTime: (prefilledData?.fromTime as string) || toLocalDateTimeString(new Date()),
+    toTime: (prefilledData?.toTime as string) || '',
+    signalCheck: (prefilledData?.signalCheck as string) || 'normal',
   });
   const [loading, setLoading] = useState(false);
   const firstInputRef = React.useRef<HTMLInputElement>(null);
@@ -911,7 +1066,6 @@ function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
     setLoading(true);
     try {
       await footPlateApi.submit({ ...form, toTime: form.toTime || null });
-      toast.success('Foot Plate Report submitted successfully!');
       onSuccess();
     } catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Submission failed'); }
     finally { setLoading(false); }
@@ -927,32 +1081,32 @@ function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Clock className="h-4 w-4" />Inspection Details</h4>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Clock className="h-3.5 w-3.5" /></span>Inspection Details</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Reporting Time *</Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} /></div>
-                <div className="space-y-2"><Label>Crew Name *</Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} /></div>
-                <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
-                <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Reporting Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
               </div>
             </div>
             <Separator />
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Train className="h-4 w-4" />Train Information</h4>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Train className="h-3.5 w-3.5" /></span>Train Information</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Train Type</Label><Select value={form.trainType} onValueChange={(v) => updateField('trainType', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goods">Goods</SelectItem><SelectItem value="pass">Passenger</SelectItem></SelectContent></Select></div>
-                <div className="space-y-2"><Label>Train Number *</Label><Input placeholder="e.g. 12345" value={form.trainNo} onChange={(e) => updateField('trainNo', e.target.value)} /></div>
-                <div className="space-y-2"><Label>Loco Number *</Label><Input placeholder="e.g. WAG-9-12345" value={form.locoNo} onChange={(e) => updateField('locoNo', e.target.value)} /></div>
+                <div className="space-y-2"><Label>Train Type</Label><Select value={form.trainType} onValueChange={(v) => updateField('trainType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goods">Goods</SelectItem><SelectItem value="pass">Passenger</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Train Number <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. 12345" value={form.trainNo} onChange={(e) => updateField('trainNo', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Loco Number <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. WAG-9-12345" value={form.locoNo} onChange={(e) => updateField('locoNo', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
               </div>
             </div>
             <Separator />
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><MapPin className="h-4 w-4" />Route &amp; Schedule</h4>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><MapPin className="h-3.5 w-3.5" /></span>Route &amp; Schedule</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Section *</Label><Input placeholder="e.g. NDLS-CNB" value={form.section} onChange={(e) => updateField('section', e.target.value)} /></div>
-                <div className="space-y-2"><Label>From Station *</Label><Input placeholder="Origin station" value={form.fromStation} onChange={(e) => updateField('fromStation', e.target.value)} /></div>
-                <div className="space-y-2"><Label>To Station *</Label><Input placeholder="Destination station" value={form.toStation} onChange={(e) => updateField('toStation', e.target.value)} /></div>
-                <div className="space-y-2"><Label>From Time *</Label><Input type="datetime-local" value={form.fromTime} onChange={(e) => updateField('fromTime', e.target.value)} /></div>
-                <div className="space-y-2"><Label>To Time</Label><Input type="datetime-local" value={form.toTime} onChange={(e) => updateField('toTime', e.target.value)} /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Section <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="e.g. NDLS-CNB" value={form.section} onChange={(e) => updateField('section', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">From Station <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Origin station" value={form.fromStation} onChange={(e) => updateField('fromStation', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">To Station <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Destination station" value={form.toStation} onChange={(e) => updateField('toStation', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">From Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input type="datetime-local" value={form.fromTime} onChange={(e) => updateField('fromTime', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
+                <div className="space-y-2"><Label>To Time</Label><Input type="datetime-local" value={form.toTime} onChange={(e) => updateField('toTime', e.target.value)} className="active:scale-[0.99] transition-transform" /></div>
                 {availableTime && (
                   <div className="space-y-2"><Label>Available Time</Label>
                     <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md text-green-800 dark:text-green-300 text-sm font-medium"><Clock className="h-4 w-4" />{availableTime}</div>
@@ -962,9 +1116,9 @@ function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
             </div>
             <Separator />
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Activity className="h-4 w-4" />Signal Check</h4>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Activity className="h-3.5 w-3.5" /></span>Signal Check</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Signal Check</Label><Select value={form.signalCheck} onValueChange={(v) => updateField('signalCheck', v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="abnormal">Abnormal</SelectItem><SelectItem value="not_checked">Not Checked</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Signal Check</Label><Select value={form.signalCheck} onValueChange={(v) => updateField('signalCheck', v)}><SelectTrigger className="active:scale-[0.99] transition-transform"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="abnormal">Abnormal</SelectItem><SelectItem value="not_checked">Not Checked</SelectItem></SelectContent></Select></div>
               </div>
             </div>
             <div className="flex gap-3 pt-2">
@@ -979,13 +1133,24 @@ function FootPlateForm({ onSuccess }: { onSuccess: () => void }) {
 }
 
 // ==================== AMBUSH FORM ====================
-function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
+function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefilledData?: Record<string, unknown> }) {
   const [form, setForm] = useState({
-    date: toDateString(new Date()),
-    cug: false, ba: false, callOut: false, whistlingCheck: false, speedCheck: false,
-    securingLoad: false, shunting: false, automaticSignal: false,
-    unauthorizedPerson: false, rsValveHandling: false, bagPacking: false,
-    runningRoomInspection: false, cvvrs: false, overspeed: false, remarks: '',
+    date: (prefilledData?.date as string) || toDateString(new Date()),
+    cug: (prefilledData?.cug as boolean) || false,
+    ba: (prefilledData?.ba as boolean) || false,
+    callOut: (prefilledData?.callOut as boolean) || false,
+    whistlingCheck: (prefilledData?.whistlingCheck as boolean) || false,
+    speedCheck: (prefilledData?.speedCheck as boolean) || false,
+    securingLoad: (prefilledData?.securingLoad as boolean) || false,
+    shunting: (prefilledData?.shunting as boolean) || false,
+    automaticSignal: (prefilledData?.automaticSignal as boolean) || false,
+    unauthorizedPerson: (prefilledData?.unauthorizedPerson as boolean) || false,
+    rsValveHandling: (prefilledData?.rsValveHandling as boolean) || false,
+    bagPacking: (prefilledData?.bagPacking as boolean) || false,
+    runningRoomInspection: (prefilledData?.runningRoomInspection as boolean) || false,
+    cvvrs: (prefilledData?.cvvrs as boolean) || false,
+    overspeed: (prefilledData?.overspeed as boolean) || false,
+    remarks: (prefilledData?.remarks as string) || '',
   });
   const [loading, setLoading] = useState(false);
   const firstInputRef = React.useRef<HTMLInputElement>(null);
@@ -1012,7 +1177,7 @@ function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
   ];
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setLoading(true);
-    try { await ambushApi.submit(form); toast.success('Ambush Report submitted successfully!'); onSuccess(); }
+    try { await ambushApi.submit(form); onSuccess(); }
     catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Submission failed'); }
     finally { setLoading(false); }
   };
@@ -1026,14 +1191,14 @@ function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><Calendar className="h-4 w-4" />Schedule</h4>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Calendar className="h-3.5 w-3.5" /></span>Schedule</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label>Date *</Label><Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Date <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="active:scale-[0.99] transition-transform" /></div>
               </div>
             </div>
             <Separator />
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Inspection Checklist</h4>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><CheckCircle2 className="h-3.5 w-3.5" /></span>Inspection Checklist</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {checks.map((check) => (
                   <div key={check.key} className={`flex items-center justify-between rounded-lg border px-4 py-3 transition-colors ${form[check.key as keyof typeof form] ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-card border-border'}`}>
@@ -1045,8 +1210,8 @@ function AmbushForm({ onSuccess }: { onSuccess: () => void }) {
             </div>
             <Separator />
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><FileText className="h-4 w-4" />Additional Notes</h4>
-              <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} /></div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><FileText className="h-3.5 w-3.5" /></span>Additional Notes</h4>
+              <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} className="active:scale-[0.99] transition-transform" /></div>
             </div>
             <div className="flex gap-3 pt-2">
               <Button type="submit" className="w-full sm:w-auto" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
@@ -1111,8 +1276,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
     return (
       <div className="text-center py-16">
         <div className="relative w-24 h-24 mx-auto mb-4">
-          <div className="absolute inset-0 rounded-full bg-primary/5" />
-          <div className="absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
+          <div className="empty-state-ring absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
             <Inbox className="h-10 w-10 text-primary/30" />
           </div>
         </div>
@@ -1121,7 +1285,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
           <p className="font-medium text-muted-foreground">No reports found</p>
         </div>
         <p className="text-sm text-muted-foreground/70 mt-1">Start your inspection journey by submitting your first report</p>
-        <Button variant="outline" size="sm" className="mt-4 gap-1.5" disabled>
+        <Button variant="outline" size="sm" className="mt-4 gap-1.5 active:scale-[0.98] transition-transform" disabled>
           <Plus className="h-3.5 w-3.5" />Submit Your First Report
         </Button>
       </div>
@@ -1131,18 +1295,19 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
     <div className="space-y-3">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search reports..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" />
+        <Input placeholder="Search reports..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs active:scale-[0.99] transition-transform" />
       </div>
-      <div className="overflow-x-auto rounded-lg border">
+      {/* Desktop Table View */}
+      <div className="hidden sm:block overflow-x-auto rounded-lg border max-h-[480px] overflow-y-auto">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 z-10 bg-card">
             {type === 'footplate' ? (
-              <TableRow className="bg-muted/50">
-                <TableHead>Date</TableHead><TableHead>Crew</TableHead><TableHead>Train</TableHead><TableHead>Section</TableHead><TableHead>Shift</TableHead><TableHead>Signal</TableHead>
+              <TableRow className="bg-muted/50 border-b-2 border-border">
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>
               </TableRow>
             ) : (
-              <TableRow className="bg-muted/50">
-                <TableHead>Date</TableHead><TableHead className="hidden sm:table-cell">CUG</TableHead><TableHead className="hidden sm:table-cell">BA</TableHead><TableHead className="hidden sm:table-cell">Overspeed</TableHead><TableHead>Remarks</TableHead><TableHead></TableHead>
+              <TableRow className="bg-muted/50 border-b-2 border-border">
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead className="px-4 py-3">Remarks</TableHead><TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
@@ -1151,28 +1316,28 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
               <TableRow><TableCell colSpan={type === 'footplate' ? 6 : 5} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
-                  <TableCell className="text-xs">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
-                  <TableCell className="text-sm font-medium">{(report as FootPlateReport).crewName}</TableCell>
-                  <TableCell className="text-sm">{(report as FootPlateReport).trainNo}</TableCell>
-                  <TableCell className="text-sm">{(report as FootPlateReport).section}</TableCell>
-                  <TableCell>{getDayNightBadge((report as FootPlateReport).dayNight)}</TableCell>
-                  <TableCell>
+                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+                  <TableCell className="text-xs px-4 py-3">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
+                  <TableCell className="text-sm font-medium px-4 py-3">{(report as FootPlateReport).crewName}</TableCell>
+                  <TableCell className="text-sm px-4 py-3">{(report as FootPlateReport).trainNo}</TableCell>
+                  <TableCell className="text-sm px-4 py-3">{(report as FootPlateReport).section}</TableCell>
+                  <TableCell className="px-4 py-3">{getDayNightBadge((report as FootPlateReport).dayNight)}</TableCell>
+                  <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <Badge variant={(report as FootPlateReport).signalCheck === 'abnormal' ? 'destructive' : 'outline'}>{(report as FootPlateReport).signalCheck}</Badge>
-                      <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                      <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors active:scale-[0.95] transition-transform"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
                     </div>
                   </TableCell>
                 </TableRow>
               ) : (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
-                  <TableCell className="text-xs">{formatDate((report as AmbushReport).date)}</TableCell>
-                  <TableCell className="hidden sm:table-cell"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
-                  <TableCell className="hidden sm:table-cell"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
-                  <TableCell className="hidden sm:table-cell">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-[150px] truncate">{(report as AmbushReport).remarks || '-'}</TableCell>
-                  <TableCell>
-                    <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+                  <TableCell className="text-xs px-4 py-3">{formatDate((report as AmbushReport).date)}</TableCell>
+                  <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
+                  <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
+                  <TableCell className="px-4 py-3">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground max-w-[150px] truncate px-4 py-3">{(report as AmbushReport).remarks || '-'}</TableCell>
+                  <TableCell className="px-4 py-3">
+                    <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1 rounded hover:bg-muted transition-colors active:scale-[0.95] transition-transform"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
                   </TableCell>
                 </TableRow>
               )
@@ -1180,17 +1345,58 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
           </TableBody>
         </Table>
       </div>
+      {/* Mobile Card View */}
+      <div className="sm:hidden space-y-3">
+        {filteredReports.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">No matching reports</div>
+        ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
+          type === 'footplate' ? (
+            <div key={report.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border hover:shadow-sm cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">{(report as FootPlateReport).crewName}</span>
+                {getDayNightBadge((report as FootPlateReport).dayNight)}
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                <div><span className="font-medium text-foreground">Train:</span> {(report as FootPlateReport).trainNo}</div>
+                <div><span className="font-medium text-foreground">Section:</span> {(report as FootPlateReport).section}</div>
+                <div><span className="font-medium text-foreground">From:</span> {(report as FootPlateReport).fromStation}</div>
+                <div><span className="font-medium text-foreground">To:</span> {(report as FootPlateReport).toStation}</div>
+              </div>
+              <div className="flex items-center justify-between mt-1 pt-2 border-t border-border">
+                <span className="text-[11px] text-muted-foreground">{formatDateTime((report as FootPlateReport).reportingTime)}</span>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={(report as FootPlateReport).signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{(report as FootPlateReport).signalCheck}</Badge>
+                  <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div key={report.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border hover:shadow-sm cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">{formatDate((report as AmbushReport).date)}</span>
+                {(report as AmbushReport).overspeed ? <Badge variant="destructive" className="text-[10px]">Overspeed</Badge> : <Badge variant="outline" className="text-[10px]">OK</Badge>}
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="text-center p-1.5 rounded bg-muted/50"><div className="font-medium">CUG</div>{(report as AmbushReport).cug ? '✓' : '✗'}</div>
+                <div className="text-center p-1.5 rounded bg-muted/50"><div className="font-medium">BA</div>{(report as AmbushReport).ba ? '✓' : '✗'}</div>
+                <div className="text-center p-1.5 rounded bg-muted/50"><div className="font-medium">Speed</div>{(report as AmbushReport).speedCheck ? '✓' : '✗'}</div>
+              </div>
+              {(report as AmbushReport).remarks && <p className="text-xs text-muted-foreground truncate">{(report as AmbushReport).remarks}</p>}
+            </div>
+          )
+        ))}
+      </div>
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-1.5 mt-4">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="gap-1"><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Prev</span></Button>
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="gap-1 active:scale-[0.98] transition-transform"><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Prev</span></Button>
           <div className="flex items-center gap-1">
             {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
               const p = Math.max(1, Math.min(page - 2, totalPages - 4)) + i;
               if (p > totalPages) return null;
-              return <Button key={p} variant={page === p ? 'default' : 'outline'} size="sm" className="w-8 h-8 p-0" onClick={() => setPage(p)}>{p}</Button>;
+              return <Button key={p} variant={page === p ? 'default' : 'outline'} size="sm" className="w-8 h-8 p-0 active:scale-[0.98] transition-transform" onClick={() => setPage(p)}>{p}</Button>;
             })}
           </div>
-          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="gap-1"><span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4" /></Button>
+          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="gap-1 active:scale-[0.98] transition-transform"><span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4" /></Button>
         </div>
       )}
       <ReportDetailDialog reportId={detailReport} type={type} open={detailOpen} onClose={() => { setDetailOpen(false); setVersion((v) => v + 1); }} />
@@ -1199,7 +1405,7 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
 }
 
 // ==================== REPORT DETAIL DIALOG ====================
-function ReportDetailDialog({ reportId, type, open, onClose }: { reportId: string | null; type: 'footplate' | 'ambush'; open: boolean; onClose: () => void }) {
+function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { reportId: string | null; type: 'footplate' | 'ambush'; open: boolean; onClose: () => void; onDuplicate?: (type: 'footplate' | 'ambush', report: FootPlateReport | AmbushReport) => void }) {
   const [report, setReport] = useState<FootPlateReport | AmbushReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -1306,6 +1512,11 @@ function ReportDetailDialog({ reportId, type, open, onClose }: { reportId: strin
           <div className="text-center py-8 text-muted-foreground"><p>Report not found</p></div>
         )}
         <DialogFooter className="gap-2">
+          {onDuplicate && report && (
+            <Button variant="outline" size="sm" onClick={() => { onDuplicate(type, report); onClose(); }} disabled={!report}>
+              <Copy className="h-3.5 w-3.5 mr-1" />Duplicate
+            </Button>
+          )}
           <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting || !report}>
             {deleting ? 'Deleting...' : <><TrashIcon className="h-3.5 w-3.5 mr-1" />Delete</>}
           </Button>
@@ -1474,6 +1685,7 @@ function GlobalSearch({ mode, onOpenReport }: {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const { user } = useAuthStore();
 
@@ -1486,6 +1698,23 @@ function GlobalSearch({ mode, onOpenReport }: {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Feature: Ctrl+K / Cmd+K global keyboard shortcut
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+      if (e.key === 'Escape' && open) {
+        setOpen(false);
+        inputRef.current?.blur();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
 
   const doSearch = useCallback(async (q: string) => {
     if (!q.trim()) { setResults([]); setOpen(false); return; }
@@ -1541,13 +1770,17 @@ function GlobalSearch({ mode, onOpenReport }: {
       <div className="relative w-full max-w-xs">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
+          ref={inputRef}
           placeholder="Search reports..."
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => { if (results.length > 0) setOpen(true); }}
-          className="pl-9 pr-8 h-9 text-sm"
+          className="pl-9 pr-16 h-9 text-sm"
         />
-        {loading && <span className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent text-muted-foreground" />}
+        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+          <span className="text-xs">&#x2318;</span>K
+        </kbd>
+        {loading && <span className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent text-muted-foreground sm:right-12" />}
       </div>
       {open && results.length > 0 && (
         <div className="absolute top-full left-0 mt-1 w-80 bg-card border rounded-lg shadow-lg z-50 max-h-64 overflow-y-auto">
@@ -1791,17 +2024,62 @@ function CLIDashboard() {
     profile: 'Manage your profile information and settings',
   };
   const handleSuccess = () => { setRefreshKey((k) => k + 1); setActiveTab('my-reports'); };
+  const [successAnim, setSuccessAnim] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+  const [prefilledFP, setPrefilledFP] = useState<Record<string, unknown> | undefined>(undefined);
+  const [prefilledAm, setPrefilledAm] = useState<Record<string, unknown> | undefined>(undefined);
   const [searchReport, setSearchReport] = useState<{ type: 'footplate' | 'ambush'; id: string } | null>(null);
   const [searchDialogOpen, setSearchDialogOpen] = useState(false);
   const handleOpenReport = useCallback((type: 'footplate' | 'ambush', id: string) => {
     setSearchReport({ type, id });
     setSearchDialogOpen(true);
   }, []);
+  const handleDuplicate = useCallback((reportType: 'footplate' | 'ambush', report: FootPlateReport | AmbushReport) => {
+    if (reportType === 'footplate') {
+      const fp = report as FootPlateReport;
+      setPrefilledFP({
+        reportingTime: toLocalDateTimeString(new Date()),
+        crewName: fp.crewName, nominatedType: fp.nominatedType, gradation: fp.gradation || '',
+        trainType: fp.trainType, trainNo: fp.trainNo, locoNo: fp.locoNo, section: fp.section,
+        fromStation: fp.fromStation, toStation: fp.toStation,
+        fromTime: toLocalDateTimeString(new Date()), toTime: '', signalCheck: fp.signalCheck || 'normal',
+      });
+      setPrefilledAm(undefined);
+      setActiveTab('foot-plate');
+    } else {
+      const am = report as AmbushReport;
+      setPrefilledAm({
+        date: toDateString(new Date()),
+        cug: am.cug, ba: am.ba, callOut: am.callOut, whistlingCheck: am.whistlingCheck,
+        speedCheck: am.speedCheck, securingLoad: am.securingLoad, shunting: am.shunting,
+        automaticSignal: am.automaticSignal, unauthorizedPerson: am.unauthorizedPerson,
+        rsValveHandling: am.rsValveHandling, bagPacking: am.bagPacking,
+        runningRoomInspection: am.runningRoomInspection, cvvrs: am.cvvrs,
+        overspeed: am.overspeed, remarks: am.remarks || '',
+      });
+      setPrefilledFP(undefined);
+      setActiveTab('ambush');
+    }
+    toast.success('Report duplicated! Edit the details and submit.');
+  }, []);
+
+  const showSuccessThenRedirect = (msg: string) => {
+    setSuccessMsg(msg);
+    setSuccessAnim(true);
+    setTimeout(() => {
+      setSuccessAnim(false);
+      setRefreshKey((k) => k + 1);
+      setActiveTab('my-reports');
+      setPrefilledFP(undefined);
+      setPrefilledAm(undefined);
+    }, 1500);
+  };
+
   const renderContent = () => {
     switch (activeTab) {
       case 'overview': return <CLIOverview userId={user?.id || ''} />;
-      case 'foot-plate': return <FootPlateForm onSuccess={handleSuccess} />;
-      case 'ambush': return <AmbushForm onSuccess={handleSuccess} />;
+      case 'foot-plate': return <FootPlateForm onSuccess={() => showSuccessThenRedirect('Foot Plate Report submitted!')} prefilledData={prefilledFP} />;
+      case 'ambush': return <AmbushForm onSuccess={() => showSuccessThenRedirect('Ambush Report submitted!')} prefilledData={prefilledAm} />;
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'profile': return <ProfilePage />;
@@ -1837,7 +2115,9 @@ function CLIDashboard() {
           type={searchReport?.type || 'footplate'}
           open={searchDialogOpen}
           onClose={() => { setSearchDialogOpen(false); setRefreshKey((k) => k + 1); }}
+          onDuplicate={handleDuplicate}
         />
+        <SuccessAnimation show={successAnim} message={successMsg} />
       </main>
     </div>
   );
@@ -2003,6 +2283,63 @@ function CLIOverview({ userId }: { userId: string }) {
         </motion.div>
       )}
 
+      {/* Feature: Inspection Streak Tracker */}
+      {(allFp.length > 0 || allAm.length > 0) && (() => {
+        const streak = calculateInspectionStreak(allFp, allAm);
+        return (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.2 }}>
+            <Card className="relative overflow-hidden border-0 shadow-md hover:shadow-lg transition-shadow">
+              <div className="absolute inset-0 bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 dark:from-orange-600 dark:via-amber-600 dark:to-yellow-600" />
+              <CardContent className="pt-5 pb-5 relative">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <motion.div
+                      className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-lg"
+                      animate={{ scale: [1, 1.05, 1] }}
+                      transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                    >
+                      <Flame className="h-7 w-7 text-white" />
+                    </motion.div>
+                    <div>
+                      <p className="text-sm font-medium text-white/80">Current Streak</p>
+                      <div className="flex items-baseline gap-2">
+                        <motion.span
+                          key={streak.current}
+                          className="text-3xl font-bold text-white"
+                          initial={{ scale: 1.4, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={{ type: 'spring', stiffness: 300 }}
+                        >
+                          {streak.current}
+                        </motion.span>
+                        <span className="text-sm text-white/80 font-medium">day{streak.current !== 1 ? 's' : ''} streak</span>
+                        {streak.current > 0 && <span className="text-lg">🔥</span>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-sm font-medium">
+                      <Trophy className="h-4 w-4" />
+                      Best: {streak.best} days
+                    </div>
+                    {streak.current >= 7 && (
+                      <motion.p
+                        className="text-xs text-white/70 mt-1"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.5 }}
+                      >
+                        🎉 Amazing consistency!
+                      </motion.p>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        );
+      })()}
+
       {/* TASK 6: Stat cards with improved styling */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} />
@@ -2020,7 +2357,7 @@ function CLIOverview({ userId }: { userId: string }) {
           <CardContent>
             {allRecentReports.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground">
-                <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-2"><Activity className="h-6 w-6 opacity-40" /></div>
+                <div className="w-12 h-12 mx-auto mb-2 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Activity className="h-6 w-6 opacity-40" /></div>
                 <p className="text-sm">No inspections yet. Start by submitting a report.</p>
               </div>
             ) : (
@@ -2057,7 +2394,7 @@ function CLIOverview({ userId }: { userId: string }) {
             <CardContent>
               {fpReports.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground">
-                  <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-2"><Train className="h-6 w-6 opacity-40" /></div>
+                  <div className="w-12 h-12 mx-auto mb-2 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Train className="h-6 w-6 opacity-40" /></div>
                   <p className="text-sm">No reports yet. Start by submitting a foot plate inspection.</p>
                 </div>
               ) : (
@@ -2079,7 +2416,7 @@ function CLIOverview({ userId }: { userId: string }) {
             <CardContent>
               {ambushReports.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground">
-                  <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-2"><Shield className="h-6 w-6 opacity-40" /></div>
+                  <div className="w-12 h-12 mx-auto mb-2 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Shield className="h-6 w-6 opacity-40" /></div>
                   <p className="text-sm">No ambush reports yet. Start by submitting an ambush inspection.</p>
                 </div>
               ) : (
@@ -2536,6 +2873,100 @@ function AdminOverview() {
         );
       })()}
 
+      {/* Feature: Week-over-Week Comparison Widget */}
+      {hasData && dailyStats.length >= 1 && (() => {
+        const now = new Date();
+        const currentDay = now.getDay();
+        const mondayOffset = currentDay === 0 ? 6 : currentDay - 1;
+        const thisMonday = new Date(now);
+        thisMonday.setDate(now.getDate() - mondayOffset);
+        thisMonday.setHours(0, 0, 0, 0);
+        const lastMonday = new Date(thisMonday);
+        lastMonday.setDate(thisMonday.getDate() - 7);
+
+        const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+        const thisWeekData = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(thisMonday);
+          d.setDate(thisMonday.getDate() + i);
+          const ds = d.toISOString().split('T')[0];
+          const stat = dailyStats.find((s) => s.date === ds);
+          return { day: dayNames[i], count: stat ? stat.footPlate + stat.ambush : 0 };
+        });
+
+        const lastWeekData = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(lastMonday);
+          d.setDate(lastMonday.getDate() + i);
+          const ds = d.toISOString().split('T')[0];
+          const stat = dailyStats.find((s) => s.date === ds);
+          return { day: dayNames[i], count: stat ? stat.footPlate + stat.ambush : 0 };
+        });
+
+        // Only show days that have passed this week
+        const daysToShow = currentDay === 0 ? 7 : currentDay;
+        const thisWeekTotal = thisWeekData.slice(0, daysToShow).reduce((s, d) => s + d.count, 0);
+        const lastWeekTotal = lastWeekData.slice(0, daysToShow).reduce((s, d) => s + d.count, 0);
+        const pctChange = lastWeekTotal === 0 ? (thisWeekTotal > 0 ? 100 : 0) : Math.round(((thisWeekTotal - lastWeekTotal) / lastWeekTotal) * 100);
+        const isPositive = pctChange >= 0;
+        const maxVal = Math.max(...thisWeekData.map((d) => d.count), ...lastWeekData.map((d) => d.count), 1);
+
+        return (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
+            <Card className="hover:shadow-md transition-shadow">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2"><Calendar className="h-4 w-4 text-primary" />This Week vs Last Week</CardTitle>
+                <CardDescription>Comparing daily report counts for the current and previous week</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="flex-1">
+                    <p className="text-2xl font-bold">{thisWeekTotal}</p>
+                    <p className="text-xs text-muted-foreground">This week (so far)</p>
+                  </div>
+                  <div className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold ${
+                    isPositive
+                      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                      : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                  }`}>
+                    {isPositive ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
+                    {pctChange > 0 ? '+' : ''}{pctChange}%
+                  </div>
+                  <div className="flex-1 text-right">
+                    <p className="text-2xl font-bold text-muted-foreground">{lastWeekTotal}</p>
+                    <p className="text-xs text-muted-foreground">Same period last week</p>
+                  </div>
+                </div>
+                {/* Mini bar chart */}
+                <div className="space-y-1.5">
+                  {thisWeekData.slice(0, daysToShow).map((day, i) => (
+                    <div key={day.day} className="flex items-center gap-2">
+                      <span className="text-[10px] text-muted-foreground w-6 text-right font-medium">{day.day}</span>
+                      <div className="flex-1 flex gap-1 items-center h-5">
+                        <div
+                          className="h-3 rounded-sm bg-primary/60 dark:bg-primary/50 transition-all duration-500"
+                          style={{ width: `${(day.count / maxVal) * 100}%`, minWidth: day.count > 0 ? '4px' : '0' }}
+                          title={`This week: ${day.count}`}
+                        />
+                        <div
+                          className="h-3 rounded-sm bg-muted-60 dark:bg-muted-50 transition-all duration-500"
+                          style={{ width: `${(lastWeekData[i].count / maxVal) * 100}%`, minWidth: lastWeekData[i].count > 0 ? '4px' : '0' }}
+                          title={`Last week: ${lastWeekData[i].count}`}
+                        />
+                      </div>
+                      <span className="text-[10px] text-muted-foreground w-5">{day.count}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-4 mt-3 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-1.5"><div className="w-3 h-2 rounded-sm bg-primary/60 dark:bg-primary/50" />This Week</div>
+                  <div className="flex items-center gap-1.5"><div className="w-3 h-2 rounded-sm bg-muted-60 dark:bg-muted-50" />Last Week</div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        );
+      })()}
+
       {hasData && (
         <div className="grid grid-cols-3 gap-4">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
@@ -2560,10 +2991,10 @@ function AdminOverview() {
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader><CardTitle className="text-base">Daily Reporting Trend</CardTitle></CardHeader>
-            <CardContent>
+            <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               {!hasData ? (
                 <div className="text-center py-12 text-muted-foreground">
-                  <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><BarChart3 className="h-7 h-7 opacity-40" /></div>
+                  <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><BarChart3 className="h-7 h-7 opacity-40" /></div>
                   <p className="font-medium">No data yet</p>
                   <p className="text-sm mt-1">Submit reports to see the trend chart</p>
                 </div>
@@ -2586,10 +3017,10 @@ function AdminOverview() {
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader><CardTitle className="text-base">Section-wise Distribution</CardTitle></CardHeader>
-            <CardContent>
+            <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               {!hasData || sectionStats.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
-                  <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><MapPin className="h-7 w-7 opacity-40" /></div>
+                  <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><MapPin className="h-7 w-7 opacity-40" /></div>
                   <p className="font-medium">No section data available</p>
                   <p className="text-sm mt-1">Foot plate reports with section info will appear here</p>
                 </div>
@@ -2617,7 +3048,7 @@ function AdminOverview() {
               <CardTitle className="text-base">Ambush Check Compliance</CardTitle>
               <CardDescription>Pass rate across all ambush inspections</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               <ChartContainer config={complianceConfig} className="h-[300px] w-full">
                 <BarChart data={complianceData} layout="vertical" margin={{ left: 0, right: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
@@ -3072,11 +3503,11 @@ function CLIPerformance() {
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search CLI..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
           <div className="overflow-x-auto rounded-lg border">
             <Table>
-              <TableHeader><TableRow className="bg-muted/50"><TableHead>Name</TableHead><TableHead className="hidden sm:table-cell">Employee ID</TableHead><TableHead className="hidden md:table-cell">HQ</TableHead><TableHead className="cursor-pointer select-none" onClick={() => toggleSort('footPlateCount')}>Foot Plate {sortField === 'footPlateCount' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead><TableHead className="cursor-pointer select-none" onClick={() => toggleSort('ambushCount')}>Ambush {sortField === 'ambushCount' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead><TableHead className="cursor-pointer select-none" onClick={() => toggleSort('totalReports')}>Total {sortField === 'totalReports' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="cursor-pointer select-none px-4 py-3" onClick={() => toggleSort('footPlateCount')}>Foot Plate {sortField === 'footPlateCount' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead><TableHead className="cursor-pointer select-none px-4 py-3" onClick={() => toggleSort('ambushCount')}>Ambush {sortField === 'ambushCount' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead><TableHead className="cursor-pointer select-none px-4 py-3" onClick={() => toggleSort('totalReports')}>Total {sortField === 'totalReports' && (sortDir === 'desc' ? '↓' : '↑')}</TableHead></TableRow></TableHeader>
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow><TableCell colSpan={6} className="text-center py-12">
-                    <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><Users className="h-7 w-7 opacity-40" /></div>
+                    <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
                     <p className="font-medium text-muted-foreground">No CLI data available</p>
                     <p className="text-sm text-muted-foreground/70 mt-1">CLI users will appear here once they submit reports</p>
                   </TableCell></TableRow>
@@ -3163,11 +3594,11 @@ function UsersManagement() {
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search users..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
           <div className="overflow-x-auto rounded-lg border">
             <Table>
-              <TableHeader><TableRow className="bg-muted/50"><TableHead>Name</TableHead><TableHead className="hidden sm:table-cell">Employee ID</TableHead><TableHead className="hidden md:table-cell">Phone</TableHead><TableHead className="hidden md:table-cell">HQ</TableHead><TableHead>Status</TableHead><TableHead className="hidden lg:table-cell">Reports</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">Phone</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="px-4 py-3">Status</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Reports</TableHead><TableHead className="px-4 py-3">Action</TableHead></TableRow></TableHeader>
               <TableBody>
                 {filteredUsers.length === 0 ? (
                   <TableRow><TableCell colSpan={7} className="text-center py-12">
-                    <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><Users className="h-7 w-7 opacity-40" /></div>
+                    <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
                     <p className="font-medium text-muted-foreground">No users found</p>
                   </TableCell></TableRow>
                 ) : filteredUsers.map((u) => (
@@ -3392,7 +3823,7 @@ function ExportData() {
 
             {previewData && totalRecords === 0 && (
               <div className="text-center py-8 text-muted-foreground">
-                <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><FileText className="h-7 w-7 opacity-40" /></div>
+                <div className="w-14 h-14 mx-auto mb-3 empty-state-ring rounded-full bg-muted/50 flex items-center justify-center"><FileText className="h-7 w-7 opacity-40" /></div>
                 <p className="font-medium">No data to export</p>
                 <p className="text-sm mt-1">Try adjusting the date range or report type</p>
               </div>
@@ -3406,7 +3837,7 @@ function ExportData() {
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Train className="h-4 w-4" />Foot Plate Reports ({fpReports.length})</h4>
                     <div className="overflow-x-auto rounded-lg border max-h-60 overflow-y-auto">
-                      <Table><TableHeader><TableRow className="bg-muted/50"><TableHead className="text-xs">Date</TableHead><TableHead className="text-xs">Crew</TableHead><TableHead className="text-xs">Train</TableHead><TableHead className="text-xs">Section</TableHead><TableHead className="text-xs">Signal</TableHead></TableRow></TableHeader>
+                      <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">Crew</TableHead><TableHead className="text-xs px-3 py-2.5">Train</TableHead><TableHead className="text-xs px-3 py-2.5">Section</TableHead><TableHead className="text-xs px-3 py-2.5">Signal</TableHead></TableRow></TableHeader>
                         <TableBody>{fpReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20"><TableCell className="text-xs">{formatDate(String(r.reportingTime || ''))}</TableCell><TableCell className="text-xs">{r.crewName || ''}</TableCell><TableCell className="text-xs">{r.trainNo || ''}</TableCell><TableCell className="text-xs">{r.section || ''}</TableCell><TableCell className="text-xs"><Badge variant={r.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{String(r.signalCheck || '')}</Badge></TableCell></TableRow>); })}{fpReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {fpReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
                     </div>
@@ -3417,7 +3848,7 @@ function ExportData() {
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Shield className="h-4 w-4" />Ambush Reports ({amReports.length})</h4>
                     <div className="overflow-x-auto rounded-lg border max-h-60 overflow-y-auto">
-                      <Table><TableHeader><TableRow className="bg-muted/50"><TableHead className="text-xs">Date</TableHead><TableHead className="text-xs">CUG</TableHead><TableHead className="text-xs">BA</TableHead><TableHead className="text-xs">Overspeed</TableHead><TableHead className="text-xs">CLI</TableHead></TableRow></TableHeader>
+                      <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">CUG</TableHead><TableHead className="text-xs px-3 py-2.5">BA</TableHead><TableHead className="text-xs px-3 py-2.5">Overspeed</TableHead><TableHead className="text-xs px-3 py-2.5">CLI</TableHead></TableRow></TableHeader>
                         <TableBody>{amReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20"><TableCell className="text-xs">{formatDate(String(r.date || ''))}</TableCell><TableCell className="text-xs">{r.cug ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.ba ? '✓' : '✗'}</TableCell><TableCell className="text-xs">{r.overspeed ? <Badge variant="destructive" className="text-[10px]">Yes</Badge> : 'No'}</TableCell><TableCell className="text-xs">{user?.name || ''}</TableCell></TableRow>); })}{amReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {amReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
                     </div>

@@ -272,3 +272,123 @@ Stage Summary:
 8. Role-based API middleware helper
 9. Data backup/restore functionality
 10. Inspection streak tracking with achievement badges
+
+---
+Task ID: 4-styling
+Agent: Styling Agent
+Task: Comprehensive styling improvements to the CLI Work Monitoring System
+
+Work Log:
+- Applied 10 styling improvements across page.tsx and globals.css without modifying any business logic
+- TASK 1: Enhanced Form Inputs — Added subtle left-border accent (green) on focused inputs/textarea via CSS. Added small red dot (1.5px) next to required labels in FootPlateForm and AmbushForm.
+- TASK 2: Improved Table Headers — Made ReportsTable headers sticky with `sticky top-0 z-10 bg-card`, added `border-b-2 border-border` bottom border, consistent `px-4 py-3` padding on all table headers across CLI Performance, Users Management, and Export preview tables.
+- TASK 3: Better Chart Containers — Added `chart-card-inner-shadow` (subtle inset shadow) and `chart-fade-overlay` (gradient fade at bottom) classes to Daily Reporting Trend, Section-wise Distribution, and Ambush Check Compliance chart cards in AdminOverview.
+- TASK 4: Mobile Card View for Tables — Added responsive card-style layout for ReportsTable on mobile (below sm breakpoint). Desktop shows table view, mobile shows styled cards with key information laid out vertically. Foot plate cards show crew, train, section, from/to stations, signal badge. Ambush cards show date, CUG/BA/Speed check grid, remarks.
+- TASK 5: Micro-interactions — Added `active:scale-[0.98] transition-transform` to all buttons (pagination, form submit, reset), form inputs, select triggers, and textareas. Added `active:bg-muted/40` to clickable table rows and `active:scale-[0.95]` to icon buttons.
+- TASK 6: Better Badge Variants — Updated getDayNightBadge with distinct color-coded styling: Day Shift = emerald green tones (bg-emerald-100/text-emerald-800/border-emerald-300), Night Shift = sky blue tones (bg-sky-100/text-sky-800/border-sky-300), Wee Hours = violet purple tones (bg-violet-100/text-violet-700/border-violet-300). All badges now have `font-medium` and include "Shift" suffix.
+- TASK 7: Improved Empty States — Added `empty-state-ring` CSS class with animated rotating dashed border (8s linear infinite) around all empty state icon circles. Applied to ReportsTable, NotificationBell, Recent Inspections, Recent FP/Ambush Reports, CLI Performance, Users Management, and Export Data empty states.
+- TASK 8: Section Divider Enhancement — Added `section-icon-badge` CSS class (26x26px rounded icon badge with green tint border and background) to all form section headings in FootPlateForm (Inspection Details, Train Information, Route & Schedule, Signal Check) and AmbushForm (Schedule, Inspection Checklist, Additional Notes). Each badge contains the section icon at 3.5x3.5 size.
+- TASK 9: Sidebar Active State Polish — Added `sidebar-active-glow` class to active sidebar nav item, providing subtle inset box-shadow with green glow effect.
+- TASK 10: Toast Notification Styling — Added custom Sonner toast styles in globals.css: rounded corners (0.75rem), subtle shadow, green left border accent for success toasts, dark mode border/shadow support.
+
+Stage Summary:
+- All 10 styling tasks completed successfully
+- Zero lint errors confirmed
+- No business logic, API calls, state management, or data flow modified
+- globals.css: Added ~120 lines of new CSS (toast, empty state ring, form input focus, sidebar glow, chart overlay, section badge, mobile card, chart inner shadow)
+- page.tsx: Styled form sections, ReportsTable with mobile card view, table headers, chart containers, empty states, sidebar active state
+- Full dark mode support maintained for all changes
+- Mobile-first responsive design preserved
+
+---
+Task ID: 5-features
+Agent: Main Orchestrator
+Task: Add 6 new features to the CLI Work Monitoring System
+
+Work Log:
+- FEATURE 1: Inspection Streak Tracker
+  - Added `calculateInspectionStreak()` utility function that computes current and best consecutive-day streak from all FP and Ambush reports
+  - Added gradient amber/orange card widget between Quick Stats and Stat cards in CLI Overview
+  - Displays current streak count with animated pulsing flame icon, "N day streak" text, and "Best: X days" trophy badge
+  - Shows "🎉 Amazing consistency!" message for streaks of 7+ days
+- FEATURE 2: Ctrl+K Keyboard Shortcut for Global Search
+  - Added global keyboard event listener (useEffect with document.addEventListener) in GlobalSearch component
+  - ⌘K (Mac) / Ctrl+K (Windows/Linux) focuses the search input and selects existing text
+  - Escape key closes the search dropdown and blurs input
+  - Added visible keyboard shortcut badge (⌘K) next to the search input on desktop
+- FEATURE 3: Week-over-Week Comparison Widget
+  - Added to Admin Overview, positioned after the summary stat cards
+  - Calculates this week's total reports vs last week's total reports for same-day comparison
+  - Displays percentage change (↑ green / ↓ red) with comparison numbers
+  - Mini dual-bar chart showing daily comparison for each day of the week
+  - Legend with color-coded bars for this week vs last week
+- FEATURE 4: Duplicate Report Feature
+  - Added `onDuplicate` callback prop to ReportDetailDialog
+  - Duplicate button shown next to Delete button in dialog footer
+  - For Foot Plate: pre-fills form with same data (reportingTime = now, fromTime = now, toTime = cleared)
+  - For Ambush: pre-fills form with same checklist data (date = today)
+  - Added `prefilledData` prop to both FootPlateForm and AmbushForm for pre-populating form state
+  - Toast notification: "Report duplicated! Edit the details and submit."
+- FEATURE 5: Report Submission Success Animation
+  - Created `SuccessAnimation` component with full-screen overlay, spring-animated checkmark, and confetti dots
+  - Shows for 1.5 seconds after successful submission, then auto-dismisses
+  - Applied to both FootPlateForm and AmbushForm via `showSuccessThenRedirect()` in CLIDashboard
+  - Removed inline toast.success() from form handlers (animation replaces it)
+- FEATURE 6: Improved Notification Types
+  - Updated /api/recent-activity endpoint to include severity metadata:
+    - normal (green border) for reports with all checks OK
+    - abnormal (amber border) for reports with low pass count or not-checked signal
+    - urgent (red border) for overspeed or abnormal signal checks
+  - Enhanced NotificationBell with colored left borders (border-l-4) and severity-appropriate icon backgrounds
+  - Urgent notifications show AlertTriangle icon instead of Train/Shield
+- Updated RecentActivity interface with optional `severity` field
+- Added new Lucide icons: Copy, Flame, Confetti
+
+Stage Summary:
+- ~3889-line page.tsx with 38+ React components
+- 6 new features implemented
+- 1 API endpoint updated (/api/recent-activity with severity metadata)
+- Lint passes cleanly with zero errors
+- All dark mode support preserved
+- Mobile responsive for all new features
+
+---
+Task ID: round10-final-qa-handover
+Agent: Main Orchestrator
+Task: Final QA verification, integration testing, and comprehensive handover document
+
+Work Log:
+- Reviewed worklog.md (10 prior development rounds)
+- Ran ESLint: passes clean with zero errors
+- Verified dev server on port 3000, page compiles without errors
+- Comprehensive visual QA via agent-browser (18 screenshots)
+- API smoke tests passed: login (200), dashboard (200), all endpoints functional
+- Delegated Task ID 4-styling (10 improvements) and Task ID 5-features (6 features) to subagents
+- Both subagents completed successfully with zero lint errors
+- Final project verified end-to-end
+
+Stage Summary:
+
+## 1. Current Project Status
+- **Status**: Production-ready, fully functional, zero lint errors, zero runtime errors
+- **page.tsx**: 3889 lines (38+ React components)
+- **globals.css**: 690 lines
+- **API Routes**: 20 total (auth:3, foot-plate:2, ambush:2, admin:4, user:3, reports:1, recent-activity:1, announcements:1, seed:1, seed-data:1)
+- **Database**: SQLite via Prisma, 3 models, 4 CLI users + 1 admin
+- **Credentials**: ADMIN001/admin123, CLI2024001-4/password123
+
+## 2. Completed This Round
+- 10 styling improvements (form inputs, tables, charts, mobile, micro-interactions, badges, empty states, sidebar, toasts)
+- 6 new features (streak tracker, Ctrl+K search, week comparison, duplicate report, success animation, notification types)
+
+## 3. Priority Recommendations for Next Phase
+1. WebSocket real-time updates via socket.io
+2. Proper PDF generation (replace window.print())
+3. Bulk import/export CLI users via CSV
+4. Offline/PWA support for field inspectors
+5. Extract page.tsx into separate component files
+6. Map integration for inspection routes
+7. Scheduled report reminders via cron
+8. Role-based API middleware helper
+9. Data backup/restore functionality
+10. Inspection streak achievement badges and gamification

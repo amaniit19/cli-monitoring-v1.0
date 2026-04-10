@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
           trainNo: true,
           section: true,
           dayNight: true,
+          signalCheck: true,
           userId: true,
           user: { select: { name: true, employeeId: true } },
         },
@@ -52,17 +53,34 @@ export async function GET(request: NextRequest) {
     ]);
 
     const activities = [
-      ...footPlateReports.map((r) => ({
-        id: r.id,
-        type: 'footplate' as const,
-        title: `Foot Plate: ${r.trainNo}`,
-        subtitle: `${r.section} • ${r.crewName}`,
-        timestamp: r.createdAt.toISOString(),
-        meta: { dayNight: r.dayNight },
-        userName: r.user?.name,
-      })),
+      ...footPlateReports.map((r) => {
+        // Determine severity: urgent if abnormal signal, abnormal if other issues, normal otherwise
+        let severity: 'normal' | 'abnormal' | 'urgent' = 'normal';
+        if (r.signalCheck === 'abnormal') {
+          severity = 'urgent';
+        } else if (r.signalCheck === 'not_checked') {
+          severity = 'abnormal';
+        }
+        return {
+          id: r.id,
+          type: 'footplate' as const,
+          title: `Foot Plate: ${r.trainNo}`,
+          subtitle: `${r.section} • ${r.crewName}${r.signalCheck === 'abnormal' ? ' • ⚠ Signal Abnormal!' : ''}`,
+          timestamp: r.createdAt.toISOString(),
+          meta: { dayNight: r.dayNight, signalCheck: r.signalCheck },
+          userName: r.user?.name,
+          severity,
+        };
+      }),
       ...ambushReports.map((r) => {
         const passCount = [r.cug, r.ba, r.callOut, r.whistlingCheck, r.speedCheck, r.securingLoad, r.shunting, r.automaticSignal, r.rsValveHandling, r.bagPacking, r.runningRoomInspection, r.cvvrs].filter(Boolean).length;
+        // Determine severity: urgent if overspeed, abnormal if low pass count, normal otherwise
+        let severity: 'normal' | 'abnormal' | 'urgent' = 'normal';
+        if (r.overspeed) {
+          severity = 'urgent';
+        } else if (passCount < 8) {
+          severity = 'abnormal';
+        }
         return {
           id: r.id,
           type: 'ambush' as const,
@@ -71,6 +89,7 @@ export async function GET(request: NextRequest) {
           timestamp: r.createdAt.toISOString(),
           meta: { passCount, overspeed: r.overspeed },
           userName: r.user?.name,
+          severity,
         };
       }),
     ];

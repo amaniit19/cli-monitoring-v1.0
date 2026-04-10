@@ -486,25 +486,88 @@ a:focus-visible,
    ======================================== */
 
 .dark .card,
-dark [class*="rounded"] {
+.dark [class*="rounded"] {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* ========================================
+   FORM SECTION ICON BADGE
+   ======================================== */
+
+.section-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: oklch(0.55 0.17 145 / 0.1);
+  border: 1px solid oklch(0.55 0.17 145 / 0.2);
+  color: oklch(0.45 0.12 155);
+  flex-shrink: 0;
+}
+
+.dark .section-icon-badge {
+  background: oklch(0.65 0.15 145 / 0.12);
+  border-color: oklch(0.65 0.15 145 / 0.2);
+  color: oklch(0.70 0.15 145);
+}
+
+/* ========================================
+   MOBILE CARD VIEW — Table Rows
+   ======================================== */
+
+.mobile-report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  border: 1px solid;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.mobile-report-card:active {
+  transform: scale(0.98);
+}
+
+.mobile-report-card-light {
+  background: oklch(1 0 0);
+  border-color: oklch(0.89 0.02 140);
+}
+
+.mobile-report-card-dark {
+  background: oklch(0.22 0.03 155);
+  border-color: oklch(0.35 0.04 155);
 }
 
 /* ========================================
    DARK MODE TOGGLE — Visible Hover
    ======================================== */
 
-dark [aria-label="Toggle theme"] {
+.dark [aria-label="Toggle theme"] {
   transition: all 0.2s ease;
 }
 
-dark [aria-label="Toggle theme"]:hover {
+.dark [aria-label="Toggle theme"]:hover {
   background: rgba(255, 255, 255, 0.15);
   box-shadow: 0 0 12px rgba(96, 165, 250, 0.2);
 }
 
 [aria-label="Toggle theme"]:hover {
   box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+}
+
+/* ========================================
+   CHART CONTAINER — Inner Shadow
+   ======================================== */
+
+.chart-card-inner-shadow {
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.dark .chart-card-inner-shadow {
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 /* ========================================
@@ -521,4 +584,107 @@ dark [aria-label="Toggle theme"]:hover {
 
 .animate-heartbeat {
   animation: heartbeat 1.5s ease-in-out infinite;
+}
+
+/* ========================================
+   TOAST NOTIFICATION STYLING — Sonner
+   ======================================== */
+
+[data-sonner-toaster] [data-type="success"] [data-icon] {
+  color: oklch(0.55 0.17 145);
+}
+
+[data-sonner-toaster] [data-type="success"] {
+  border-left: 4px solid oklch(0.55 0.17 145);
+}
+
+[data-sonner-toaster] [data-sonner-toast] {
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.06);
+  border: 1px solid oklch(0.89 0.02 140);
+}
+
+.dark [data-sonner-toaster] [data-sonner-toast] {
+  border: 1px solid oklch(0.35 0.04 155);
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.35), 0 8px 10px -6px rgb(0 0 0 / 0.25);
+}
+
+/* ========================================
+   ANIMATED DASHED BORDER — Empty States
+   ======================================== */
+
+@keyframes dashRotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.empty-state-ring {
+  position: relative;
+}
+
+.empty-state-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px dashed oklch(0.55 0.08 155 / 0.35);
+  animation: dashRotate 8s linear infinite;
+  pointer-events: none;
+}
+
+.dark .empty-state-ring::before {
+  border-color: oklch(0.45 0.08 155 / 0.4);
+}
+
+/* ========================================
+   FORM INPUT FOCUS — Left Border Accent
+   ======================================== */
+
+input:focus,
+textarea:focus,
+[role="combobox"] > [role="trigger"],
+input:focus-within,
+textarea:focus-within {
+  border-left: 3px solid oklch(0.55 0.17 145);
+}
+
+.dark input:focus,
+.dark textarea:focus {
+  border-left-color: oklch(0.65 0.15 145);
+}
+
+/* ========================================
+   SIDEBAR ACTIVE STATE — Glow Effect
+   ======================================== */
+
+.sidebar-active-glow {
+  box-shadow: inset 0 0 16px rgba(74, 222, 128, 0.1), 0 0 12px rgba(74, 222, 128, 0.05);
+}
+
+.dark .sidebar-active-glow {
+  box-shadow: inset 0 0 16px rgba(74, 222, 128, 0.08), 0 0 12px rgba(74, 222, 128, 0.06);
+}
+
+/* ========================================
+   CHART GRADIENT FADE OVERLAY
+   ======================================== */
+
+.chart-fade-overlay {
+  position: relative;
+}
+
+.chart-fade-overlay::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: linear-gradient(to bottom, transparent, oklch(1 0 0 / 0.6));
+  border-radius: 0 0 0.625rem 0.625rem;
+  pointer-events: none;
+}
+
+.dark .chart-fade-overlay::after {
+  background: linear-gradient(to bottom, transparent, oklch(0.18 0.03 155 / 0.6));
 }
