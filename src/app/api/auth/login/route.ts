@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { verifyPassword, generateToken } from '@/lib/auth';
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { employeeId, password } = body;
+
+    if (!employeeId || !password) {
+      return NextResponse.json({ error: 'Employee ID and Password are required' }, { status: 400 });
+    }
+
+    const user = await db.user.findUnique({ where: { employeeId } });
+    if (!user) {
+      return NextResponse.json({ error: 'Invalid Employee ID or Password' }, { status: 401 });
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json({ error: 'Account is deactivated. Contact admin.' }, { status: 403 });
+    }
+
+    const isValid = await verifyPassword(password, user.password);
+    if (!isValid) {
+      return NextResponse.json({ error: 'Invalid Employee ID or Password' }, { status: 401 });
+    }
+
+    const token = generateToken({ userId: user.id, role: user.role, employeeId: user.employeeId });
+
+    return NextResponse.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        employeeId: user.employeeId,
+        phone: user.phone,
+        role: user.role,
+        hq: user.hq,
+      },
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

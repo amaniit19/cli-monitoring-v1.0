@@ -1,0 +1,74 @@
+// API utility for making authenticated requests
+const API_BASE = '';
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, headers = {} } = options;
+
+  // Get token from localStorage
+  let token = '';
+  if (typeof window !== 'undefined') {
+    const stored = localStorage.getItem('cli-auth-storage');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored);
+        token = parsed?.state?.token || '';
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Request failed');
+  }
+
+  return data as T;
+}
+
+export const authApi = {
+  signup: (data: Record<string, unknown>) => apiRequest('/api/auth/signup', { method: 'POST', body: data }),
+  login: (employeeId: string, password: string) =>
+    apiRequest('/api/auth/login', { method: 'POST', body: { employeeId, password } }),
+  getMe: () => apiRequest('/api/auth/me'),
+};
+
+export const footPlateApi = {
+  submit: (data: Record<string, unknown>) => apiRequest('/api/foot-plate', { method: 'POST', body: data }),
+  getAll: (params?: string) => apiRequest(`/api/foot-plate${params ? `?${params}` : ''}`),
+};
+
+export const ambushApi = {
+  submit: (data: Record<string, unknown>) => apiRequest('/api/ambush', { method: 'POST', body: data }),
+  getAll: (params?: string) => apiRequest(`/api/ambush${params ? `?${params}` : ''}`),
+};
+
+export const adminApi = {
+  getDashboard: (period?: string) => apiRequest(`/api/admin/dashboard?period=${period || 'month'}`),
+  getUsers: () => apiRequest('/api/admin/users'),
+  updateUser: (userId: string, isActive: boolean) =>
+    apiRequest('/api/admin/users', { method: 'PATCH', body: { userId, isActive } }),
+  seedAdmin: (employeeId: string, password: string, token: string) =>
+    apiRequest('/api/admin/seed', { method: 'POST', body: { employeeId, password }, headers: { Authorization: `Bearer ${token}` } }),
+};
+
+export const reportsApi = {
+  exportData: (params: string) => apiRequest(`/api/reports/export?${params}`),
+};

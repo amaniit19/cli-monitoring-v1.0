@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  employeeId  String   @unique
+  phone       String
+  password    String
+  role        String   @default("CLI") // "CLI" or "ADMIN"
+  hq          String?
+  lpList      String?  // JSON array of {name, hq}
+  alpList     String?  // JSON array of {name, hq}
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  footPlateReports  FootPlateReport[]
+  ambushReports     AmbushReport[]
+}
+
+model FootPlateReport {
+  id            String   @id @default(cuid())
+  userId        String
+  reportingTime DateTime
+  crewName      String
+  nominatedType String   @default("nominated") // "nominated" or "other"
+  gradation     String?
+  trainType     String   @default("goods") // "goods" or "pass"
+  trainNo       String
+  locoNo        String
+  section       String
+  fromStation   String
+  toStation     String
+  fromTime      DateTime
+  toTime        DateTime?
+  signalCheck   String?  @default("normal") // "normal", "abnormal", "not_checked"
+  availableTime String?  // auto-calculated
+  dayNight      String?  @default("day") // "day", "night", "wee_hours"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AmbushReport {
+  id                   String   @id @default(cuid())
+  userId               String
+  date                 DateTime
+  cug                  Boolean  @default(false)
+  ba                   Boolean  @default(false)
+  callOut              Boolean  @default(false)
+  whistlingCheck       Boolean  @default(false)
+  speedCheck           Boolean  @default(false)
+  securingLoad         Boolean  @default(false)
+  shunting             Boolean  @default(false)
+  automaticSignal      Boolean  @default(false)
+  unauthorizedPerson   Boolean  @default(false)
+  rsValveHandling      Boolean  @default(false)
+  bagPacking           Boolean  @default(false)
+  runningRoomInspection Boolean @default(false)
+  cvvrs                Boolean  @default(false)
+  overspeed            Boolean  @default(false)
+  remarks              String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
