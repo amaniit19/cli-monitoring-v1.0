@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
         lpList: true,
         alpList: true,
         isActive: true,
+        createdAt: true,
       },
     });
 

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,6 +30,12 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Popover, PopoverTrigger, PopoverContent,
+} from '@/components/ui/popover';
+import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
 } from '@/components/ui/chart';
 import {
@@ -43,6 +49,7 @@ import {
   AlertTriangle, CheckCircle2, XCircle, Eye, ChevronLeft, ChevronRight,
   Activity, Gauge, MapPin, Calendar, Phone, Building2, TrendingUp,
   Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
+  Bell, Edit, Railway, Timer,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -121,6 +128,16 @@ interface DashboardData {
   abnormalities: Array<{ type: string; date: string }>;
 }
 
+interface RecentActivity {
+  id: string;
+  type: 'footplate' | 'ambush';
+  title: string;
+  subtitle: string;
+  timestamp: string;
+  meta?: Record<string, unknown>;
+  userName?: string;
+}
+
 // ==================== UTILITIES ====================
 function getDayNightBadge(dayNight: string) {
   const map: Record<string, { label: string; className: string }> = {
@@ -141,6 +158,21 @@ function formatDate(dateStr: string) {
 function formatDateTime(dateStr: string) {
   try {
     return new Date(dateStr).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch { return dateStr; }
+}
+
+function formatRelativeTime(dateStr: string) {
+  try {
+    const now = Date.now();
+    const diff = now - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d ago`;
+    return formatDate(dateStr);
   } catch { return dateStr; }
 }
 
@@ -192,7 +224,15 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           backgroundSize: '50px 50px',
         }}
       />
-      <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-primary via-amber-500 to-primary" />
+      {/* TASK 5: Animated gradient top bar */}
+      <div
+        className="absolute top-0 left-0 right-0 h-2"
+        style={{
+          background: 'linear-gradient(90deg, oklch(0.27 0.065 155), oklch(0.77 0.15 75), oklch(0.27 0.065 155), oklch(0.77 0.15 75))',
+          backgroundSize: '300% 100%',
+          animation: 'loginGradient 8s ease infinite',
+        }}
+      />
 
       <motion.div
         className="w-full max-w-md relative z-10"
@@ -269,19 +309,75 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           </CardFooter>
         </Card>
 
-        {/* Footer */}
+        {/* TASK 5: Powered by Indian Railways badge */}
         <motion.div
-          className="mt-8 text-center"
+          className="mt-6 text-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
         >
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 dark:bg-primary/20 border border-primary/20 text-xs text-primary font-medium">
+            <Train className="h-3.5 w-3.5" />
+            Powered by Indian Railways
+          </div>
+        </motion.div>
+
+        {/* Footer */}
+        <motion.div
+          className="mt-4 text-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.8 }}
+        >
           <p className="text-xs text-muted-foreground">
             &copy; {new Date().getFullYear()} Indian Railways — CLI Monitoring System
           </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">Secure • Reliable • Efficient</p>
+          <p className="text-[10px] text-muted-foreground/60 mt-1">Secure &bull; Reliable &bull; Efficient</p>
         </motion.div>
       </motion.div>
+
+      {/* TASK 5: Animated train track silhouette at bottom */}
+      <div className="absolute bottom-0 left-0 right-0 h-16 overflow-hidden pointer-events-none">
+        <div className="relative h-full">
+          {/* Rails */}
+          <div className="absolute bottom-3 left-0 right-0 h-[2px] bg-foreground/10 dark:bg-foreground/5" />
+          <div className="absolute bottom-7 left-0 right-0 h-[2px] bg-foreground/10 dark:bg-foreground/5" />
+          {/* Ties */}
+          <div
+            className="absolute bottom-2 left-0 right-0 h-8 opacity-[0.06]"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 38px, currentColor 38px, currentColor 42px)',
+              backgroundSize: '60px 32px',
+            }}
+          />
+          {/* Animated train silhouette */}
+          <div className="absolute bottom-5" style={{ animation: 'trainMove 20s linear infinite' }}>
+            <svg width="80" height="24" viewBox="0 0 80 24" className="opacity-[0.07]">
+              <rect x="5" y="4" width="50" height="14" rx="3" fill="currentColor" />
+              <rect x="0" y="6" width="8" height="10" rx="2" fill="currentColor" />
+              <circle cx="15" cy="20" r="3" fill="currentColor" />
+              <circle cx="30" cy="20" r="3" fill="currentColor" />
+              <circle cx="45" cy="20" r="3" fill="currentColor" />
+              <rect x="55" y="2" width="25" height="16" rx="3" fill="currentColor" />
+              <circle cx="62" cy="20" r="3" fill="currentColor" />
+              <circle cx="75" cy="20" r="3" fill="currentColor" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      {/* Keyframes for login page animations */}
+      <style>{`
+        @keyframes loginGradient {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        @keyframes trainMove {
+          0% { transform: translateX(-100px); }
+          100% { transform: translateX(calc(100vw + 100px)); }
+        }
+      `}</style>
     </div>
   );
 }
@@ -454,6 +550,67 @@ function DarkModeToggle() {
   );
 }
 
+// ==================== NOTIFICATION BELL (TASK 4) ====================
+function NotificationBell() {
+  const [activities, setActivities] = useState<RecentActivity[]>([]);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      activityApi.getRecent().then((data) => {
+        setActivities((data as { activities: RecentActivity[] }).activities || []);
+      }).catch(() => { /* silent */ });
+    }
+  }, [open]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          className="flex items-center justify-center w-8 h-8 rounded-lg text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground transition-all duration-200 relative"
+          aria-label="Notifications"
+        >
+          <Bell className="h-4 w-4" />
+          {activities.length > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-red-500 rounded-full border-2 border-primary" />
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 p-0" align="end" sideOffset={8}>
+        <div className="px-4 py-3 border-b">
+          <h4 className="text-sm font-semibold">Recent Activity</h4>
+          <p className="text-xs text-muted-foreground">Latest inspections and reports</p>
+        </div>
+        <div className="max-h-80 overflow-y-auto">
+          {activities.length === 0 ? (
+            <div className="p-6 text-center text-muted-foreground">
+              <Bell className="h-8 w-8 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">No recent activity</p>
+            </div>
+          ) : (
+            activities.map((item) => (
+              <div key={item.id} className="flex items-start gap-3 px-4 py-3 border-b last:border-0 hover:bg-muted/50 transition-colors">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                  item.type === 'footplate'
+                    ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
+                    : 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
+                }`}>
+                  {item.type === 'footplate' ? <Train className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate">{item.title}</p>
+                  <p className="text-xs text-muted-foreground truncate">{item.subtitle}</p>
+                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">{formatRelativeTime(item.timestamp)}</p>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ==================== SIDEBAR COMPONENT ====================
 function SidebarMenu({
   items, active, onSelect, onLogout, userName, userRole, dividerAfter,
@@ -470,19 +627,25 @@ function SidebarMenu({
 
   return (
     <>
+      {/* Mobile header - TASK 4: notification bell added */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 bg-primary text-primary-foreground shadow-md">
         <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></Button>
         <div className="flex items-center gap-2"><Train className="h-5 w-5" /><span className="font-semibold text-sm">CLI Monitor</span></div>
-        <div className="ml-auto text-xs opacity-80">{userName}</div>
+        <div className="ml-auto flex items-center gap-1">
+          <NotificationBell />
+          <div className="text-xs opacity-80">{userName}</div>
+        </div>
       </div>
 
+      {/* Desktop sidebar - TASK 4: notification bell added */}
       <aside className="hidden md:flex flex-col fixed top-0 left-0 bottom-0 w-60 bg-primary text-primary-foreground z-30">
         <div className="p-5 flex items-center gap-3 border-b border-primary-foreground/10">
           <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center text-accent-foreground"><Train className="h-5 w-5" /></div>
-          <div>
+          <div className="flex-1">
             <div className="font-bold text-sm leading-tight">CLI Work Monitor</div>
             <div className="text-[10px] opacity-70">Railway Monitoring</div>
           </div>
+          <NotificationBell />
         </div>
         <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} />
       </aside>
@@ -563,6 +726,46 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
         </button>
       </div>
     </>
+  );
+}
+
+// ==================== TASK 6: STAT CARD COMPONENT ====================
+function StatCard({ label, value, icon, color, index }: {
+  label: string; value: number | string; icon: React.ReactNode; color: string; index?: number;
+}) {
+  const borderMap: Record<string, string> = {
+    green: 'border-t-green-500',
+    amber: 'border-t-amber-500',
+    primary: 'border-t-primary',
+    purple: 'border-t-purple-500',
+    red: 'border-t-red-500',
+  };
+  const borderColor = borderMap[color] || 'border-t-primary';
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: (index || 0) * 0.08 }}>
+      <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-t-4 ${borderColor} group`}>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">{label}</p>
+              <motion.p
+                className="text-2xl font-bold text-primary mt-1"
+                key={String(value)}
+                initial={{ scale: 1.05 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 0.3 }}
+              >
+                {value}
+              </motion.p>
+            </div>
+            <div className="w-11 h-11 rounded-full bg-muted/80 group-hover:bg-primary/10 flex items-center justify-center transition-colors">
+              {icon}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -813,18 +1016,7 @@ function CLIDashboard() {
       case 'foot-plate': return <FootPlateForm onSuccess={handleSuccess} />;
       case 'ambush': return <AmbushForm onSuccess={handleSuccess} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
-      case 'profile': return (
-        <motion.div {...fadeIn}>
-          <Card><CardHeader><CardTitle className="flex items-center gap-2 text-lg"><User className="h-5 w-5 text-primary" />Profile</CardTitle></CardHeader><CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors"><div className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">{user?.name?.charAt(0)?.toUpperCase() || 'U'}</div><div><div className="font-medium">{user?.name || '-'}</div><div className="text-xs text-muted-foreground">Name</div></div></div>
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors"><Shield className="h-5 w-5 text-primary" /><div><div className="font-medium">{user?.employeeId || '-'}</div><div className="text-xs text-muted-foreground">Employee ID</div></div></div>
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors"><Phone className="h-5 w-5 text-primary" /><div><div className="font-medium">{user?.phone || '-'}</div><div className="text-xs text-muted-foreground">Phone</div></div></div>
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors"><Building2 className="h-5 w-5 text-primary" /><div><div className="font-medium">{user?.hq || '-'}</div><div className="text-xs text-muted-foreground">Headquarters</div></div></div>
-            </div>
-          </CardContent></Card>
-        </motion.div>
-      );
+      case 'profile': return <ProfilePage />;
     }
   };
   return (
@@ -847,6 +1039,7 @@ function CLIOverview({ userId }: { userId: string }) {
   const [ambushReports, setAmbushReports] = useState<AmbushReport[]>([]);
   const [allFp, setAllFp] = useState<FootPlateReport[]>([]);
   const [allAm, setAllAm] = useState<AmbushReport[]>([]);
+  const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -858,6 +1051,8 @@ function CLIOverview({ userId }: { userId: string }) {
         const [fpAll, amAll] = await Promise.all([footPlateApi.getAll(`userId=${userId}&limit=100`), ambushApi.getAll(`userId=${userId}&limit=100`)]);
         setAllFp((fpAll as { reports: FootPlateReport[] }).reports || []);
         setAllAm((amAll as { reports: AmbushReport[] }).reports || []);
+        const actData = await activityApi.getRecent() as { activities: RecentActivity[] };
+        setRecentActivity(actData.activities || []);
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
@@ -878,6 +1073,15 @@ function CLIOverview({ userId }: { userId: string }) {
   const weekFp = allFp.filter((r) => r.reportingTime >= sevenDaysAgo).length;
   const weekAm = allAm.filter((r) => r.date >= sevenDaysAgo).length;
   const hasReports = monthFp > 0 || monthAm > 0;
+
+  // TASK 7: Recent Inspections - combine all reports sorted by date
+  const allRecentReports: Array<{ id: string; type: 'footplate' | 'ambush'; date: string; detail: string; meta?: string }> = [
+    ...fpReports.map((r) => ({ id: r.id, type: 'footplate' as const, date: r.reportingTime, detail: r.crewName, meta: r.dayNight })),
+    ...ambushReports.map((r) => {
+      const passCount = [r.cug, r.ba, r.callOut, r.whistlingCheck, r.speedCheck, r.securingLoad, r.shunting, r.automaticSignal, r.rsValveHandling, r.bagPacking, r.runningRoomInspection, r.cvvrs].filter(Boolean).length;
+      return { id: r.id, type: 'ambush' as const, date: r.date, detail: `${passCount}/12 checks`, meta: r.overspeed ? 'Overspeed!' : undefined };
+    }),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -923,27 +1127,55 @@ function CLIOverview({ userId }: { userId: string }) {
         </motion.div>
       )}
 
+      {/* TASK 6: Stat cards with improved styling */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {[
-          { label: "Today's Foot Plate", value: todayFp, icon: <Train className="h-5 w-5 text-green-600" />, color: 'border-l-green-500' },
-          { label: "Today's Ambush", value: todayAm, icon: <Shield className="h-5 w-5 text-amber-600" />, color: 'border-l-amber-500' },
-          { label: 'Total Reports', value: allFp.length + allAm.length, icon: <FileText className="h-5 w-5 text-primary" />, color: 'border-l-primary' },
-        ].map((card, i) => (
-          <motion.div key={i} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: i * 0.1 }}>
-            <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-l-4 ${card.color}`}>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div><p className="text-sm text-muted-foreground">{card.label}</p><p className="text-3xl font-bold text-primary mt-1">{card.value}</p></div>
-                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">{card.icon}</div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
+        <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} />
+        <StatCard label="Today's Ambush" value={todayAm} icon={<Shield className="h-6 w-6 text-amber-600" />} color="amber" index={1} />
+        <StatCard label="Total Reports" value={allFp.length + allAm.length} icon={<FileText className="h-6 w-6 text-primary" />} color="primary" index={2} />
       </div>
 
+      {/* TASK 7: Recent Inspections Section */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.35 }}>
+        <Card className="hover:shadow-md transition-shadow">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2"><Timer className="h-4 w-4 text-primary" />Recent Inspections</CardTitle>
+            <CardDescription>Your last 5 combined foot plate and ambush reports</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {allRecentReports.length === 0 ? (
+              <div className="text-center py-6 text-muted-foreground">
+                <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-2"><Activity className="h-6 w-6 opacity-40" /></div>
+                <p className="text-sm">No inspections yet. Start by submitting a report.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {allRecentReports.map((item) => (
+                  <div key={item.id} className="flex items-center gap-3 py-2.5 px-3 rounded-lg border hover:bg-muted/30 transition-colors">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      item.type === 'footplate'
+                        ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
+                        : 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
+                    }`}>
+                      {item.type === 'footplate' ? <Train className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium">{item.type === 'footplate' ? 'Foot Plate' : 'Ambush'}: {item.detail}</div>
+                      <div className="text-xs text-muted-foreground">{formatDateTime(item.date)}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {item.type === 'footplate' && item.meta && getDayNightBadge(item.meta)}
+                      {item.meta && item.type === 'ambush' && <Badge variant="destructive" className="text-[10px]">{item.meta}</Badge>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.3 }}>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.4 }}>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader><CardTitle className="text-base">Recent Foot Plate Reports</CardTitle></CardHeader>
             <CardContent>
@@ -965,7 +1197,7 @@ function CLIOverview({ userId }: { userId: string }) {
             </CardContent>
           </Card>
         </motion.div>
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.4 }}>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.5 }}>
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader><CardTitle className="text-base">Recent Ambush Reports</CardTitle></CardHeader>
             <CardContent>
@@ -997,6 +1229,160 @@ function CLIOverview({ userId }: { userId: string }) {
         </motion.div>
       </div>
     </div>
+  );
+}
+
+// ==================== TASK 3: IMPROVED PROFILE PAGE ====================
+function ProfilePage() {
+  const { user } = useAuthStore();
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ name: '', phone: '', hq: '' });
+
+  // Parse LP/ALP lists from user data
+  const parsedLpList = useMemo(() => {
+    try { return user?.lpList ? JSON.parse(user.lpList) : []; } catch { return []; }
+  }, [user?.lpList]);
+  const parsedAlpList = useMemo(() => {
+    try { return user?.alpList ? JSON.parse(user.alpList) : []; } catch { return []; }
+  }, [user?.alpList]);
+
+  const handleEditOpen = () => {
+    setEditForm({ name: user?.name || '', phone: user?.phone || '', hq: user?.hq || '' });
+    setEditOpen(true);
+  };
+
+  const initials = user?.name?.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
+
+  return (
+    <motion.div {...fadeIn}>
+      <div className="space-y-6">
+        {/* Profile header card */}
+        <Card>
+          <CardContent className="pt-8 pb-8">
+            <div className="flex flex-col sm:flex-row items-center gap-6">
+              {/* Larger avatar with initials */}
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-3xl font-bold shadow-lg shadow-primary/20">
+                {initials}
+              </div>
+              <div className="text-center sm:text-left flex-1">
+                <h3 className="text-xl font-bold">{user?.name || '-'}</h3>
+                <p className="text-sm text-muted-foreground mt-1">{user?.employeeId} &bull; {user?.hq || 'No HQ'}</p>
+                {user?.createdAt && (
+                  <p className="text-xs text-muted-foreground/60 mt-1 flex items-center justify-center sm:justify-start gap-1">
+                    <Calendar className="h-3 w-3" />
+                    Member since {formatDate(user.createdAt)}
+                  </p>
+                )}
+                <Button variant="outline" size="sm" className="mt-3 gap-1.5" onClick={handleEditOpen}>
+                  <Edit className="h-3.5 w-3.5" />Edit Profile
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Info grid */}
+        <Card>
+          <CardHeader><CardTitle className="text-base">Contact Information</CardTitle></CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors">
+                <Phone className="h-5 w-5 text-primary" />
+                <div><div className="font-medium">{user?.phone || '-'}</div><div className="text-xs text-muted-foreground">Phone</div></div>
+              </div>
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors">
+                <Building2 className="h-5 w-5 text-primary" />
+                <div><div className="font-medium">{user?.hq || '-'}</div><div className="text-xs text-muted-foreground">Headquarters</div></div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* LP List */}
+        {parsedLpList.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2"><Train className="h-4 w-4 text-primary" />LP List (Loco Pilots)</CardTitle>
+              <CardDescription>{parsedLpList.length} loco pilots assigned</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {parsedLpList.map((lp: { name: string; hq: string }, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center text-xs font-bold">
+                        {lp.name?.charAt(0)?.toUpperCase() || 'L'}
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium">{lp.name}</div>
+                        <div className="text-xs text-muted-foreground">{lp.hq}</div>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">LP</Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ALP List */}
+        {parsedAlpList.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2"><Shield className="h-4 w-4 text-amber-600" />ALP List (Asst. Loco Pilots)</CardTitle>
+              <CardDescription>{parsedAlpList.length} assistant loco pilots assigned</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {parsedAlpList.map((alp: { name: string; hq: string }, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/50 hover:bg-muted/70 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold">
+                        {alp.name?.charAt(0)?.toUpperCase() || 'A'}
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium">{alp.name}</div>
+                        <div className="text-xs text-muted-foreground">{alp.hq}</div>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">ALP</Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Edit Profile Dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Profile</DialogTitle>
+            <DialogDescription>Update your profile information below</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Full Name</Label>
+              <Input value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} placeholder="Your name" />
+            </div>
+            <div className="space-y-2">
+              <Label>Phone</Label>
+              <Input value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} placeholder="Phone number" />
+            </div>
+            <div className="space-y-2">
+              <Label>Headquarters</Label>
+              <Input value={editForm.hq} onChange={(e) => setEditForm((f) => ({ ...f, hq: e.target.value }))} placeholder="HQ" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button onClick={() => { toast.info('Profile update not yet connected to backend'); setEditOpen(false); }}>Save Changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </motion.div>
   );
 }
 
@@ -1056,12 +1442,40 @@ function AdminOverview() {
     try {
       const res = await adminApi.seedSampleData() as { message: string; footPlateReports: number; ambushReports: number };
       toast.success(`${res.message}: ${res.footPlateReports} FP, ${res.ambushReports} Ambush`);
-      // Reload dashboard
       const d = await adminApi.getDashboard(period) as DashboardData;
       setData(d);
     } catch { toast.error('Failed to seed sample data'); }
     finally { setSeeding(false); }
   };
+
+  const complianceData = useMemo(() => {
+    if (!data) return [];
+    const stats = data.ambushCheckStats;
+    if (!stats) return [];
+    const total = stats.total || 0;
+    if (total === 0) return [];
+    const checkLabels: Record<string, string> = {
+      cug: 'CUG',
+      ba: 'BA',
+      callOut: 'Call Out',
+      whistling: 'Whistling',
+      speedCheck: 'Speed Check',
+      securingLoad: 'Securing Load',
+      shunting: 'Shunting',
+      autoSignal: 'Auto Signal',
+      overspeed: 'No Overspeed',
+      cvvrs: 'CVVRS',
+    };
+    return Object.entries(stats)
+      .filter(([key]) => key !== 'total')
+      .map(([key, pass]) => ({
+        name: checkLabels[key] || key,
+        pass: key === 'overspeed' ? total - pass : pass,
+        fail: key === 'overspeed' ? pass : total - pass,
+        total,
+        rate: key === 'overspeed' ? Math.round(((total - pass) / total) * 100) : Math.round((pass / total) * 100),
+      }));
+  }, [data]);
 
   if (loading || !data) return (<div className="space-y-4"><div className="flex gap-2">{['week', 'month', 'year'].map((p) => <Skeleton key={p} className="h-9 w-20" />)}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}</div></div>);
 
@@ -1069,6 +1483,14 @@ function AdminOverview() {
   const hasData = summary.totalReports > 0;
   const dailyChartConfig = { footPlate: { label: 'Foot Plate', color: 'oklch(0.27 0.065 155)' }, ambush: { label: 'Ambush', color: 'oklch(0.77 0.15 75)' } };
   const COLORS = ['#1a5c33', '#d97706', '#059669', '#dc2626', '#7c3aed', '#0284c7'];
+
+  const complianceConfig = {
+    pass: { label: 'Pass', color: 'oklch(0.55 0.17 145)' },
+    fail: { label: 'Fail', color: 'oklch(0.55 0.02 260)' },
+  };
+
+  // TASK 2: Monthly summary data
+  const currentMonth = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
   return (
     <div className="space-y-6">
@@ -1086,40 +1508,55 @@ function AdminOverview() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Total CLIs', value: summary.totalCLIs, icon: <Users className="h-4 w-4 text-green-600" />, color: 'border-l-green-500' },
-          { label: 'Total Reports', value: summary.totalReports, icon: <BarChart3 className="h-4 w-4 text-primary" />, color: 'border-l-primary' },
-          { label: 'Foot Plate', value: summary.totalFootPlate, icon: <Train className="h-4 w-4 text-amber-600" />, color: 'border-l-amber-500' },
-          { label: 'Ambush', value: summary.totalAmbush, icon: <Shield className="h-4 w-4 text-purple-600" />, color: 'border-l-purple-500' },
-        ].map((card, i) => (
-          <motion.div key={i} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: i * 0.08 }}>
-            <Card className={`hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 border-l-4 ${card.color}`}>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div><p className="text-xs text-muted-foreground">{card.label}</p><p className="text-2xl font-bold text-primary mt-1">{card.value}</p></div>
-                  <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center">{card.icon}</div>
+      {/* TASK 2: Monthly Summary Card */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+        <Card className="bg-gradient-to-r from-primary/10 via-green-50/50 to-amber-50/50 dark:from-primary/20 dark:via-green-950/20 dark:to-amber-950/20 border-primary/20">
+          <CardContent className="pt-5 pb-5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-primary">{currentMonth}</h3>
+                <p className="text-sm text-muted-foreground mt-0.5">{summary.totalCLIs} CLIs active &bull; {summary.totalReports} total inspections this month</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${
+                  summary.totalReports > 0
+                    ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                    : 'bg-muted text-muted-foreground'
+                }`}>
+                  {summary.totalReports > 0 ? (
+                    <><ArrowUpRight className="h-3 w-3" />Active</>
+                  ) : (
+                    <><ArrowDownRight className="h-3 w-3" />No Reports</>
+                  )}
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* TASK 6: Summary stat cards with improved styling */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <StatCard label="Total CLIs" value={summary.totalCLIs} icon={<Users className="h-6 w-6 text-green-600" />} color="green" index={0} />
+        <StatCard label="Total Reports" value={summary.totalReports} icon={<BarChart3 className="h-6 w-6 text-primary" />} color="primary" index={1} />
+        <StatCard label="Foot Plate" value={summary.totalFootPlate} icon={<Train className="h-6 w-6 text-amber-600" />} color="amber" index={2} />
+        <StatCard label="Ambush" value={summary.totalAmbush} icon={<Shield className="h-6 w-6 text-purple-600" />} color="purple" index={3} />
       </div>
 
       {hasData && (
         <div className="grid grid-cols-3 gap-4">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
-            <Card className="bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 hover:shadow-md transition-shadow">
+            <Card className="bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 hover:shadow-md transition-shadow border-t-4 border-t-amber-500">
               <CardContent className="pt-4 pb-4 text-center"><Sun className="h-6 w-6 text-amber-500 mx-auto mb-1" /><p className="text-2xl font-bold text-amber-700 dark:text-amber-300">{summary.dayCount}</p><p className="text-xs text-amber-600 dark:text-amber-400">Day Shifts</p></CardContent>
             </Card>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }}>
-            <Card className="bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:shadow-md transition-shadow">
+            <Card className="bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:shadow-md transition-shadow border-t-4 border-t-slate-500">
               <CardContent className="pt-4 pb-4 text-center"><Moon className="h-6 w-6 text-slate-500 mx-auto mb-1" /><p className="text-2xl font-bold text-slate-700 dark:text-slate-300">{summary.nightCount}</p><p className="text-xs text-slate-600 dark:text-slate-400">Night Shifts</p></CardContent>
             </Card>
           </motion.div>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
-            <Card className="bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 hover:shadow-md transition-shadow">
+            <Card className="bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 hover:shadow-md transition-shadow border-t-4 border-t-purple-500">
               <CardContent className="pt-4 pb-4 text-center"><Clock className="h-6 w-6 text-purple-500 mx-auto mb-1" /><p className="text-2xl font-bold text-purple-700 dark:text-purple-300">{summary.weeHoursCount}</p><p className="text-xs text-purple-600 dark:text-purple-400">Wee Hours</p></CardContent>
             </Card>
           </motion.div>
@@ -1133,7 +1570,7 @@ function AdminOverview() {
             <CardContent>
               {!hasData ? (
                 <div className="text-center py-12 text-muted-foreground">
-                  <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><BarChart3 className="h-7 w-7 opacity-40" /></div>
+                  <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><BarChart3 className="h-7 h-7 opacity-40" /></div>
                   <p className="font-medium">No data yet</p>
                   <p className="text-sm mt-1">Submit reports to see the trend chart</p>
                 </div>
@@ -1179,9 +1616,33 @@ function AdminOverview() {
         </motion.div>
       </div>
 
-      {abnormalities.length > 0 && (
+      {/* TASK 1: Ambush Check Compliance Chart */}
+      {hasData && complianceData.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <Card className="border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10">
+          <Card className="hover:shadow-md transition-shadow">
+            <CardHeader>
+              <CardTitle className="text-base">Ambush Check Compliance</CardTitle>
+              <CardDescription>Pass rate across all ambush inspections</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={complianceConfig} className="h-[300px] w-full">
+                <BarChart data={complianceData} layout="vertical" margin={{ left: 0, right: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+                  <XAxis type="number" domain={[0, 'dataMax']} />
+                  <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 11 }} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="pass" fill="var(--color-pass)" radius={[0, 4, 4, 0]} stackId="a" />
+                  <Bar dataKey="fail" fill="var(--color-fail)" radius={[0, 4, 4, 0]} stackId="a" />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      {abnormalities.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
+          <Card className="border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10 border-t-4 border-t-red-500">
             <CardHeader><CardTitle className="flex items-center gap-2 text-base text-red-700 dark:text-red-400"><AlertTriangle className="h-5 w-5" />Abnormalities Detected</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-2 max-h-48 overflow-y-auto">
@@ -1347,7 +1808,7 @@ function UsersManagement() {
   );
 }
 
-// ==================== EXPORT DATA ====================
+// ==================== TASK 8: IMPROVED EXPORT DATA ====================
 function ExportData() {
   const [exportType, setExportType] = useState('all');
   const [startDate, setStartDate] = useState('');
@@ -1400,6 +1861,19 @@ function ExportData() {
 
   const handlePrintPDF = () => window.print();
 
+  // TASK 8: Date range presets
+  const applyPreset = (days: number) => {
+    const end = new Date();
+    const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000);
+    setStartDate(toDateString(start));
+    setEndDate(toDateString(end));
+  };
+  const applyThisMonth = () => {
+    const now = new Date();
+    setStartDate(toDateString(new Date(now.getFullYear(), now.getMonth(), 1)));
+    setEndDate(toDateString(now));
+  };
+
   const fpReports = (previewData?.footPlateReports || []) as Array<Record<string, unknown>>;
   const amReports = (previewData?.ambushReports || []) as Array<Record<string, unknown>>;
   const totalRecords = fpReports.length + amReports.length;
@@ -1410,11 +1884,29 @@ function ExportData() {
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Download className="h-5 w-5 text-primary" />Export Reports</CardTitle><CardDescription>Download report data as CSV or print as PDF</CardDescription></CardHeader>
         <CardContent>
           <div className="space-y-5">
+            {/* TASK 8: Date range presets */}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => applyPreset(7)}>Last 7 days</Button>
+              <Button variant="outline" size="sm" onClick={() => applyPreset(30)}>Last 30 days</Button>
+              <Button variant="outline" size="sm" onClick={applyThisMonth}>This Month</Button>
+              <Button variant="outline" size="sm" onClick={() => applyPreset(90)}>Last 3 Months</Button>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-2"><Label>Report Type</Label><Select value={exportType} onValueChange={setExportType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All Reports</SelectItem><SelectItem value="footplate">Foot Plate Only</SelectItem><SelectItem value="ambush">Ambush Only</SelectItem></SelectContent></Select></div>
               <div className="space-y-2"><Label>Start Date</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></div>
               <div className="space-y-2"><Label>End Date</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></div>
             </div>
+
+            {/* TASK 8: Summary stat row before export */}
+            {previewData && (
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border">
+                <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
+                <span className="text-sm font-medium">{fpReports.length} foot plate reports, {amReports.length} ambush reports will be exported</span>
+                <span className="text-xs text-muted-foreground ml-auto">{totalRecords} total</span>
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-2">
               <Button onClick={loadPreview} disabled={loading} variant="outline" className="gap-1.5"><Eye className="h-4 w-4" />{loading ? 'Loading...' : 'Preview Data'}</Button>
               {previewData && totalRecords > 0 && (

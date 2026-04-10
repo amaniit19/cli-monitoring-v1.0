@@ -73,3 +73,7 @@ export const adminApi = {
 export const reportsApi = {
   exportData: (params: string) => apiRequest(`/api/reports/export?${params}`),
 };
+
+export const activityApi = {
+  getRecent: () => apiRequest('/api/recent-activity'),
+};

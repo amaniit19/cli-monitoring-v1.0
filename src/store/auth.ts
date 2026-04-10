@@ -8,6 +8,9 @@ interface User {
   phone: string;
   role: string;
   hq: string;
+  lpList?: string | null;
+  alpList?: string | null;
+  createdAt?: string;
 }
 
 interface AuthState {
