@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('userId');
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
+    const search = searchParams.get('search');
 
     const where: Record<string, unknown> = {};
     if (userId) where.userId = userId;
@@ -99,6 +100,17 @@ export async function GET(request: NextRequest) {
       where.reportingTime = {};
       if (startDate) (where.reportingTime as Record<string, unknown>).gte = new Date(startDate);
       if (endDate) (where.reportingTime as Record<string, unknown>).lte = new Date(endDate);
+    }
+    if (search && search.trim()) {
+      const q = search.trim();
+      where.OR = [
+        { crewName: { contains: q, mode: 'insensitive' } },
+        { trainNo: { contains: q, mode: 'insensitive' } },
+        { section: { contains: q, mode: 'insensitive' } },
+        { locoNo: { contains: q, mode: 'insensitive' } },
+        { fromStation: { contains: q, mode: 'insensitive' } },
+        { toStation: { contains: q, mode: 'insensitive' } },
+      ];
     }
 
     const [reports, total] = await Promise.all([
