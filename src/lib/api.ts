@@ -73,7 +73,7 @@ export const ambushApi = {
 export const adminApi = {
   getDashboard: (period?: string) => apiRequest(`/api/admin/dashboard?period=${period || 'month'}`),
   getUsers: () => apiRequest('/api/admin/users'),
-  addUser: (data: { name: string; employeeId: string; phone: string; hq?: string; password: string }) =>
+  addUser: (data: { name: string; employeeId: string; phone: string; email?: string; hq?: string; password: string }) =>
     apiRequest('/api/admin/users', { method: 'POST', body: data }),
   updateUser: (userId: string, isActive: boolean) =>
     apiRequest('/api/admin/users', { method: 'PATCH', body: { userId, isActive } }),
@@ -132,6 +132,12 @@ export const messagesApi = {
 
 export const adminGapsApi = {
   getGaps: () => apiRequest('/api/admin/gaps'),
+};
+
+export const reminderApi = {
+  send: (data: { receiverId: string; message: string; method?: string }) =>
+    apiRequest('/api/admin/remind', { method: 'POST', body: data }),
+  getHistory: () => apiRequest('/api/admin/remind'),
 };
 
 export const cliSummaryApi = {

@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden. Admin access required.' }, { status: 403 });
     }
 
-    // Get all CLI users
+    // Get all CLI users with phone and email
     const cliUsers = await db.user.findMany({
       where: { role: 'CLI', isActive: true },
       select: {
@@ -26,6 +26,8 @@ export async function GET(request: NextRequest) {
         name: true,
         employeeId: true,
         hq: true,
+        phone: true,
+        email: true,
       },
     });
 
@@ -38,6 +40,8 @@ export async function GET(request: NextRequest) {
       name: string;
       employeeId: string;
       hq: string | null;
+      phone: string;
+      email: string | null;
       lastActivity: string | null;
       daysSinceActivity: number;
     }> = [];
@@ -70,6 +74,8 @@ export async function GET(request: NextRequest) {
           name: cli.name,
           employeeId: cli.employeeId,
           hq: cli.hq,
+          phone: cli.phone,
+          email: cli.email,
           lastActivity: latestActivity?.toISOString() || null,
           daysSinceActivity: Math.min(daysSince, 999),
         });

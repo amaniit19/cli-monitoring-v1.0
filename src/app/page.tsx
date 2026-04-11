@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -61,7 +61,7 @@ import {
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
-  UserPlus, UserCheck, KeyRound, BadgeCheck,
+  UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -179,6 +179,8 @@ interface InspectionGap {
   name: string;
   employeeId: string;
   hq: string | null;
+  phone: string;
+  email: string | null;
   lastActivity: string | null;
   daysSinceActivity: number;
 }
@@ -3217,7 +3219,7 @@ function CLIDashboard() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'overview': return <CLIOverview userId={user?.id || ''} refreshKey={overviewRefreshKey} />;
+      case 'overview': return <CLIOverview userId={user?.id || ''} refreshKey={overviewRefreshKey} onNavigate={(tab) => setActiveTab(tab)} />;
       case 'foot-plate': return <FootPlateForm onSuccess={() => showSuccessThenRedirect('Foot Plate Report submitted!')} prefilledData={prefilledFP} />;
       case 'ambush': return <AmbushForm onSuccess={() => showSuccessThenRedirect('Ambush Report submitted!')} prefilledData={prefilledAm} />;
       case 'timeline': return <TimelineView userId={user?.id || ''} />;
@@ -3274,7 +3276,7 @@ function CLIDashboard() {
 }
 
 // ==================== CLI OVERVIEW ====================
-function CLIOverview({ userId, refreshKey }: { userId: string; refreshKey?: number }) {
+function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refreshKey?: number; onNavigate?: (tab: CLITab) => void }) {
   const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
   const [ambushReports, setAmbushReports] = useState<AmbushReport[]>([]);
   const [allFp, setAllFp] = useState<FootPlateReport[]>([]);
@@ -3380,7 +3382,7 @@ function CLIOverview({ userId, refreshKey }: { userId: string; refreshKey?: numb
       {/* Quick Actions Panel */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.15 }}>
-          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-green-300 dark:border-green-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-green-50/50 to-transparent dark:from-green-950/20 dark:to-transparent">
+          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-green-300 dark:border-green-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-green-50/50 to-transparent dark:from-green-950/20 dark:to-transparent" onClick={() => onNavigate?.('foot-plate')}>
             <CardContent className="pt-6 pb-6">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -3396,7 +3398,7 @@ function CLIOverview({ userId, refreshKey }: { userId: string; refreshKey?: numb
           </Card>
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.25 }}>
-          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-amber-300 dark:border-amber-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-amber-50/50 to-transparent dark:from-amber-950/20 dark:to-transparent">
+          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-amber-300 dark:border-amber-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-amber-50/50 to-transparent dark:from-amber-950/20 dark:to-transparent" onClick={() => onNavigate?.('ambush')}>
             <CardContent className="pt-6 pb-6">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -3996,7 +3998,7 @@ function AdminDashboard() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'overview': return <AdminOverview refreshKey={adminOverviewKey} />;
+      case 'overview': return <AdminOverview refreshKey={adminOverviewKey} onNavigate={(tab) => setActiveTab(tab)} />;
       case 'cli-performance': return <CLIPerformance />;
       case 'reports': return <AdminReports />;
       case 'announcements': return <AnnouncementsPanel isAdmin={true} />;
@@ -4053,6 +4055,10 @@ function AdminDashboard() {
 function InspectionGapsWidget() {
   const [gaps, setGaps] = useState<InspectionGap[]>([]);
   const [gapsLoading, setGapsLoading] = useState(true);
+  const [reminderDialog, setReminderDialog] = useState<InspectionGap | null>(null);
+  const [reminderMsg, setReminderMsg] = useState('');
+  const [reminderMethod, setReminderMethod] = useState<'all' | 'sms' | 'email' | 'inapp'>('all');
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     adminGapsApi.getGaps().then((data) => {
@@ -4060,52 +4066,202 @@ function InspectionGapsWidget() {
     }).catch(() => { /* silent */ }).finally(() => { setGapsLoading(false); });
   }, []);
 
+  const handleOpenReminder = (gap: InspectionGap) => {
+    setReminderDialog(gap);
+    const daysText = gap.daysSinceActivity >= 999 ? 'never submitted a report' : `has not submitted a report in ${gap.daysSinceActivity} days`;
+    setReminderMsg(`Dear ${gap.name}, this is a reminder that you ${daysText}. Please submit your inspection report at the earliest.`);
+  };
+
+  const handleSendReminder = async () => {
+    if (!reminderDialog || !reminderMsg.trim()) return;
+    setSending(true);
+    try {
+      const result = await reminderApi.send({
+        receiverId: reminderDialog.userId,
+        message: reminderMsg,
+        method: reminderMethod,
+      }) as { success: boolean; delivery: { sms: { masked: string; status: string } | null; email: { to: string; status: string } | null; inApp: { status: string } | null } };
+
+      if (result.success) {
+        const deliveryParts: string[] = [];
+        if (result.delivery.inApp) deliveryParts.push('in-app notification');
+        if (result.delivery.sms) deliveryParts.push(`SMS to ${result.delivery.sms.masked}`);
+        if (result.delivery.email) deliveryParts.push(`email to ${result.delivery.email.to}`);
+        toast.success(`Reminder sent to ${reminderDialog.name} via ${deliveryParts.join(', ')}`);
+      }
+      setReminderDialog(null);
+      setReminderMsg('');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to send reminder');
+    } finally {
+      setSending(false);
+    }
+  };
+
   if (gapsLoading || gaps.length === 0) return null;
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-      <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 hover:shadow-md transition-shadow">
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2 text-amber-700 dark:text-amber-400">
-            <AlertTriangle className="h-4 w-4" />Inspection Gaps
-          </CardTitle>
-          <CardDescription>CLIs with no reports in 7+ days</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            {gaps.map((gap) => (
-              <div key={gap.userId} className="flex items-center justify-between p-3 rounded-lg bg-card border border-border">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
-                    <AlertTriangle className="h-4 w-4 text-red-500" />
+    <>
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+        <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 hover:shadow-md transition-shadow">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2 text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="h-4 w-4" />Inspection Gaps
+            </CardTitle>
+            <CardDescription>CLIs with no reports in 7+ days</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {gaps.map((gap) => (
+                <div key={gap.userId} className="flex items-center justify-between p-3 rounded-lg bg-card border border-border">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                      <AlertTriangle className="h-4 w-4 text-red-500" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{gap.name}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {gap.employeeId}{gap.hq ? ` • ${gap.hq}` : ''}
+                        {gap.phone ? ` • ${gap.phone}` : ''}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{gap.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{gap.employeeId}{gap.hq ? ` • ${gap.hq}` : ''}</p>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <Badge variant="destructive" className="text-[10px]">{gap.daysSinceActivity >= 999 ? 'Never' : `${gap.daysSinceActivity}d`}</Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 text-xs hover:bg-amber-50 hover:border-amber-400 hover:text-amber-700 dark:hover:bg-amber-950/30"
+                      onClick={() => handleOpenReminder(gap)}
+                    >
+                      <SendHorizonal className="h-3 w-3" />Remind
+                    </Button>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <Badge variant="destructive" className="text-[10px]">{gap.daysSinceActivity >= 999 ? 'Never' : `${gap.daysSinceActivity}d`}</Badge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-1 text-xs"
-                    onClick={() => toast.success(`Reminder sent to ${gap.name}`)}
-                  >
-                    <SendHorizonal className="h-3 w-3" />Remind
-                  </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* Reminder Confirmation Dialog */}
+      <Dialog open={!!reminderDialog} onOpenChange={(open) => { if (!open) { setReminderDialog(null); setReminderMsg(''); } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <SendHorizonal className="h-4 w-4 text-amber-500" />
+              Send Reminder
+            </DialogTitle>
+            <DialogDescription>
+              Send a reminder to {reminderDialog?.name} ({reminderDialog?.employeeId})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {/* Recipient info */}
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border">
+              <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+                <User className="h-5 w-5 text-amber-600" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-sm">{reminderDialog?.name}</p>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                  {reminderDialog?.phone && (
+                    <span className="flex items-center gap-1"><Smartphone className="h-3 w-3" />{reminderDialog.phone}</span>
+                  )}
+                  {reminderDialog?.email && (
+                    <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{reminderDialog.email}</span>
+                  )}
                 </div>
               </div>
-            ))}
+              <Badge variant="destructive" className="text-[10px]">
+                {reminderDialog && reminderDialog.daysSinceActivity >= 999 ? 'Never' : `${reminderDialog?.daysSinceActivity}d gap`}
+              </Badge>
+            </div>
+
+            {/* Delivery method */}
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Delivery Method</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  { value: 'all' as const, label: 'All Channels', desc: 'SMS, Email & In-App', icon: <Send className="h-4 w-4" /> },
+                  { value: 'sms' as const, label: 'SMS Only', desc: 'To mobile number', icon: <Smartphone className="h-4 w-4" /> },
+                  { value: 'email' as const, label: 'Email Only', desc: 'To email address', icon: <Mail className="h-4 w-4" /> },
+                  { value: 'inapp' as const, label: 'In-App Only', desc: 'Push notification', icon: <MessageSquare className="h-4 w-4" /> },
+                ]).map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setReminderMethod(opt.value)}
+                    className={`flex items-center gap-2 p-3 rounded-lg border text-left transition-all duration-150 active:scale-[0.98] ${
+                      reminderMethod === opt.value
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                        : 'border-border hover:border-primary/40 hover:bg-muted/30'
+                    }`}
+                  >
+                    <div className={reminderMethod === opt.value ? 'text-primary' : 'text-muted-foreground'}>{opt.icon}</div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium leading-tight">{opt.label}</p>
+                      <p className="text-[10px] text-muted-foreground">{opt.desc}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Warning badges */}
+            <div className="flex flex-wrap gap-2">
+              {!reminderDialog?.phone && (reminderMethod === 'all' || reminderMethod === 'sms') && (
+                <Badge variant="outline" className="text-[10px] border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
+                  <AlertTriangle className="h-3 w-3 mr-1" />No phone number on file
+                </Badge>
+              )}
+              {!reminderDialog?.email && (reminderMethod === 'all' || reminderMethod === 'email') && (
+                <Badge variant="outline" className="text-[10px] border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
+                  <AlertTriangle className="h-3 w-3 mr-1" />No email on file
+                </Badge>
+              )}
+            </div>
+
+            {/* Message */}
+            <div className="space-y-2">
+              <Label htmlFor="reminder-msg" className="text-sm font-medium">Message</Label>
+              <Textarea
+                id="reminder-msg"
+                value={reminderMsg}
+                onChange={(e) => setReminderMsg(e.target.value)}
+                rows={3}
+                placeholder="Type your reminder message..."
+                className="resize-none form-field-focus"
+              />
+            </div>
           </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => { setReminderDialog(null); setReminderMsg(''); }}>Cancel</Button>
+            <Button
+              onClick={handleSendReminder}
+              disabled={sending || !reminderMsg.trim()}
+              className="gap-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
+            >
+              {sending ? (
+                <>
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <SendHorizonal className="h-3.5 w-3.5" />
+                  Send Reminder
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
 // ==================== ADMIN OVERVIEW ====================
-function AdminOverview({ refreshKey }: { refreshKey?: number }) {
+function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavigate?: (tab: AdminTab) => void }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState('month');
@@ -4613,7 +4769,7 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
 
       {/* Quick Actions Widget */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
-        <QuickActionsWidget hasData={hasData} />
+        <QuickActionsWidget hasData={hasData} onNavigate={onNavigate} />
       </motion.div>
 
       {/* FEATURE 2: Inspection Gap Alert */}
@@ -4782,7 +4938,7 @@ function CLILeaderboard({ cliPerformance }: { cliPerformance: DashboardData['cli
 }
 
 // ==================== QUICK ACTIONS WIDGET ====================
-function QuickActionsWidget({ hasData }: { hasData: boolean }) {
+function QuickActionsWidget({ hasData, onNavigate }: { hasData: boolean; onNavigate?: (tab: AdminTab) => void }) {
   const [seeding, setSeeding] = useState(false);
 
   const handleSeedDemoData = async () => {
@@ -4800,21 +4956,28 @@ function QuickActionsWidget({ hasData }: { hasData: boolean }) {
       icon: <Megaphone className="h-5 w-5" />,
       color: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 hover:border-green-400 dark:hover:border-green-600',
       iconColor: 'text-green-600 dark:text-green-400',
-      action: () => { /* Focus announcements tab - no-op as it requires parent state */ },
+      action: () => onNavigate?.('announcements'),
     },
     {
       label: 'Generate Report',
       icon: <FileDown className="h-5 w-5" />,
       color: 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 hover:border-amber-400 dark:hover:border-amber-600',
       iconColor: 'text-amber-600 dark:text-amber-400',
-      action: () => { /* Navigate to export tab - no-op as it requires parent state */ },
+      action: () => onNavigate?.('export'),
     },
     {
       label: 'View Leaderboard',
       icon: <Trophy className="h-5 w-5" />,
       color: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800 hover:border-purple-400 dark:hover:border-purple-600',
       iconColor: 'text-purple-600 dark:text-purple-400',
-      action: () => { /* Focus leaderboard section - scroll */ },
+      action: () => {
+        const leaderboard = document.getElementById('cli-leaderboard');
+        if (leaderboard) {
+          leaderboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          onNavigate?.('cli-performance');
+        }
+      },
     },
     {
       label: 'Seed Demo Data',
@@ -5932,13 +6095,13 @@ function AdminReports() {
 
 // ==================== ADD NEW CLI USER DIALOG ====================
 function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; onOpenChange: (open: boolean) => void; onUserAdded: () => void }) {
-  const [form, setForm] = useState({ name: '', employeeId: '', phone: '', hq: '', password: '', confirmPassword: '' });
+  const [form, setForm] = useState({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const updateField = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 
-  const resetForm = () => setForm({ name: '', employeeId: '', phone: '', hq: '', password: '', confirmPassword: '' });
+  const resetForm = () => setForm({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -5956,6 +6119,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
         name: form.name.trim(),
         employeeId: form.employeeId.trim(),
         phone: form.phone.trim(),
+        email: form.email.trim() || undefined,
         hq: form.hq.trim() || undefined,
         password: form.password,
       });
@@ -6015,7 +6179,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
             </div>
           </div>
 
-          {/* Mobile & HQ */}
+          {/* Mobile, Email & HQ */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="add-phone" className="flex items-center gap-1.5">
@@ -6033,6 +6197,25 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
                 />
               </div>
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-email" className="flex items-center gap-1.5">
+                <Mail className="h-3.5 w-3.5 text-primary" />
+                Email Address
+              </Label>
+              <div className="relative group">
+                <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                  id="add-email"
+                  type="email"
+                  placeholder="employee@railway.gov.in"
+                  value={form.email}
+                  onChange={(e) => updateField('email', e.target.value)}
+                  className="pl-10 form-field-focus"
+                />
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="add-hq" className="flex items-center gap-1.5">
                 <Building2 className="h-3.5 w-3.5 text-primary" />

@@ -12,6 +12,7 @@ model User {
   name        String
   employeeId  String   @unique
   phone       String
+  email       String?
   password    String
   role        String   @default("CLI") // "CLI" or "ADMIN"
   hq          String?
@@ -26,6 +27,24 @@ model User {
   ambushReports     AmbushReport[]
   sentMessages      DirectMessage[] @relation("SentMessages")
   receivedMessages  DirectMessage[] @relation("ReceivedMessages")
+  sentReminders     Reminder[]      @relation("ReminderSender")
+  receivedReminders Reminder[]      @relation("ReminderReceiver")
+}
+
+model Reminder {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  message    String
+  method     String   @default("all") // "all", "sms", "email", "inapp"
+  status     String   @default("sent") // "sent", "failed", "pending"
+  sentViaSms    Boolean  @default(false)
+  sentViaEmail  Boolean  @default(false)
+  sentViaInApp  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  sender   User @relation("ReminderSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReminderReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
 }
 
 model FootPlateReport {

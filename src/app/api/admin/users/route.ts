@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, employeeId, phone, hq, password } = body;
+    const { name, employeeId, phone, email, hq, password } = body;
 
     if (!name || !employeeId || !phone || !password) {
       return NextResponse.json({ error: 'Name, Employee ID, Mobile Number, and Password are required' }, { status: 400 });
@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
         name: name.trim(),
         employeeId: employeeId.trim(),
         phone: phone.trim(),
+        email: email?.trim() || null,
         password: hashedPassword,
         role: 'CLI',
         hq: hq?.trim() || null,
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
         name: user.name,
         employeeId: user.employeeId,
         phone: user.phone,
+        email: user.email,
         hq: user.hq,
         isActive: user.isActive,
         isCreatedByAdmin: user.isCreatedByAdmin,
@@ -87,7 +89,7 @@ export async function GET(request: NextRequest) {
     const users = await db.user.findMany({
       where: { role: 'CLI' },
       select: {
-        id: true, name: true, employeeId: true, phone: true,
+        id: true, name: true, employeeId: true, phone: true, email: true,
         hq: true, isActive: true, createdAt: true, isCreatedByAdmin: true,
         _count: { select: { footPlateReports: true, ambushReports: true } },
       },
