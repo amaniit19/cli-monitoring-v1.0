@@ -56,6 +56,7 @@ export const footPlateApi = {
   getById: (id: string) => apiRequest(`/api/foot-plate/${id}`),
   delete: (id: string) => apiRequest(`/api/foot-plate/${id}`, { method: 'DELETE' }),
   updateStatus: (id: string, status: string) => apiRequest(`/api/foot-plate/${id}/status`, { method: 'PATCH', body: { status } }),
+  updateNotes: (id: string, notes: string) => apiRequest(`/api/reports/${id}/notes`, { method: 'PATCH', body: { notes, reportType: 'footplate' } }),
 };
 
 export const ambushApi = {
@@ -64,6 +65,7 @@ export const ambushApi = {
   getById: (id: string) => apiRequest(`/api/ambush/${id}`),
   delete: (id: string) => apiRequest(`/api/ambush/${id}`, { method: 'DELETE' }),
   updateStatus: (id: string, status: string) => apiRequest(`/api/ambush/${id}/status`, { method: 'PATCH', body: { status } }),
+  updateNotes: (id: string, notes: string) => apiRequest(`/api/reports/${id}/notes`, { method: 'PATCH', body: { notes, reportType: 'ambush' } }),
 };
 
 export const adminApi = {

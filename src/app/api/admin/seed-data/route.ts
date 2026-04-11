@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
     }
 
     const cliUsers = [
+      { name: 'Suresh Yadav', employeeId: 'CLI2024001', phone: '9876543209', password: 'password123', hq: 'New Delhi' },
       { name: 'Rajesh Kumar', employeeId: 'CLI2024002', phone: '9876543210', password: 'password123', hq: 'New Delhi' },
       { name: 'Amit Sharma', employeeId: 'CLI2024003', phone: '9876543211', password: 'password123', hq: 'Mumbai Central' },
       { name: 'Priya Singh', employeeId: 'CLI2024004', phone: '9876543212', password: 'password123', hq: 'Howrah Junction' },
@@ -57,10 +58,6 @@ export async function POST(request: NextRequest) {
         userIds.push(existing.id);
       }
     }
-
-    // Check if CLI2024001 also exists
-    const existingCLI1 = await db.user.findUnique({ where: { employeeId: 'CLI2024001' } });
-    if (existingCLI1) userIds.unshift(existingCLI1.id);
 
     const now = new Date();
     const dayMs = 24 * 60 * 60 * 1000;

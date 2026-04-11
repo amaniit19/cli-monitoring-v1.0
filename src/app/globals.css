@@ -1608,3 +1608,228 @@ textarea:focus-within {
 .dark .card-header-accent::after {
   background: linear-gradient(90deg, oklch(0.65 0.15 145), oklch(0.65 0.15 145 / 0));
 }
+
+/* ========================================
+   ROUND 13 — TASK 1: LOGIN/SIGNUP CARD GLOW
+   Rotating conic gradient border for auth cards
+   ======================================== */
+
+@property --login-glow-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes loginGlowRotate {
+  0% { --login-glow-angle: 0deg; }
+  100% { --login-glow-angle: 360deg; }
+}
+
+.login-card-glow {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 0.75rem;
+  background-clip: padding-box;
+}
+
+.login-card-glow::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: calc(0.75rem + 2px);
+  z-index: -1;
+  background: conic-gradient(
+    from var(--login-glow-angle),
+    oklch(0.55 0.17 145),
+    oklch(0.77 0.15 75),
+    oklch(0.45 0.12 180),
+    oklch(0.55 0.10 200),
+    oklch(0.55 0.17 145)
+  );
+  opacity: 0.6;
+  animation: loginGlowRotate 6s linear infinite;
+  filter: blur(1px);
+}
+
+.dark .login-card-glow::before {
+  background: conic-gradient(
+    from var(--login-glow-angle),
+    oklch(0.65 0.15 145),
+    oklch(0.80 0.15 75),
+    oklch(0.55 0.12 180),
+    oklch(0.60 0.10 200),
+    oklch(0.65 0.15 145)
+  );
+  opacity: 0.5;
+}
+
+/* ========================================
+   ROUND 13 — TASK 2: STAT CARD HOVER SHIMMER
+   Gradient shimmer sweep on hover via ::before
+   ======================================== */
+
+@keyframes statCardShimmerSweep {
+  0% { transform: translateX(-100%) skewX(-12deg); }
+  100% { transform: translateX(250%) skewX(-12deg); }
+}
+
+.stat-card-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card-shimmer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(1 0 0 / 0.15) 40%,
+    oklch(1 0 0 / 0.35) 50%,
+    oklch(1 0 0 / 0.15) 60%,
+    transparent 100%
+  );
+  transform: translateX(-100%) skewX(-12deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stat-card-shimmer:hover::before {
+  animation: statCardShimmerSweep 0.8s ease-in-out;
+}
+
+.dark .stat-card-shimmer::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.80 0.05 155 / 0.08) 40%,
+    oklch(0.80 0.05 155 / 0.2) 50%,
+    oklch(0.80 0.05 155 / 0.08) 60%,
+    transparent 100%
+  );
+}
+
+/* ========================================
+   ROUND 13 — TASK 3: SIDEBAR NAV HOVER
+   Gradient background transition on hover
+   ======================================== */
+
+.sidebar-nav-hover {
+  background: transparent;
+  transition: background 0.25s ease, transform 0.2s ease;
+}
+
+.sidebar-nav-hover:hover {
+  background: linear-gradient(90deg, oklch(0.55 0.17 145 / 0.08), transparent);
+}
+
+.dark .sidebar-nav-hover:hover {
+  background: linear-gradient(90deg, oklch(0.65 0.15 145 / 0.1), transparent);
+}
+
+/* ========================================
+   ROUND 13 — TASK 4: DIALOG BACKDROP ENHANCED
+   Blur backdrop + scale-in entrance animation
+   ======================================== */
+
+@keyframes dialogEntrance {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.dialog-backdrop-enhanced {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: dialogEntrance 0.2s ease-out;
+}
+
+.dark .dialog-backdrop-enhanced {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ========================================
+   ROUND 13 — TASK 5: STATUS BADGE PULSE
+   Subtle box-shadow breathing for "flagged" badges
+   ======================================== */
+
+@keyframes statusBadgePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 oklch(0.577 0.245 27.325 / 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 4px oklch(0.577 0.245 27.325 / 0);
+  }
+}
+
+.status-badge-pulse {
+  animation: statusBadgePulse 2.5s ease-in-out infinite;
+}
+
+.dark .status-badge-pulse {
+  animation-name: statusBadgePulse;
+}
+
+/* ========================================
+   ROUND 13 — TASK 6: CHART CARD HOVER LIFT
+   Lift + enhanced shadow on hover
+   ======================================== */
+
+.chart-card-lift {
+  transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
+}
+
+.chart-card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.12), 0 4px 10px -4px rgb(0 0 0 / 0.06);
+}
+
+.dark .chart-card-lift:hover {
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.4), 0 4px 10px -4px rgb(0 0 0 / 0.25);
+}
+
+/* ========================================
+   ROUND 13 — TASK 7: NOTIFICATION BADGE WIGGLE
+   Subtle rotation wiggle animation
+   ======================================== */
+
+@keyframes notificationWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(5deg); }
+  40% { transform: rotate(-5deg); }
+  60% { transform: rotate(3deg); }
+  80% { transform: rotate(-3deg); }
+}
+
+.notification-badge-wiggle {
+  animation: notificationWiggle 0.5s ease-in-out;
+  transform-origin: center center;
+}
+
+/* ========================================
+   ROUND 13 — TASK 8: ENHANCED FOCUS RING
+   Smooth 2px oklch green ring at 20% opacity,
+   200ms transition on all interactive elements
+   ======================================== */
+
+*:focus-visible {
+  outline: 2px solid oklch(0.45 0.10 155 / 0.2);
+  outline-offset: 2px;
+  transition: outline-color 200ms ease, outline-offset 200ms ease, box-shadow 200ms ease;
+  box-shadow: 0 0 0 2px oklch(0.45 0.10 155 / 0.08);
+}
+
+.dark *:focus-visible {
+  outline-color: oklch(0.65 0.10 155 / 0.3);
+  box-shadow: 0 0 0 2px oklch(0.65 0.10 155 / 0.1);
+}

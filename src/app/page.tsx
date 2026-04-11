@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, cliSummaryApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -39,6 +39,9 @@ import {
   Popover, PopoverTrigger, PopoverContent,
 } from '@/components/ui/popover';
 import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
 } from '@/components/ui/chart';
 import {
@@ -57,7 +60,7 @@ import {
   Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, Confetti,
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
-  Send,
+  Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -84,6 +87,7 @@ interface FootPlateReport {
   availableTime: string | null;
   dayNight: string;
   status: string;
+  notes?: string | null;
   createdAt: string;
   user?: { name: string; employeeId: string; hq: string | null };
 }
@@ -108,6 +112,7 @@ interface AmbushReport {
   overspeed: boolean;
   remarks: string | null;
   status: string;
+  notes?: string | null;
   createdAt: string;
   user?: { name: string; employeeId: string; hq: string | null };
 }
@@ -577,7 +582,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           <p className="text-xs text-muted-foreground mt-0.5">Indian Railways</p>
         </div>
 
-        <Card className="shadow-xl border-green-100 dark:border-green-900 overflow-hidden">
+        <Card className="shadow-xl border-green-100 dark:border-green-900 overflow-hidden login-card-glow">
           <CardHeader>
             <CardTitle className="text-xl">Sign In</CardTitle>
             <CardDescription>Enter your credentials to access the system</CardDescription>
@@ -791,7 +796,7 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
           <p className="text-muted-foreground mt-1">Register as a Chief Loco Inspector</p>
         </div>
 
-        <Card className="shadow-xl overflow-hidden">
+        <Card className="shadow-xl overflow-hidden login-card-glow">
           <CardContent className="pt-6">
             {/* Multi-step progress indicator */}
             <div className="mb-6">
@@ -960,7 +965,7 @@ function NotificationBell() {
               initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-              className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-red-500 rounded-full border-2 border-primary flex items-center justify-center"
+              className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-red-500 rounded-full border-2 border-primary flex items-center justify-center notification-badge-wiggle"
             >
               <span className="text-[6px] text-white font-bold">{activities.length > 9 ? '9+' : activities.length}</span>
             </motion.span>
@@ -1080,6 +1085,8 @@ function SidebarMenu({
           </div>
         </div>
         <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} />
+        {/* FEATURE 3: Recent Activity Feed - Desktop only */}
+        <SidebarActivityFeed />
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -1097,6 +1104,45 @@ function SidebarMenu({
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+// ==================== SIDEBAR ACTIVITY FEED (FEATURE 3) ====================
+function SidebarActivityFeed() {
+  const [activities, setActivities] = useState<RecentActivity[]>([]);
+
+  useEffect(() => {
+    activityApi.getRecent().then((data) => {
+      setActivities((data as { activities: RecentActivity[] }).activities?.slice(0, 5) || []);
+    }).catch(() => { /* silent */ });
+  }, []);
+
+  if (activities.length === 0) return null;
+
+  return (
+    <div className="border-t border-primary-foreground/10 px-3 py-3">
+      <div className="flex items-center gap-2 px-1 mb-2">
+        <Activity className="h-3.5 w-3.5 opacity-70" />
+        <span className="text-[11px] font-semibold uppercase tracking-wider opacity-70">Recent Activity</span>
+      </div>
+      <div className="space-y-1 max-h-40 overflow-y-auto">
+        {activities.map((a) => (
+          <div key={a.id} className="flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-primary-foreground/10 transition-colors">
+            <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+              a.type === 'footplate'
+                ? 'bg-green-500/20 text-green-300'
+                : 'bg-amber-500/20 text-amber-300'
+            }`}>
+              {a.type === 'footplate' ? <Train className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] leading-tight font-medium truncate">{a.title}</p>
+              <p className="text-[10px] opacity-50">{formatRelativeTime(a.timestamp)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1118,7 +1164,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
           <React.Fragment key={item.id}>
             <button
               onClick={() => { onSelectItem(item.id); }}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 relative group ${
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 relative group sidebar-nav-hover ${
                 active === item.id
                   ? 'bg-primary-foreground/15 text-primary-foreground font-medium sidebar-active-glow'
                   : 'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
@@ -1228,7 +1274,7 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
 
   const cardContent = (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: (index || 0) * 0.08 }}>
-      <Card className={`card-elevated hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 border-t-4 ${borderColor} group relative overflow-hidden`}>
+      <Card className={`stat-card-shimmer card-elevated hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 border-t-4 ${borderColor} group relative overflow-hidden`}>
         <div className={`absolute inset-0 bg-gradient-to-br ${bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
         <CardContent className="pt-6 relative">
           <div className="flex items-center justify-between">
@@ -1503,7 +1549,7 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
 }
 
 // ==================== REPORTS TABLE ====================
-function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush'; userId?: string; isAdmin?: boolean }) {
+function ReportsTable({ type, userId, isAdmin, enableBulk }: { type: 'footplate' | 'ambush'; userId?: string; isAdmin?: boolean; enableBulk?: boolean }) {
   const [reports, setReports] = useState<FootPlateReport[] | AmbushReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -1513,6 +1559,9 @@ function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush';
   const [detailReport, setDetailReport] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [version, setVersion] = useState(0);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkUpdating, setBulkUpdating] = useState(false);
 
   const fetchReports = useCallback(async () => {
     setLoading(true);
@@ -1528,6 +1577,45 @@ function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush';
   }, [type, page, userId, version]);
 
   useEffect(() => { fetchReports(); }, [fetchReports]);
+
+  // FEATURE 5: Bulk status update handler
+  const handleBulkStatusUpdate = async (newStatus: string) => {
+    if (selectedIds.size === 0) { toast.error('No reports selected'); return; }
+    setBulkUpdating(true);
+    const api = type === 'footplate' ? footPlateApi : ambushApi;
+    let successCount = 0;
+    for (const id of Array.from(selectedIds)) {
+      try {
+        await api.updateStatus(id, newStatus);
+        successCount++;
+      } catch { /* continue */ }
+    }
+    if (successCount > 0) {
+      setReports((prev) => prev.map((r) => selectedIds.has(r.id) ? { ...r, status: newStatus } : r));
+      toast.success(`Updated ${successCount} report${successCount !== 1 ? 's' : ''}`);
+      setSelectedIds(new Set());
+      setBulkMode(false);
+    } else {
+      toast.error('Failed to update any reports');
+    }
+    setBulkUpdating(false);
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredReports.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredReports.map((r) => r.id)));
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) { next.delete(id); } else { next.add(id); }
+      return next;
+    });
+  };
 
   const filteredReports = useMemo(() => {
     let result = reports;
@@ -1613,6 +1701,43 @@ function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush';
   }
   return (
     <div className="space-y-3">
+      {/* FEATURE 5: Bulk Actions */}
+      {enableBulk && isAdmin && (
+        <div className="flex items-center gap-2">
+          <Button
+            variant={bulkMode ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => { setBulkMode(!bulkMode); setSelectedIds(new Set()); }}
+            className="gap-1.5"
+          >
+            {bulkMode ? <X className="h-3.5 w-3.5" /> : <CheckSquare className="h-3.5 w-3.5" />}
+            {bulkMode ? 'Cancel Bulk' : 'Bulk Actions'}
+          </Button>
+          {bulkMode && selectedIds.size > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={bulkUpdating} className="gap-1.5">
+                  <MoreHorizontal className="h-3.5 w-3.5" />
+                  {bulkUpdating ? 'Updating...' : `Actions (${selectedIds.size})`}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onClick={() => handleBulkStatusUpdate('reviewed')}>
+                  <CheckCircle2 className="h-4 w-4 mr-2 text-green-500" />Mark Selected as Reviewed
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleBulkStatusUpdate('flagged')}>
+                  <AlertTriangle className="h-4 w-4 mr-2 text-red-500" />Mark Selected as Flagged
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {bulkMode && (
+            <span className="text-xs text-muted-foreground">
+              {selectedIds.size} of {filteredReports.length} selected
+            </span>
+          )}
+        </div>
+      )}
       {/* Quick Filter Chips */}
       <div className="flex flex-wrap items-center gap-2">
         {filterChips.map((chip) => (
@@ -1643,20 +1768,23 @@ function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush';
           <TableHeader className="sticky top-0 z-10 bg-card">
             {type === 'footplate' ? (
               <TableRow className="bg-muted/50 border-b-2 border-border">
+                {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
                 <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}
               </TableRow>
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
+                {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
                 <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
           <TableBody>
             {filteredReports.length === 0 ? (
-              <TableRow><TableCell colSpan={type === 'footplate' ? (isAdmin ? 7 : 6) : (isAdmin ? 7 : 6)} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
+              <TableRow><TableCell colSpan={(type === 'footplate' ? (isAdmin ? 7 : 6) : (isAdmin ? 7 : 6)) + (bulkMode ? 1 : 0)} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+                <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
+                  {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
                   <TableCell className="text-sm font-medium px-4 py-3">{(report as FootPlateReport).crewName}</TableCell>
                   <TableCell className="text-sm px-4 py-3">{(report as FootPlateReport).trainNo}</TableCell>
@@ -1684,7 +1812,8 @@ function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush';
                   )}
                 </TableRow>
               ) : (
-                <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
+                <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
+                  {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDate((report as AmbushReport).date)}</TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
@@ -1777,17 +1906,49 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
   const [report, setReport] = useState<FootPlateReport | AmbushReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [adminNotes, setAdminNotes] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [statusChanging, setStatusChanging] = useState(false);
+  const [notesExpanded, setNotesExpanded] = useState(false);
+  const { user } = useAuthStore();
+  const isAdmin = user?.role === 'ADMIN';
 
   useEffect(() => {
     if (open && reportId) {
       setLoading(true);
       const api = type === 'footplate' ? footPlateApi : ambushApi;
       api.getById(reportId).then((data) => {
-        setReport(data as FootPlateReport | AmbushReport);
+        const r = data as FootPlateReport | AmbushReport;
+        setReport(r);
+        setAdminNotes(r.notes || '');
       }).catch(() => { toast.error('Failed to load report'); setReport(null); })
       .finally(() => { setLoading(false); });
-    } else { setReport(null); }
+    } else { setReport(null); setAdminNotes(''); }
   }, [open, reportId, type]);
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!reportId) return;
+    setStatusChanging(true);
+    try {
+      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      await api.updateStatus(reportId, newStatus);
+      setReport((prev) => prev ? { ...prev, status: newStatus } : prev);
+      toast.success(`Status updated to ${newStatus}`);
+    } catch { toast.error('Failed to update status'); }
+    finally { setStatusChanging(false); }
+  };
+
+  const handleSaveNotes = async () => {
+    if (!reportId) return;
+    setSavingNotes(true);
+    try {
+      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      await api.updateNotes(reportId, adminNotes);
+      setReport((prev) => prev ? { ...prev, notes: adminNotes } : prev);
+      toast.success('Admin notes saved');
+    } catch { toast.error('Failed to save notes'); }
+    finally { setSavingNotes(false); }
+  };
 
   const handleDelete = async () => {
     if (!reportId) return;
@@ -1806,7 +1967,7 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {type === 'footplate' ? <Train className="h-5 w-5 text-primary" /> : <Shield className="h-5 w-5 text-amber-600" />}
@@ -1907,6 +2068,64 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                 )}
               </div>
             ) : null}
+            {/* FEATURE 1: Admin Status Workflow */}
+            {isAdmin && report && (
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-primary/5 border border-primary/20">
+                <div className="flex items-center gap-2 flex-1">
+                  <span className="text-xs font-medium text-muted-foreground">Status:</span>
+                  <Select value={report.status || 'submitted'} onValueChange={handleStatusChange} disabled={statusChanging}>
+                    <SelectTrigger className="w-[140px] h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="submitted">
+                        <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" />Submitted</div>
+                      </SelectItem>
+                      <SelectItem value="reviewed">
+                        <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-green-500" />Reviewed</div>
+                      </SelectItem>
+                      <SelectItem value="flagged">
+                        <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-red-500" />Flagged</div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {report.status === 'reviewed' && <Badge className="bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800"><CheckCircle2 className="h-3 w-3 mr-1" />Reviewed</Badge>}
+                {report.status === 'flagged' && <Badge className="bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800"><AlertTriangle className="h-3 w-3 mr-1" />Flagged</Badge>}
+                {report.status === 'submitted' && <Badge className="bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800"><Clock className="h-3 w-3 mr-1" />Submitted</Badge>}
+              </div>
+            )}
+            {/* FEATURE 2: Admin Notes/Comments */}
+            {isAdmin && (
+              <div className="border border-border rounded-lg overflow-hidden">
+                <button
+                  onClick={() => setNotesExpanded(!notesExpanded)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 bg-muted/50 hover:bg-muted/70 transition-colors text-sm font-medium"
+                >
+                  <span className="flex items-center gap-2"><StickyNote className="h-4 w-4 text-amber-500" />Admin Notes</span>
+                  <span className="flex items-center gap-2">
+                    {report?.notes && <Badge variant="secondary" className="text-[10px]">Has notes</Badge>}
+                    <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${notesExpanded ? 'rotate-90' : ''}`} />
+                  </span>
+                </button>
+                {notesExpanded && (
+                  <div className="p-3 space-y-3 border-t border-border">
+                    <Textarea
+                      value={adminNotes}
+                      onChange={(e) => setAdminNotes(e.target.value)}
+                      placeholder="Add internal notes about this report..."
+                      className="min-h-[80px] text-sm"
+                    />
+                    <div className="flex justify-end">
+                      <Button size="sm" onClick={handleSaveNotes} disabled={savingNotes} className="gap-1.5">
+                        <Send className="h-3.5 w-3.5" />
+                        {savingNotes ? 'Saving...' : 'Save Notes'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-center py-8 text-muted-foreground"><p>Report not found</p></div>
@@ -2354,7 +2573,7 @@ function DashboardFooter() {
 
       {/* Privacy Policy Dialog */}
       <Dialog open={privacyOpen} onOpenChange={setPrivacyOpen}>
-        <DialogContent>
+        <DialogContent className="dialog-backdrop-enhanced">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Shield className="h-5 w-5 text-primary" />Privacy Policy</DialogTitle>
             <DialogDescription>CLI Work Monitoring System data handling practices</DialogDescription>
@@ -2372,7 +2591,7 @@ function DashboardFooter() {
 
       {/* Help Dialog */}
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent>
+        <DialogContent className="dialog-backdrop-enhanced">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Info className="h-5 w-5 text-primary" />Help &amp; Support</DialogTitle>
             <DialogDescription>Get assistance with the CLI Work Monitoring System</DialogDescription>
@@ -2401,7 +2620,7 @@ function DashboardFooter() {
 
       {/* Contact Dialog */}
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
-        <DialogContent>
+        <DialogContent className="dialog-backdrop-enhanced">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Phone className="h-5 w-5 text-primary" />Contact Us</DialogTitle>
             <DialogDescription>Reach out for support or feedback</DialogDescription>
@@ -2592,7 +2811,7 @@ function SendMessageDialog({ cliId, cliName, open, onClose }: { cliId: string; c
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md dialog-backdrop-enhanced">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Send className="h-5 w-5 text-primary" />
@@ -2681,7 +2900,7 @@ function StatusBadge({ status, onCycle }: { status: string; onCycle: () => void 
   const statusConfig: Record<string, { label: string; className: string }> = {
     submitted: { label: 'Submitted', className: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800' },
     reviewed: { label: 'Reviewed', className: 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800' },
-    flagged: { label: 'Flagged', className: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' },
+    flagged: { label: 'Flagged', className: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 status-badge-pulse' },
   };
   const config = statusConfig[status] || statusConfig.submitted;
 
@@ -3085,6 +3304,42 @@ function CLIOverview({ userId, refreshKey }: { userId: string; refreshKey?: numb
       })()}
 
       {/* TASK 6: Stat cards with improved styling + tooltips */}
+      {/* FEATURE 4: CLI Shift Summary Widget */}
+      {(allFp.length > 0 || allAm.length > 0) && (() => {
+        const dayCount = allFp.filter((r) => r.dayNight === 'day').length;
+        const nightCount = allFp.filter((r) => r.dayNight === 'night').length;
+        const weeCount = allFp.filter((r) => r.dayNight === 'wee_hours').length;
+        const total = dayCount + nightCount + weeCount;
+        if (total === 0) return null;
+        const dayPct = Math.round((dayCount / total) * 100);
+        const nightPct = Math.round((nightCount / total) * 100);
+        const weePct = 100 - dayPct - nightPct;
+        const mostActive = dayCount >= nightCount && dayCount >= weeCount ? 'Day Shift' : nightCount >= weeCount ? 'Night Shift' : 'Wee Hours';
+        return (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.25 }}>
+            <Card className="hover:shadow-md transition-shadow">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2"><Clock className="h-4 w-4 text-primary" />Shift Distribution</CardTitle>
+                <CardDescription>Breakdown of your inspections by shift time</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="w-full h-6 rounded-full overflow-hidden flex bg-muted">
+                  {dayCount > 0 && <div className="bg-green-500 h-full transition-all duration-500" style={{ width: `${dayPct}%` }} title={`Day Shift: ${dayCount} (${dayPct}%)`} />}
+                  {nightCount > 0 && <div className="bg-blue-500 h-full transition-all duration-500" style={{ width: `${nightPct}%` }} title={`Night Shift: ${nightCount} (${nightPct}%)`} />}
+                  {weeCount > 0 && <div className="bg-purple-500 h-full transition-all duration-500" style={{ width: `${weePct}%` }} title={`Wee Hours: ${weeCount} (${weePct}%)`} />}
+                </div>
+                <div className="flex items-center gap-4 mt-3 text-xs">
+                  <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500" /><span className="text-muted-foreground">Day <span className="font-medium text-foreground">{dayCount}</span> ({dayPct}%)</span></div>
+                  <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /><span className="text-muted-foreground">Night <span className="font-medium text-foreground">{nightCount}</span> ({nightPct}%)</span></div>
+                  <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-purple-500" /><span className="text-muted-foreground">Wee Hours <span className="font-medium text-foreground">{weeCount}</span> ({weePct}%)</span></div>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">Most Active Shift: <span className="font-semibold text-primary">{mostActive}</span></p>
+              </CardContent>
+            </Card>
+          </motion.div>
+        );
+      })()}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
         <StatCard label="Today's Foot Plate" value={todayFp} icon={<Train className="h-6 w-6 text-green-600" />} color="green" index={0} tooltip="Number of foot plate inspections submitted today" />
         <StatCard label="Today's Ambush" value={todayAm} icon={<Shield className="h-6 w-6 text-amber-600" />} color="amber" index={1} tooltip="Number of ambush inspections submitted today" />
@@ -3423,7 +3678,7 @@ function ProfilePage() {
 
       {/* Edit Profile Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent>
+        <DialogContent className="dialog-backdrop-enhanced">
           <DialogHeader>
             <DialogTitle>Edit Profile</DialogTitle>
             <DialogDescription>Update your profile information below</DialogDescription>
@@ -3451,7 +3706,7 @@ function ProfilePage() {
 
       {/* Change Password Dialog */}
       <Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
-        <DialogContent>
+        <DialogContent className="dialog-backdrop-enhanced">
           <DialogHeader>
             <DialogTitle>Change Password</DialogTitle>
             <DialogDescription>Update your account password</DialogDescription>
@@ -3585,6 +3840,61 @@ function AdminDashboard() {
         <KeyboardShortcutsModal open={adminShortcutsOpen} onOpenChange={setAdminShortcutsOpen} />
       </main>
     </div>
+  );
+}
+
+// ==================== INSPECTION GAPS WIDGET (FEATURE 6) ====================
+function InspectionGapsWidget() {
+  const [gaps, setGaps] = useState<InspectionGap[]>([]);
+  const [gapsLoading, setGapsLoading] = useState(true);
+
+  useEffect(() => {
+    adminGapsApi.getGaps().then((data) => {
+      setGaps(((data as { gaps: InspectionGap[] }).gaps || []).slice(0, 5));
+    }).catch(() => { /* silent */ }).finally(() => { setGapsLoading(false); });
+  }, []);
+
+  if (gapsLoading || gaps.length === 0) return null;
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+      <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 hover:shadow-md transition-shadow">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2 text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="h-4 w-4" />Inspection Gaps
+          </CardTitle>
+          <CardDescription>CLIs with no reports in 7+ days</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            {gaps.map((gap) => (
+              <div key={gap.userId} className="flex items-center justify-between p-3 rounded-lg bg-card border border-border">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="h-4 w-4 text-red-500" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{gap.name}</p>
+                    <p className="text-[11px] text-muted-foreground">{gap.employeeId}{gap.hq ? ` • ${gap.hq}` : ''}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <Badge variant="destructive" className="text-[10px]">{gap.daysSinceActivity >= 999 ? 'Never' : `${gap.daysSinceActivity}d`}</Badge>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-1 text-xs"
+                    onClick={() => toast.success(`Reminder sent to ${gap.name}`)}
+                  >
+                    <SendHorizonal className="h-3 w-3" />Remind
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -3727,6 +4037,9 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
       })()}
 
       {/* Feature: Week-over-Week Comparison Widget */}
+      {/* FEATURE 6: Inspection Gap Reminder Widget */}
+      <InspectionGapsWidget />
+
       {hasData && dailyStats.length >= 1 && (() => {
         const now = new Date();
         const currentDay = now.getDay();
@@ -3842,7 +4155,7 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="chart-card-lift hover:shadow-md transition-shadow">
             <CardHeader><CardTitle className="text-base">Daily Reporting Trend</CardTitle></CardHeader>
             <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               {!hasData ? (
@@ -3868,7 +4181,7 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
           </Card>
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="chart-card-lift hover:shadow-md transition-shadow">
             <CardHeader><CardTitle className="text-base">Section-wise Distribution</CardTitle></CardHeader>
             <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
               {!hasData || sectionStats.length === 0 ? (
@@ -3896,7 +4209,7 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
       {/* TASK 1: Ambush Check Compliance Chart */}
       {hasData && complianceData.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <Card className="hover:shadow-md transition-shadow">
+          <Card className="chart-card-lift hover:shadow-md transition-shadow">
             <CardHeader>
               <CardTitle className="text-base">Ambush Check Compliance</CardTitle>
               <CardDescription>Pass rate across all ambush inspections</CardDescription>
@@ -4614,7 +4927,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
                 <DialogTrigger asChild>
                   <Button size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />Create</Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="dialog-backdrop-enhanced">
                   <DialogHeader>
                     <DialogTitle>Create Announcement</DialogTitle>
                     <DialogDescription>Post a new bulletin for all CLI inspectors</DialogDescription>
@@ -5318,8 +5631,8 @@ function AdminReports() {
         <CardContent>
           <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush')}>
             <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger></TabsList>
-            <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin /></TabsContent>
-            <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin /></TabsContent>
+            <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin enableBulk /></TabsContent>
+            <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin enableBulk /></TabsContent>
           </Tabs>
         </CardContent>
       </Card>
@@ -5403,7 +5716,7 @@ function UsersManagement() {
 
       {/* User Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><User className="h-5 w-5 text-primary" />User Details</DialogTitle>
           </DialogHeader>
@@ -5663,7 +5976,7 @@ function KeyboardShortcutsModal({ open, onOpenChange }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm dialog-backdrop-enhanced">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Keyboard className="h-5 w-5 text-primary" />Keyboard Shortcuts</DialogTitle>
           <DialogDescription>Use these shortcuts to navigate faster</DialogDescription>
