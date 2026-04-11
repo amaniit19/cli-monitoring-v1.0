@@ -137,7 +137,12 @@ export const adminGapsApi = {
 export const reminderApi = {
   send: (data: { receiverId: string; message: string; method?: string }) =>
     apiRequest('/api/admin/remind', { method: 'POST', body: data }),
-  getHistory: () => apiRequest('/api/admin/remind'),
+  getHistory: (limit?: number, offset?: number) =>
+    apiRequest(`/api/admin/remind?limit=${limit || 20}&offset=${offset || 0}`),
+};
+
+export const remindersApi = {
+  getReceived: () => apiRequest('/api/reminders/received'),
 };
 
 export const cliSummaryApi = {

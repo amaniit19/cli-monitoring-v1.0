@@ -2075,3 +2075,133 @@ textarea:focus-within {
 .mobile-sidebar-slide {
   animation: mobileSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* ========================================
+   STYLING: stat-number — Tabular numerals
+   ======================================== */
+
+.stat-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ========================================
+   STYLING: badge-glow — Subtle pulsing glow
+   For destructive/warning badges
+   ======================================== */
+
+@keyframes badgeGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 4px oklch(0.577 0.245 27.325 / 0.3);
+  }
+  50% {
+    box-shadow: 0 0 10px oklch(0.577 0.245 27.325 / 0.5);
+  }
+}
+
+@keyframes badgeGlowPulseWarning {
+  0%, 100% {
+    box-shadow: 0 0 4px oklch(0.77 0.15 75 / 0.3);
+  }
+  50% {
+    box-shadow: 0 0 10px oklch(0.77 0.15 75 / 0.5);
+  }
+}
+
+.badge-glow-destructive {
+  animation: badgeGlowPulse 2s ease-in-out infinite;
+}
+
+.badge-glow-warning {
+  animation: badgeGlowPulseWarning 2s ease-in-out infinite;
+}
+
+/* ========================================
+   STYLING: section-divider-gradient
+   Gradient divider (green to transparent)
+   ======================================== */
+
+.section-divider-gradient {
+  height: 1px;
+  border: none;
+  background: linear-gradient(90deg, oklch(0.55 0.17 145 / 0.5), oklch(0.55 0.17 145 / 0.1), transparent);
+  margin: 1rem 0;
+}
+
+.dark .section-divider-gradient {
+  background: linear-gradient(90deg, oklch(0.65 0.15 145 / 0.5), oklch(0.65 0.15 145 / 0.1), transparent);
+}
+
+/* ========================================
+   STYLING: nav-item-active-indicator
+   Left accent bar for active nav items
+   ======================================== */
+
+.nav-item-active-indicator {
+  position: relative;
+}
+
+.nav-item-active-indicator::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: oklch(0.55 0.17 145);
+  transition: height 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.nav-item-active-indicator:hover::before,
+.nav-item-active-indicator.active::before {
+  height: 60%;
+}
+
+.dark .nav-item-active-indicator::before {
+  background: oklch(0.65 0.15 145);
+}
+
+/* ========================================
+   STYLING: Login card glass + green border-top
+   ======================================== */
+
+.login-card-enhanced {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  position: relative;
+}
+
+.login-card-enhanced::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  border-radius: 0.625rem 0.625rem 0 0;
+  background: linear-gradient(90deg, oklch(0.45 0.12 155), oklch(0.55 0.15 145), oklch(0.77 0.15 75));
+  z-index: 2;
+}
+
+.dark .login-card-enhanced::after {
+  background: linear-gradient(90deg, oklch(0.55 0.14 155), oklch(0.65 0.15 145), oklch(0.80 0.15 75));
+}
+
+/* ========================================
+   STYLING: dark-mode-toggle-rotate
+   Smooth 180deg rotation on toggle
+   ======================================== */
+
+.dark-mode-toggle-rotate svg {
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dark .dark-mode-toggle-rotate:hover svg {
+  transform: rotate(180deg);
+}
+
+.dark-mode-toggle-rotate:not(.dark *) :hover svg {
+  transform: rotate(-180deg);
+}

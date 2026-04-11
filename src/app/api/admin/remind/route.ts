@@ -2,6 +2,68 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 
+export async function GET(request: NextRequest) {
+  try {
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const payload = verifyToken(token);
+    if (!payload) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+
+    if (payload.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden. Admin access required.' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '20'), 1), 100);
+    const offset = Math.max(parseInt(searchParams.get('offset') || '0'), 0);
+
+    const reminders = await db.reminder.findMany({
+      where: { senderId: payload.userId },
+      include: {
+        receiver: {
+          select: { name: true, employeeId: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: offset,
+    });
+
+    const total = await db.reminder.count({
+      where: { senderId: payload.userId },
+    });
+
+    return NextResponse.json({
+      reminders: reminders.map((r) => ({
+        id: r.id,
+        message: r.message,
+        method: r.method,
+        status: r.status,
+        sentViaSms: r.sentViaSms,
+        sentViaEmail: r.sentViaEmail,
+        sentViaInApp: r.sentViaInApp,
+        createdAt: r.createdAt,
+        receiverName: r.receiver.name,
+        receiverEmployeeId: r.receiver.employeeId,
+      })),
+      pagination: {
+        total,
+        limit,
+        offset,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    console.error('Get reminder history error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');

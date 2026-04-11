@@ -66,8 +66,8 @@ import {
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'timeline' | 'announcements' | 'my-reports' | 'profile';
-type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'timeline' | 'announcements' | 'my-reports' | 'profile' | 'reminders';
+type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
   id: string;
@@ -585,7 +585,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           <p className="text-xs text-muted-foreground mt-0.5">Indian Railways</p>
         </div>
 
-        <Card className="shadow-xl border-green-100 dark:border-green-900 overflow-hidden login-card-glow">
+        <Card className="shadow-xl border-green-100 dark:border-green-900 overflow-hidden login-card-glow login-card-enhanced">
           <CardHeader>
             <CardTitle className="text-xl">Sign In</CardTitle>
             <CardDescription>Enter your credentials to access the system</CardDescription>
@@ -1045,7 +1045,7 @@ function DarkModeToggle() {
   return (
     <button
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      className="flex items-center justify-center w-8 h-8 rounded-lg text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground transition-all duration-200"
+      className="flex items-center justify-center w-8 h-8 rounded-lg text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground transition-all duration-200 dark-mode-toggle-rotate"
       aria-label="Toggle theme"
     >
       <AnimatePresence mode="wait">
@@ -1328,9 +1328,26 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
               <span className="transition-transform group-hover:translate-x-0.5">{item.icon}</span>
               <span className="flex-1 text-left">{item.label}</span>
               {badgeCounts && badgeCounts[item.id] !== undefined && badgeCounts[item.id] > 0 && (
-                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary-foreground text-primary text-[11px] font-bold flex items-center justify-center">
-                  {badgeCounts[item.id]}
-                </span>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary-foreground text-primary text-[11px] font-bold flex items-center justify-center cursor-default">
+                      {badgeCounts[item.id]}
+                    </span>
+                  </TooltipTrigger>
+                  {item.id === 'reports' && badgeCounts['reports-fp'] !== undefined && (
+                    <TooltipContent side="right" sideOffset={8}>
+                      <div className="text-xs space-y-0.5">
+                        <div className="font-semibold">{badgeCounts[item.id]} Total Reports</div>
+                        <div className="text-muted-foreground">{badgeCounts['reports-fp']} Foot Plate • {badgeCounts['reports-ambush'] || 0} Ambush</div>
+                      </div>
+                    </TooltipContent>
+                  )}
+                  {item.id !== 'reports' && (
+                    <TooltipContent side="right" sideOffset={8}>
+                      <span className="text-xs">{badgeCounts[item.id]}</span>
+                    </TooltipContent>
+                  )}
+                </Tooltip>
               )}
             </button>
             {dividerAfter !== undefined && idx === dividerAfter - 1 && (
@@ -1435,7 +1452,7 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
               <p className="text-xs text-muted-foreground">{label}</p>
               <div className="flex items-center gap-1.5">
                 <motion.p
-                  className="text-2xl font-bold text-primary mt-1"
+                  className="text-2xl font-bold text-primary mt-1 stat-number"
                   key={String(value)}
                   initial={{ scale: 1.05 }}
                   animate={{ scale: 1 }}
@@ -3063,7 +3080,7 @@ function InspectionGapAlert() {
           <CardTitle className="text-base flex items-center gap-2 text-red-700 dark:text-red-400">
             <AlertTriangle className="h-5 w-5" />
             Inspection Gap Alert
-            <Badge variant="destructive" className="text-xs">{gaps.length}</Badge>
+            <Badge variant="destructive" className="text-xs badge-glow-destructive">{gaps.length}</Badge>
           </CardTitle>
           <CardDescription className="text-red-600/80 dark:text-red-400/80">
             CLIs with no report submissions in the last 7 days
@@ -3112,6 +3129,127 @@ function StatusBadge({ status, onCycle }: { status: string; onCycle: () => void 
   );
 }
 
+// ==================== REMINDERS INBOX (CLI) ====================
+function RemindersInbox() {
+  const [reminders, setReminders] = useState<Array<{
+    id: string;
+    message: string;
+    method: string;
+    status: string;
+    sentViaSms: boolean;
+    sentViaEmail: boolean;
+    sentViaInApp: boolean;
+    createdAt: string;
+    senderName: string;
+    senderEmployeeId: string;
+  }>>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    remindersApi.getReceived().then((data) => {
+      setReminders((data as { reminders: typeof reminders }).reminders || []);
+    }).catch(() => {
+      toast.error('Failed to load reminders');
+    }).finally(() => {
+      setLoading(false);
+    });
+  }, []);
+
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHrs = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHrs < 24) return `${diffHrs}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  };
+
+  if (loading) {
+    return (
+      <motion.div {...fadeIn} className="space-y-4">
+        <Card>
+          <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
+          <CardContent className="space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
+          </CardContent>
+        </Card>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div {...fadeIn} className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Bell className="h-5 w-5 text-amber-500" />
+            Reminders Inbox
+          </CardTitle>
+          <CardDescription>Reminders sent to you by the admin</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {reminders.length === 0 ? (
+            <div className="text-center py-16">
+              <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                <Bell className="h-7 w-7 text-muted-foreground" />
+              </div>
+              <p className="text-muted-foreground font-medium">No reminders yet</p>
+              <p className="text-sm text-muted-foreground/70 mt-1">
+                When the admin sends you reminders, they will appear here
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-96 overflow-y-auto">
+              {reminders.map((r, idx) => (
+                <div
+                  key={r.id}
+                  className="stagger-row-enter p-4 rounded-lg border bg-card hover:shadow-sm transition-shadow"
+                  style={{ animationDelay: `${idx * 50}ms` }}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center shrink-0 mt-0.5">
+                      <Bell className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-sm font-medium">{r.senderName}</span>
+                        <span className="text-[11px] text-muted-foreground whitespace-nowrap">{formatDate(r.createdAt)}</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{r.message}</p>
+                      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                        {r.sentViaSms && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950/30 dark:text-green-400">
+                            <Smartphone className="h-2.5 w-2.5" />SMS
+                          </Badge>
+                        )}
+                        {r.sentViaEmail && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
+                            <Mail className="h-2.5 w-2.5" />Email
+                          </Badge>
+                        )}
+                        {r.sentViaInApp && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
+                            <MessageSquare className="h-2.5 w-2.5" />In-App
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
 // ==================== CLI DASHBOARD ====================
 function CLIDashboard() {
   const [activeTab, setActiveTab] = useState<CLITab>('overview');
@@ -3125,6 +3263,7 @@ function CLIDashboard() {
     { id: 'timeline', label: 'Timeline', icon: <Clock className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
+    { id: 'reminders', label: 'Reminders', icon: <Bell className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
   ];
   const tabDescriptions: Record<string, string> = {
@@ -3134,6 +3273,7 @@ function CLIDashboard() {
     timeline: 'Visual chronological view of all your inspections',
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
+    reminders: 'View reminders received from admin',
     profile: 'Manage your profile information and settings',
   };
   const handleSuccess = () => { setRefreshKey((k) => k + 1); setActiveTab('my-reports'); };
@@ -3206,9 +3346,9 @@ function CLIDashboard() {
         e.preventDefault();
         setShortcutsOpen((o) => !o);
       }
-      // Tab switching with 1-7
-      if (e.key >= '1' && e.key <= '7' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'timeline', '5': 'announcements', '6': 'my-reports', '7': 'profile' };
+      // Tab switching with 1-8
+      if (e.key >= '1' && e.key <= '8' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'timeline', '5': 'announcements', '6': 'my-reports', '7': 'reminders', '8': 'profile' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -3225,6 +3365,7 @@ function CLIDashboard() {
       case 'timeline': return <TimelineView userId={user?.id || ''} />;
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
+      case 'reminders': return <RemindersInbox />;
       case 'profile': return <ProfilePage />;
     }
   };
@@ -3943,6 +4084,7 @@ function AdminDashboard() {
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
+    { id: 'reminder-history', label: 'Reminder History', icon: <SendHorizonal className="h-4 w-4" /> },
   ];
   const tabDescriptions: Record<string, string> = {
     overview: 'System-wide statistics and performance metrics',
@@ -3951,6 +4093,7 @@ function AdminDashboard() {
     announcements: 'Create and manage system announcements',
     users: 'Manage CLI user accounts and permissions',
     export: 'Export report data as CSV or PDF',
+    'reminder-history': 'View sent reminders and delivery status',
   };
   const [adminSearchReport, setAdminSearchReport] = useState<{ type: 'footplate' | 'ambush'; id: string } | null>(null);
   const [adminSearchDialogOpen, setAdminSearchDialogOpen] = useState(false);
@@ -3972,7 +4115,14 @@ function AdminDashboard() {
       const d = data as DashboardData;
       const totalActiveCLIs = d?.summary?.totalCLIs || 0;
       const totalReports = d?.summary?.totalReports || 0;
-      setSidebarBadgeCounts({ reports: totalReports, users: totalActiveCLIs });
+      const totalFootPlate = d?.summary?.totalFootPlate || 0;
+      const totalAmbush = d?.summary?.totalAmbush || 0;
+      setSidebarBadgeCounts({
+        reports: totalReports,
+        users: totalActiveCLIs,
+        'reports-fp': totalFootPlate,
+        'reports-ambush': totalAmbush,
+      });
     }).catch(() => { /* silent */ });
   }, [adminOverviewKey]);
 
@@ -3986,8 +4136,8 @@ function AdminDashboard() {
         e.preventDefault();
         setAdminShortcutsOpen((o) => !o);
       }
-      if (e.key >= '1' && e.key <= '6' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'export' };
+      if (e.key >= '1' && e.key <= '7' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'export', '7': 'reminder-history' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -4004,6 +4154,7 @@ function AdminDashboard() {
       case 'announcements': return <AnnouncementsPanel isAdmin={true} />;
       case 'users': return <UsersManagement />;
       case 'export': return <ExportData />;
+      case 'reminder-history': return <ReminderHistoryPanel />;
     }
   };
   return (
@@ -4127,7 +4278,7 @@ function InspectionGapsWidget() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <Badge variant="destructive" className="text-[10px]">{gap.daysSinceActivity >= 999 ? 'Never' : `${gap.daysSinceActivity}d`}</Badge>
+                    <Badge variant="destructive" className="text-[10px] badge-glow-destructive">{gap.daysSinceActivity >= 999 ? 'Never' : `${gap.daysSinceActivity}d`}</Badge>
                     <Button
                       variant="outline"
                       size="sm"
@@ -4173,7 +4324,7 @@ function InspectionGapsWidget() {
                   )}
                 </div>
               </div>
-              <Badge variant="destructive" className="text-[10px]">
+              <Badge variant="destructive" className="text-[10px] badge-glow-destructive">
                 {reminderDialog && reminderDialog.daysSinceActivity >= 999 ? 'Never' : `${reminderDialog?.daysSinceActivity}d gap`}
               </Badge>
             </div>
@@ -4257,6 +4408,162 @@ function InspectionGapsWidget() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+// ==================== REMINDER HISTORY PANEL ====================
+function ReminderHistoryPanel() {
+  const [reminders, setReminders] = useState<Array<{
+    id: string;
+    message: string;
+    method: string;
+    status: string;
+    sentViaSms: boolean;
+    sentViaEmail: boolean;
+    sentViaInApp: boolean;
+    createdAt: string;
+    receiverName: string;
+    receiverEmployeeId: string;
+  }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const fetchHistory = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await reminderApi.getHistory(20, page * 20) as {
+        reminders: typeof reminders;
+        pagination: { total: number; totalPages: number };
+      };
+      setReminders(data.reminders || []);
+      setTotalPages(data.pagination?.totalPages || 1);
+    } catch {
+      toast.error('Failed to load reminder history');
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
+
+  useEffect(() => { fetchHistory(); }, [fetchHistory]);
+
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
+      ' ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const truncateMsg = (msg: string, len: number) => msg.length > len ? msg.slice(0, len) + '…' : msg;
+
+  if (loading) {
+    return (
+      <motion.div {...fadeIn} className="space-y-4">
+        <Card>
+          <CardHeader><Skeleton className="h-6 w-48" /></CardHeader>
+          <CardContent className="space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
+          </CardContent>
+        </Card>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div {...fadeIn} className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <SendHorizonal className="h-5 w-5 text-amber-500" />
+            Reminder History
+          </CardTitle>
+          <CardDescription>View all reminders sent to CLI inspectors with delivery status</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {reminders.length === 0 ? (
+            <div className="text-center py-16">
+              <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                <SendHorizonal className="h-7 w-7 text-muted-foreground" />
+              </div>
+              <p className="text-muted-foreground font-medium">No reminders sent yet</p>
+              <p className="text-sm text-muted-foreground/70 mt-1">
+                Reminders sent from the Overview tab will appear here
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="table-modern">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr>
+                      <th>Date/Time</th>
+                      <th>Recipient</th>
+                      <th className="hidden md:table-cell">Employee ID</th>
+                      <th>Message</th>
+                      <th>Delivery</th>
+                      <th className="hidden sm:table-cell">Method</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reminders.map((r, idx) => (
+                      <tr key={r.id} className="table-row-hover-green stagger-row-enter" style={{ animationDelay: `${idx * 40}ms` }}>
+                        <td className="whitespace-nowrap text-xs text-muted-foreground">
+                          {formatDate(r.createdAt)}
+                        </td>
+                        <td className="font-medium">{r.receiverName}</td>
+                        <td className="hidden md:table-cell text-xs text-muted-foreground font-mono">{r.receiverEmployeeId}</td>
+                        <td className="max-w-[200px] truncate text-xs" title={r.message}>
+                          {truncateMsg(r.message, 40)}
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {r.sentViaSms && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950/30 dark:text-green-400">
+                                <Smartphone className="h-2.5 w-2.5" />SMS
+                              </Badge>
+                            )}
+                            {r.sentViaEmail && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
+                                <Mail className="h-2.5 w-2.5" />Email
+                              </Badge>
+                            )}
+                            {r.sentViaInApp && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
+                                <MessageSquare className="h-2.5 w-2.5" />In-App
+                              </Badge>
+                            )}
+                            {!r.sentViaSms && !r.sentViaEmail && !r.sentViaInApp && (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="hidden sm:table-cell">
+                          <Badge variant="secondary" className="text-[10px] capitalize">
+                            {r.method}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 mt-4">
+                  <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                    <ChevronLeft className="h-4 w-4" />Previous
+                  </Button>
+                  <span className="text-sm text-muted-foreground">
+                    Page {page + 1} of {totalPages}
+                  </span>
+                  <Button variant="outline" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
+                    Next<ChevronRightIcon className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -5614,10 +5921,10 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
                 <TabsContent value="overview" className="mt-4 space-y-4">
                   {/* Quick Stats Grid */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Total Reports</p><p className="text-2xl font-bold">{stats.totalReports}</p></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">This Month</p><p className="text-2xl font-bold">{stats.thisMonth.total}</p><div className="flex items-center gap-1 mt-1">{monthChangePercent >= 0 ? <ArrowUpRight className="h-3 w-3 text-green-500" /> : <ArrowDownRight className="h-3 w-3 text-red-500" />}<span className={`text-xs font-medium ${monthChangePercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>{monthChangePercent >= 0 ? '+' : ''}{monthChangePercent}% vs last</span></div></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">This Week</p><p className="text-2xl font-bold">{stats.thisWeek.total}</p><p className="text-xs text-muted-foreground mt-1">FP: {stats.thisWeek.footPlate} | AM: {stats.thisWeek.ambush}</p></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Inspection Streak</p><p className="text-2xl font-bold flex items-center gap-1.5">{stats.currentStreak}<Flame className="h-5 w-5 text-orange-500" /></p><p className="text-xs text-muted-foreground mt-1">Best: {stats.bestStreak} days</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Total Reports</p><p className="text-2xl font-bold stat-number">{stats.totalReports}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">This Month</p><p className="text-2xl font-bold stat-number">{stats.thisMonth.total}</p><div className="flex items-center gap-1 mt-1">{monthChangePercent >= 0 ? <ArrowUpRight className="h-3 w-3 text-green-500" /> : <ArrowDownRight className="h-3 w-3 text-red-500" />}<span className={`text-xs font-medium ${monthChangePercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>{monthChangePercent >= 0 ? '+' : ''}{monthChangePercent}% vs last</span></div></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">This Week</p><p className="text-2xl font-bold stat-number">{stats.thisWeek.total}</p><p className="text-xs text-muted-foreground mt-1">FP: {stats.thisWeek.footPlate} | AM: {stats.thisWeek.ambush}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Inspection Streak</p><p className="text-2xl font-bold flex items-center gap-1.5 stat-number">{stats.currentStreak}<Flame className="h-5 w-5 text-orange-500" /></p><p className="text-xs text-muted-foreground mt-1">Best: {stats.bestStreak} days</p></CardContent></Card>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -5767,9 +6074,9 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
                 {/* FOOT PLATE TAB */}
                 <TabsContent value="footplate" className="mt-4 space-y-4">
                   <div className="grid grid-cols-3 gap-3">
-                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-bold">{stats.totalFootPlate}</p></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">This Month</p><p className="text-2xl font-bold">{stats.thisMonth.footPlate}</p></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">This Week</p><p className="text-2xl font-bold">{stats.thisWeek.footPlate}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-bold stat-number">{stats.totalFootPlate}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">This Month</p><p className="text-2xl font-bold stat-number">{stats.thisMonth.footPlate}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">This Week</p><p className="text-2xl font-bold stat-number">{stats.thisWeek.footPlate}</p></CardContent></Card>
                   </div>
 
                   {/* Daily Activity Chart */}
@@ -5821,9 +6128,9 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
                 {/* AMBUSH TAB */}
                 <TabsContent value="ambush" className="mt-4 space-y-4">
                   <div className="grid grid-cols-3 gap-3">
-                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-bold">{stats.totalAmbush}</p></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Avg Score</p><p className={`text-2xl font-bold ${gradeFromScore(stats.avgAmbushScore).color.split(' ')[0]}`}>{stats.avgAmbushScore}</p></CardContent></Card>
-                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Overspeed</p><p className={`text-2xl font-bold ${stats.overspeedCount > 0 ? 'text-red-500' : ''}`}>{stats.overspeedCount}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-bold stat-number">{stats.totalAmbush}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Avg Score</p><p className={`text-2xl font-bold stat-number ${gradeFromScore(stats.avgAmbushScore).color.split(' ')[0]}`}>{stats.avgAmbushScore}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Overspeed</p><p className={`text-2xl font-bold stat-number ${stats.overspeedCount > 0 ? 'text-red-500' : ''}`}>{stats.overspeedCount}</p></CardContent></Card>
                   </div>
 
                   {/* Individual Check Pass Rates */}
