@@ -88,13 +88,34 @@ export async function GET(request: NextRequest) {
       where: { role: 'CLI' },
       select: {
         id: true, name: true, employeeId: true, phone: true,
-        hq: true, isActive: true, createdAt: true,
+        hq: true, isActive: true, createdAt: true, isCreatedByAdmin: true,
         _count: { select: { footPlateReports: true, ambushReports: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    return NextResponse.json({ users });
+    // Fetch last activity for each user (most recent report createdAt)
+    const usersWithActivity = await Promise.all(
+      users.map(async (u) => {
+        const [lastFp, lastAm] = await Promise.all([
+          db.footPlateReport.findFirst({
+            where: { userId: u.id },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+          }),
+          db.ambushReport.findFirst({
+            where: { userId: u.id },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+          }),
+        ]);
+        const dates = [lastFp?.createdAt, lastAm?.createdAt].filter(Boolean).map((d) => new Date(d!).getTime());
+        const lastActivity = dates.length > 0 ? new Date(Math.max(...dates)).toISOString() : null;
+        return { ...u, lastActivity };
+      })
+    );
+
+    return NextResponse.json({ users: usersWithActivity });
   } catch (error) {
     console.error('Get users error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

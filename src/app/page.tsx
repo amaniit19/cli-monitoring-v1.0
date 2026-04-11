@@ -842,7 +842,11 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                       </div>
                       <span className={`text-xs font-medium hidden sm:inline ${(idx === 0 && !isVerified) || (idx === 1 && isVerified) ? 'text-foreground' : 'text-muted-foreground'}`}>{step}</span>
                     </div>
-                    {idx < 1 && <div className="flex-1 h-px bg-border mx-3" />}
+                    {idx < 1 && (
+                      <div className="step-connector-line">
+                        <div className="step-connector-fill" style={{ width: isVerified ? '100%' : '0%' }} />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1092,6 +1096,12 @@ function NotificationBell() {
           className="flex items-center justify-center w-8 h-8 rounded-lg text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground transition-all duration-200 relative"
           aria-label="Notifications"
         >
+          {activities.length > 0 && (
+            <span className="bell-pulse-ring" />
+          )}
+          {activities.length > 0 && (
+            <span className="bell-pulse-ring-2" />
+          )}
           <Bell className="h-4 w-4" />
           {activities.length > 0 && (
             <motion.span
@@ -1178,7 +1188,7 @@ function NotificationBell() {
 
 // ==================== SIDEBAR COMPONENT ====================
 function SidebarMenu({
-  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts, inboxSlot,
+  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts, inboxSlot, badgeCounts,
 }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
@@ -1189,6 +1199,7 @@ function SidebarMenu({
   dividerAfter?: number;
   onShowShortcuts?: () => void;
   inboxSlot?: React.ReactNode;
+  badgeCounts?: Record<string, number>;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -1218,13 +1229,13 @@ function SidebarMenu({
             {inboxSlot}
           </div>
         </div>
-        <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} />
+        <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} badgeCounts={badgeCounts} />
         {/* FEATURE 3: Recent Activity Feed - Desktop only */}
         <SidebarActivityFeed />
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="w-72 p-0 bg-primary text-primary-foreground flex flex-col">
+        <SheetContent side="left" className="w-72 p-0 bg-primary text-primary-foreground flex flex-col mobile-sidebar-slide">
           <SheetHeader className="p-5 border-b border-primary-foreground/10">
             <SheetTitle className="flex items-center gap-3 text-primary-foreground">
               <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center text-accent-foreground"><Train className="h-5 w-5" /></div>
@@ -1234,7 +1245,7 @@ function SidebarMenu({
               </div>
             </SheetTitle>
           </SheetHeader>
-          <SidebarNavItems items={items} active={active} onSelectItem={(id: string) => { onSelect(id); setOpen(false); }} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={() => { setOpen(false); onShowShortcuts?.(); }} />
+          <SidebarNavItems items={items} active={active} onSelectItem={(id: string) => { onSelect(id); setOpen(false); }} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={() => { setOpen(false); onShowShortcuts?.(); }} badgeCounts={badgeCounts} />
         </SheetContent>
       </Sheet>
     </>
@@ -1281,7 +1292,7 @@ function SidebarActivityFeed() {
 }
 
 // ==================== SIDEBAR NAV ITEMS ====================
-function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout, onShowShortcuts }: {
+function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout, onShowShortcuts, badgeCounts }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
   onSelectItem: (id: string) => void;
@@ -1290,6 +1301,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
   userRole: string;
   onLogout: () => void;
   onShowShortcuts?: () => void;
+  badgeCounts?: Record<string, number>;
 }) {
   return (
     <>
@@ -1312,7 +1324,12 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
                 />
               )}
               <span className="transition-transform group-hover:translate-x-0.5">{item.icon}</span>
-              {item.label}
+              <span className="flex-1 text-left">{item.label}</span>
+              {badgeCounts && badgeCounts[item.id] !== undefined && badgeCounts[item.id] > 0 && (
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary-foreground text-primary text-[11px] font-bold flex items-center justify-center">
+                  {badgeCounts[item.id]}
+                </span>
+              )}
             </button>
             {dividerAfter !== undefined && idx === dividerAfter - 1 && (
               <div className="my-2 mx-3 border-t border-primary-foreground/10" />
@@ -1408,7 +1425,7 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
 
   const cardContent = (
     <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: (index || 0) * 0.08 }}>
-      <Card className={`stat-card-shimmer card-elevated hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 border-t-4 ${borderColor} group relative overflow-hidden`}>
+      <Card className={`stat-card-shimmer card-elevated hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 border-t-4 ${borderColor} ${color === 'green' || color === 'primary' ? 'stat-card-value-good' : color === 'amber' || color === 'red' ? 'stat-card-value-concern' : ''} group relative overflow-hidden`}>
         <div className={`absolute inset-0 bg-gradient-to-br ${bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
         <CardContent className="pt-6 relative">
           <div className="flex items-center justify-between">
@@ -1683,7 +1700,7 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
 }
 
 // ==================== REPORTS TABLE ====================
-function ReportsTable({ type, userId, isAdmin, enableBulk }: { type: 'footplate' | 'ambush'; userId?: string; isAdmin?: boolean; enableBulk?: boolean }) {
+function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: { type: 'footplate' | 'ambush'; userId?: string; isAdmin?: boolean; enableBulk?: boolean; fromDate?: string; toDate?: string }) {
   const [reports, setReports] = useState<FootPlateReport[] | AmbushReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -1784,6 +1801,29 @@ function ReportsTable({ type, userId, isAdmin, enableBulk }: { type: 'footplate'
       }
     }
 
+    // Apply date range filter
+    if (fromDate || toDate) {
+      if (type === 'footplate') {
+        result = result.filter((r) => {
+          const d = (r as FootPlateReport).reportingTime;
+          if (fromDate && !d.startsWith(fromDate)) return false;
+          if (toDate) {
+            const reportDate = new Date(d).toISOString().split('T')[0];
+            if (reportDate > toDate) return false;
+          }
+          return true;
+        });
+      } else {
+        result = result.filter((r) => {
+          const d = (r as AmbushReport).date;
+          const reportDate = new Date(d).toISOString().split('T')[0];
+          if (fromDate && reportDate < fromDate) return false;
+          if (toDate && reportDate > toDate) return false;
+          return true;
+        });
+      }
+    }
+
     // Apply search query
     if (!searchQuery.trim()) return result;
     const q = searchQuery.toLowerCase();
@@ -1795,7 +1835,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk }: { type: 'footplate'
       }
       return (am.remarks?.toLowerCase().includes(q) || am.date?.toLowerCase().includes(q));
     });
-  }, [reports, searchQuery, type, filterPreset]);
+  }, [reports, searchQuery, type, filterPreset, fromDate, toDate]);
 
   const filterChips: Array<{ id: 'all' | 'today' | 'week' | 'month' | 'abnormal'; label: string }> = [
     { id: 'all', label: 'All' },
@@ -2101,7 +2141,7 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced">
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced dialog-spring-entrance">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {type === 'footplate' ? <Train className="h-5 w-5 text-primary" /> : <Shield className="h-5 w-5 text-amber-600" />}
@@ -2242,6 +2282,15 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                     <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${notesExpanded ? 'rotate-90' : ''}`} />
                   </span>
                 </button>
+                {/* Show existing note preview */}
+                {report?.notes && !notesExpanded && (
+                  <div className="px-3 py-2.5 border-t border-border bg-card">
+                    <p className="text-sm text-foreground/80 line-clamp-2">{report.notes}</p>
+                    {report.updatedAt && (
+                      <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1"><Clock className="h-3 w-3" />Updated {formatRelativeTime(report.updatedAt)}</p>
+                    )}
+                  </div>
+                )}
                 {notesExpanded && (
                   <div className="p-3 space-y-3 border-t border-border">
                     <Textarea
@@ -2250,13 +2299,26 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                       placeholder="Add internal notes about this report..."
                       className="min-h-[80px] text-sm"
                     />
-                    <div className="flex justify-end">
-                      <Button size="sm" onClick={handleSaveNotes} disabled={savingNotes} className="gap-1.5">
+                    <div className="flex items-center justify-between">
+                      {report?.notes && report?.updatedAt && (
+                        <p className="text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3" />Last saved {formatRelativeTime(report.updatedAt)}</p>
+                      )}
+                      <Button size="sm" onClick={handleSaveNotes} disabled={savingNotes} className="gap-1.5 ml-auto">
                         <Send className="h-3.5 w-3.5" />
-                        {savingNotes ? 'Saving...' : 'Save Notes'}
+                        {savingNotes ? 'Saving...' : 'Add Note'}
                       </Button>
                     </div>
                   </div>
+                )}
+              </div>
+            )}
+            {/* Show notes to non-admin users */}
+            {!isAdmin && report?.notes && (
+              <div className="p-3 rounded-lg bg-muted/50 border border-border">
+                <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1"><StickyNote className="h-3 w-3 text-amber-500" />Admin Remarks</p>
+                <p className="text-sm">{report.notes}</p>
+                {report.updatedAt && (
+                  <p className="text-[10px] text-muted-foreground mt-1">{formatDateTime(report.updatedAt)}</p>
                 )}
               </div>
             )}
@@ -2681,9 +2743,8 @@ function DashboardFooter() {
 
   return (
     <>
-      <footer className="mt-auto">
-        <div className="h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
-        <div className="py-4 px-3 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground footer-fade-in" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+      <footer className="mt-auto footer-gradient-border">
+        <div className="py-5 px-3 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground footer-fade-in" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
           <div className="flex items-center gap-4">
             <button className="hover:text-foreground transition-colors" onClick={() => setPrivacyOpen(true)}>Privacy Policy</button>
             <button className="hover:text-foreground transition-colors" onClick={() => setHelpOpen(true)}>Help</button>
@@ -2707,7 +2768,7 @@ function DashboardFooter() {
 
       {/* Privacy Policy Dialog */}
       <Dialog open={privacyOpen} onOpenChange={setPrivacyOpen}>
-        <DialogContent className="dialog-backdrop-enhanced">
+        <DialogContent className="dialog-backdrop-enhanced dialog-spring-entrance">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Shield className="h-5 w-5 text-primary" />Privacy Policy</DialogTitle>
             <DialogDescription>CLI Work Monitoring System data handling practices</DialogDescription>
@@ -2725,7 +2786,7 @@ function DashboardFooter() {
 
       {/* Help Dialog */}
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-        <DialogContent className="dialog-backdrop-enhanced">
+        <DialogContent className="dialog-backdrop-enhanced dialog-spring-entrance">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Info className="h-5 w-5 text-primary" />Help &amp; Support</DialogTitle>
             <DialogDescription>Get assistance with the CLI Work Monitoring System</DialogDescription>
@@ -2754,7 +2815,7 @@ function DashboardFooter() {
 
       {/* Contact Dialog */}
       <Dialog open={contactOpen} onOpenChange={setContactOpen}>
-        <DialogContent className="dialog-backdrop-enhanced">
+        <DialogContent className="dialog-backdrop-enhanced dialog-spring-entrance">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Phone className="h-5 w-5 text-primary" />Contact Us</DialogTitle>
             <DialogDescription>Reach out for support or feedback</DialogDescription>
@@ -2945,7 +3006,7 @@ function SendMessageDialog({ cliId, cliName, open, onClose }: { cliId: string; c
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-md dialog-backdrop-enhanced">
+      <DialogContent className="max-w-md dialog-backdrop-enhanced dialog-spring-entrance">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Send className="h-5 w-5 text-primary" />
@@ -3812,7 +3873,7 @@ function ProfilePage() {
 
       {/* Edit Profile Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="dialog-backdrop-enhanced">
+        <DialogContent className="dialog-backdrop-enhanced dialog-spring-entrance">
           <DialogHeader>
             <DialogTitle>Edit Profile</DialogTitle>
             <DialogDescription>Update your profile information below</DialogDescription>
@@ -3840,7 +3901,7 @@ function ProfilePage() {
 
       {/* Change Password Dialog */}
       <Dialog open={passwordOpen} onOpenChange={setPasswordOpen}>
-        <DialogContent className="dialog-backdrop-enhanced">
+        <DialogContent className="dialog-backdrop-enhanced dialog-spring-entrance">
           <DialogHeader>
             <DialogTitle>Change Password</DialogTitle>
             <DialogDescription>Update your account password</DialogDescription>
@@ -3899,8 +3960,19 @@ function AdminDashboard() {
 
   // Auto-refresh for admin overview
   const [adminOverviewKey, setAdminOverviewKey] = useState(0);
+  const [sidebarBadgeCounts, setSidebarBadgeCounts] = useState<Record<string, number>>({});
   const refreshAdminOverview = useCallback(() => { setAdminOverviewKey((k) => k + 1); }, []);
   const adminAutoRefresh = useAutoRefresh(30000, refreshAdminOverview, activeTab === 'overview');
+
+  // Fetch sidebar badge counts
+  useEffect(() => {
+    adminApi.getDashboard('month').then((data) => {
+      const d = data as DashboardData;
+      const totalActiveCLIs = d?.summary?.totalCLIs || 0;
+      const totalReports = d?.summary?.totalReports || 0;
+      setSidebarBadgeCounts({ reports: totalReports, users: totalActiveCLIs });
+    }).catch(() => { /* silent */ });
+  }, [adminOverviewKey]);
 
   // Keyboard shortcuts listener for admin
   useEffect(() => {
@@ -3935,7 +4007,7 @@ function AdminDashboard() {
   return (
     <div className="min-h-screen flex">
       <OfflineBanner />
-      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} />
+      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} badgeCounts={sidebarBadgeCounts} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
@@ -4112,12 +4184,73 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
             {p.charAt(0).toUpperCase() + p.slice(1)}
           </Button>
         ))}
-        {!hasData && (
-          <Button variant="secondary" size="sm" onClick={handleSeedData} disabled={seeding} className="ml-auto gap-1.5">
-            <Database className="h-4 w-4" />
-            {seeding ? 'Seeding...' : 'Load Sample Data'}
+        <div className="flex items-center gap-2 ml-auto">
+          <Button variant="outline" size="sm" onClick={() => {
+            if (!data) return;
+            const now = new Date();
+            const timestamp = now.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const periodLabel = period.charAt(0).toUpperCase() + period.slice(1);
+            const s = summary;
+            let content = '═'.repeat(50) + '\n';
+            content += '  CLI WORK MONITORING SYSTEM - DASHBOARD SUMMARY\n';
+            content += '═'.repeat(50) + '\n\n';
+            content += `  Generated: ${timestamp}\n`;
+            content += `  Period:     ${periodLabel}\n\n`;
+            content += '─'.repeat(50) + '\n';
+            content += '  OVERVIEW STATISTICS\n';
+            content += '─'.repeat(50) + '\n';
+            content += `  Total CLIs Active:     ${s.totalCLIs}\n`;
+            content += `  Total Reports:         ${s.totalReports}\n`;
+            content += `  Foot Plate Reports:    ${s.totalFootPlate}\n`;
+            content += `  Ambush Reports:        ${s.totalAmbush}\n\n`;
+            content += '─'.repeat(50) + '\n';
+            content += '  SHIFT BREAKDOWN\n';
+            content += '─'.repeat(50) + '\n';
+            content += `  Day Shift:             ${s.dayCount}\n`;
+            content += `  Night Shift:           ${s.nightCount}\n`;
+            content += `  Wee Hours:             ${s.weeHoursCount}\n\n`;
+            if (dailyStats.length > 0) {
+              content += '─'.repeat(50) + '\n';
+              content += '  DAILY REPORTING TREND\n';
+              content += '─'.repeat(50) + '\n';
+              dailyStats.forEach((d) => {
+                const dateLabel = new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+                content += `  ${dateLabel}:  Foot Plate: ${d.footPlate}  |  Ambush: ${d.ambush}  |  Total: ${d.footPlate + d.ambush}\n`;
+              });
+              content += '\n';
+            }
+            if (abnormalities.length > 0) {
+              content += '─'.repeat(50) + '\n';
+              content += '  ABNORMALITIES FLAGGED\n';
+              content += '─'.repeat(50) + '\n';
+              abnormalities.forEach((a) => {
+                const dateLabel = new Date(a.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+                content += `  [${a.type}] - ${dateLabel}\n`;
+              });
+              content += '\n';
+            }
+            content += '═'.repeat(50) + '\n';
+            content += '  End of Summary Report\n';
+            content += '═'.repeat(50) + '\n';
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `dashboard-summary-${toDateString(new Date())}.txt`);
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            toast.success('Summary downloaded!');
+          }} className="gap-1.5" disabled={!data}>
+            <FileDown className="h-4 w-4" />
+            <span className="hidden sm:inline">Download</span> Summary
           </Button>
-        )}
+          {!hasData && (
+            <Button variant="secondary" size="sm" onClick={handleSeedData} disabled={seeding} className="gap-1.5">
+              <Database className="h-4 w-4" />
+              {seeding ? 'Seeding...' : 'Load Sample Data'}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* TASK 2: Monthly Summary Card */}
@@ -5061,7 +5194,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
                 <DialogTrigger asChild>
                   <Button size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />Create</Button>
                 </DialogTrigger>
-                <DialogContent className="dialog-backdrop-enhanced">
+                <DialogContent className="dialog-backdrop-enhanced dialog-spring-entrance">
                   <DialogHeader>
                     <DialogTitle>Create Announcement</DialogTitle>
                     <DialogDescription>Post a new bulletin for all CLI inspectors</DialogDescription>
@@ -5758,15 +5891,38 @@ function CLIPerformance() {
 // ==================== ADMIN REPORTS ====================
 function AdminReports() {
   const [reportType, setReportType] = useState<'footplate' | 'ambush'>('footplate');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+
   return (
     <motion.div {...fadeIn}>
       <Card>
         <CardHeader><CardTitle className="text-lg">All Reports</CardTitle></CardHeader>
         <CardContent>
+          {/* Date Range Filter */}
+          <div className="flex flex-wrap items-end gap-3 mb-4 p-3 rounded-lg bg-muted/30 border border-border">
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground mr-1">
+              <Calendar className="h-4 w-4" />
+              Date Range:
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="admin-from-date" className="text-xs text-muted-foreground">From</Label>
+              <Input id="admin-from-date" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="h-9 w-[160px] text-sm" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="admin-to-date" className="text-xs text-muted-foreground">To</Label>
+              <Input id="admin-to-date" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="h-9 w-[160px] text-sm" />
+            </div>
+            {(fromDate || toDate) && (
+              <Button variant="ghost" size="sm" onClick={() => { setFromDate(''); setToDate(''); }} className="text-xs gap-1 text-muted-foreground hover:text-destructive">
+                <X className="h-3 w-3" />Clear
+              </Button>
+            )}
+          </div>
           <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush')}>
             <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger></TabsList>
-            <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin enableBulk /></TabsContent>
-            <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin enableBulk /></TabsContent>
+            <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
+            <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
           </Tabs>
         </CardContent>
       </Card>
@@ -5816,8 +5972,8 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); onOpenChange(v); }}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto dialog-backdrop-enhanced">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto dialog-backdrop-enhanced dialog-spring-entrance dialog-spring-entrance">
+        <DialogHeader className="dialog-header-gradient rounded-t-lg">
           <DialogTitle className="flex items-center gap-2 text-lg">
             <div className="p-2 rounded-lg bg-primary/10 text-primary">
               <UserPlus className="h-5 w-5" />
@@ -5826,7 +5982,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
           </DialogTitle>
           <DialogDescription>Create a new CLI employee account. The employee can login with the credentials you set.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2 form-field-stagger">
           {/* Employee ID & Name */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -5984,9 +6140,80 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
   );
 }
 
+// ==================== RESET PASSWORD DIALOG ====================
+function ResetPasswordDialog({ open, onOpenChange, userName, userId }: { open: boolean; onOpenChange: (open: boolean) => void; userName: string; userId: string }) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const resetForm = () => { setNewPassword(''); setConfirmPassword(''); setShowPassword(false); };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword) { toast.error('Please enter a new password'); return; }
+    if (newPassword.length < 6) { toast.error('Password must be at least 6 characters'); return; }
+    if (newPassword !== confirmPassword) { toast.error('Passwords do not match'); return; }
+    setLoading(true);
+    try {
+      await adminApi.resetUserPassword(userId, newPassword);
+      toast.success(`Password reset for ${userName}`);
+      resetForm();
+      onOpenChange(false);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to reset password');
+    } finally { setLoading(false); }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); onOpenChange(v); }}>
+      <DialogContent className="sm:max-w-md dialog-backdrop-enhanced dialog-spring-entrance">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-amber-600" />Reset Password</DialogTitle>
+          <DialogDescription>Set a new temporary password for <span className="font-semibold text-foreground">{userName}</span></DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          <div className="space-y-2">
+            <Label htmlFor="reset-new-pw">New Password <span className="text-destructive">*</span></Label>
+            <div className="relative group">
+              <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+              <Input id="reset-new-pw" type={showPassword ? 'text' : 'password'} placeholder="Min 6 characters" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="pl-10 pr-10 form-field-focus" />
+              <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-3 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="reset-confirm-pw">Confirm Password <span className="text-destructive">*</span></Label>
+            <div className="relative group">
+              <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+              <Input id="reset-confirm-pw" type={showPassword ? 'text' : 'password'} placeholder="Re-enter password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={`pl-10 form-field-focus ${confirmPassword && newPassword !== confirmPassword ? 'border-destructive focus:ring-destructive/20' : ''}`} />
+              {confirmPassword && newPassword !== confirmPassword && (
+                <p className="text-xs text-destructive mt-1 flex items-center gap-1"><XCircle className="h-3 w-3" /> Passwords do not match</p>
+              )}
+            </div>
+          </div>
+          <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-3">
+            <div className="flex items-start gap-2">
+              <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <p className="text-xs text-amber-700 dark:text-amber-300">The user will need to change this password from their Profile page after logging in.</p>
+            </div>
+          </div>
+          <DialogFooter className="gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => { resetForm(); onOpenChange(false); }}>Cancel</Button>
+            <Button type="submit" className="gap-2" disabled={loading}>
+              {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <><KeyRound className="h-4 w-4" />Reset Password</>}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ==================== USERS MANAGEMENT ====================
 function UsersManagement() {
-  const [users, setUsers] = useState<Array<{ id: string; name: string; employeeId: string; phone: string; hq: string | null; isActive: boolean; createdAt: string; _count: { footPlateReports: number; ambushReports: number }; isCreatedByAdmin?: boolean; }>>([]);
+  const [users, setUsers] = useState<Array<{ id: string; name: string; employeeId: string; phone: string; hq: string | null; isActive: boolean; createdAt: string; _count: { footPlateReports: number; ambushReports: number }; isCreatedByAdmin?: boolean; lastActivity?: string | null; }>>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [detailUser, setDetailUser] = useState<string | null>(null);
@@ -5994,6 +6221,8 @@ function UsersManagement() {
   const [userDetail, setUserDetail] = useState<Record<string, unknown> | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [addUserOpen, setAddUserOpen] = useState(false);
+  const [resetPwUser, setResetPwUser] = useState<{ id: string; name: string } | null>(null);
+  const [resetPwOpen, setResetPwOpen] = useState(false);
   const loadUsers = useCallback(async () => {
     try { setUsers((await adminApi.getUsers() as { users: typeof users }).users || []); }
     catch { toast.error('Failed to load users'); }
@@ -6044,24 +6273,26 @@ function UsersManagement() {
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search users..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
           <div className="table-modern">
             <Table>
-              <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">Phone</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="px-4 py-3">Status</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Reports</TableHead><TableHead className="px-4 py-3">Action</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">Phone</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Last Seen</TableHead><TableHead className="px-4 py-3">Status</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Reports</TableHead><TableHead className="px-4 py-3">Actions</TableHead></TableRow></TableHeader>
               <TableBody>
                 {filteredUsers.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-12">
+                  <TableRow><TableCell colSpan={8} className="text-center py-12">
                     <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center"><Users className="h-7 w-7 opacity-40" /></div>
                     <p className="font-medium text-muted-foreground">No users found</p>
                   </TableCell></TableRow>
                 ) : filteredUsers.map((u) => (
-                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer table-row-hover-green" onClick={() => openUserDetail(u.id)}>
-                    <TableCell className="font-medium">{u.name}</TableCell>
+                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer table-row-hover-green stagger-row-enter" style={{ animationDelay: `${filteredUsers.indexOf(u) * 0.04}s` }} onClick={() => openUserDetail(u.id)}>
+                    <TableCell className="font-medium"><div className="flex items-center gap-2"><span className="avatar-initials-sm">{u.name?.charAt(0)?.toUpperCase() || '?'}</span>{u.name}</div></TableCell>
                     <TableCell className="hidden sm:table-cell text-sm">{u.employeeId}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{u.phone}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{u.hq || '-'}</TableCell>
-                    <TableCell><Badge variant={u.isActive ? 'default' : 'destructive'}>{u.isActive ? 'Active' : 'Inactive'}</Badge></TableCell>
+                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{u.lastActivity ? formatRelativeTime(u.lastActivity) : <span className="text-muted-foreground/50">Never</span>}</TableCell>
+                    <TableCell><Badge variant={u.isActive ? 'default' : 'destructive'}>{u.isActive ? 'Active' : 'Inactive'}</Badge>{u.isCreatedByAdmin && <Badge variant="outline" className="ml-1.5 text-[10px] px-1.5 py-0 border-blue-300 text-blue-600 dark:border-blue-700 dark:text-blue-400">Admin</Badge>}</TableCell>
                     <TableCell className="hidden lg:table-cell text-sm">{u._count.footPlateReports + u._count.ambushReports}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); openUserDetail(u.id); }} className="gap-1 btn-icon-hover"><Eye className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setResetPwUser({ id: u.id, name: u.name }); setResetPwOpen(true); }} className="gap-1 btn-icon-hover" title="Reset Password"><KeyRound className="h-3.5 w-3.5" /></Button>
                         <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); toggleActive(u.id, !u.isActive); }}>{u.isActive ? 'Deactivate' : 'Activate'}</Button>
                       </div>
                     </TableCell>
@@ -6075,7 +6306,7 @@ function UsersManagement() {
 
       {/* User Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced dialog-spring-entrance">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><User className="h-5 w-5 text-primary" />User Details</DialogTitle>
           </DialogHeader>
@@ -6116,6 +6347,16 @@ function UsersManagement() {
         onOpenChange={setAddUserOpen}
         onUserAdded={loadUsers}
       />
+
+      {/* Reset Password Dialog */}
+      {resetPwUser && (
+        <ResetPasswordDialog
+          open={resetPwOpen}
+          onOpenChange={setResetPwOpen}
+          userName={resetPwUser.name}
+          userId={resetPwUser.id}
+        />
+      )}
     </motion.div>
   );
 }
@@ -6342,7 +6583,7 @@ function KeyboardShortcutsModal({ open, onOpenChange }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm dialog-backdrop-enhanced">
+      <DialogContent className="max-w-sm dialog-backdrop-enhanced dialog-spring-entrance">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Keyboard className="h-5 w-5 text-primary" />Keyboard Shortcuts</DialogTitle>
           <DialogDescription>Use these shortcuts to navigate faster</DialogDescription>
