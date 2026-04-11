@@ -61,6 +61,7 @@ import {
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
+  UserPlus, UserCheck, KeyRound, BadgeCheck,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -737,6 +738,10 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
   const [lpList, setLpList] = useState<Array<{ name: string; hq: string }>>([]);
   const [alpList, setAlpList] = useState<Array<{ name: string; hq: string }>>([]);
   const [loading, setLoading] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const [isVerified, setIsVerified] = useState(false);
+  const [verifiedName, setVerifiedName] = useState('');
+  const [verificationError, setVerificationError] = useState('');
 
   const updateForm = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
   const addLpEntry = () => setLpList((l) => [...l, { name: '', hq: '' }]);
@@ -748,8 +753,32 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
   const updateAlpEntry = (idx: number, field: 'name' | 'hq', value: string) =>
     setAlpList((l) => l.map((e, i) => (i === idx ? { ...e, [field]: value } : e)));
 
+  const handleValidate = async () => {
+    if (!form.employeeId.trim()) { toast.error('Please enter your Employee ID'); return; }
+    setValidating(true);
+    setVerificationError('');
+    setIsVerified(false);
+    setVerifiedName('');
+    try {
+      const result = await authApi.validateEmployee(form.employeeId.trim()) as { valid: boolean; user?: { name: string; employeeId: string }; message: string };
+      if (result.valid) {
+        setIsVerified(true);
+        setVerifiedName(result.user?.name || '');
+        updateForm('name', result.user?.name || '');
+        toast.success('Employee ID verified! Please set your password to complete registration.');
+      } else {
+        setVerificationError(result.message);
+        toast.error(result.message);
+      }
+    } catch {
+      setVerificationError('Validation failed. Please check your Employee ID and try again.');
+      toast.error('Validation failed');
+    } finally { setValidating(false); }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isVerified) { toast.error('Please verify your Employee ID first'); return; }
     if (!form.name || !form.employeeId || !form.phone || !form.password) { toast.error('Please fill all required fields'); return; }
     if (form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
     if (form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
@@ -798,54 +827,149 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
 
         <Card className="shadow-xl overflow-hidden login-card-glow">
           <CardContent className="pt-6">
-            {/* Multi-step progress indicator */}
+            {/* Step Progress Indicator */}
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
-                {['Personal Info', 'Contact', 'Lists'].map((step, idx) => (
+                {['Verify ID', 'Set Password'].map((step, idx) => (
                   <div key={step} className="flex items-center flex-1">
                     <div className="flex items-center gap-2">
                       <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                        idx === 0 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                        (idx === 0 && !isVerified) || (idx === 1 && isVerified)
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground'
                       }`}>
-                        {idx + 1}
+                        {idx === 0 && !isVerified ? (validating ? '...' : '1') : idx === 0 ? '✓' : (isVerified ? '2' : '2')}
                       </div>
-                      <span className={`text-xs font-medium hidden sm:inline ${idx === 0 ? 'text-foreground' : 'text-muted-foreground'}`}>{step}</span>
+                      <span className={`text-xs font-medium hidden sm:inline ${(idx === 0 && !isVerified) || (idx === 1 && isVerified) ? 'text-foreground' : 'text-muted-foreground'}`}>{step}</span>
                     </div>
-                    {idx < 2 && <div className="flex-1 h-px bg-border mx-3" />}
+                    {idx < 1 && <div className="flex-1 h-px bg-border mx-3" />}
                   </div>
                 ))}
               </div>
               <div className="h-1 bg-muted rounded-full overflow-hidden">
-                <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: '33%' }} />
+                <motion.div
+                  className="h-full bg-primary rounded-full"
+                  animate={{ width: isVerified ? '100%' : '33%' }}
+                  transition={{ duration: 0.5 }}
+                />
               </div>
             </div>
+
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Full Name *</Label>
-                  <Input id="name" value={form.name} onChange={(e) => updateForm('name', e.target.value)} placeholder="Your full name" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
+              {/* Step 1: Verify Employee ID */}
+              {!isVerified && (
+                <div className="space-y-4">
+                  <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-3">
+                    <div className="flex items-start gap-2">
+                      <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                      <div className="text-xs text-amber-700 dark:text-amber-300">
+                        <p className="font-medium">Admin Verification Required</p>
+                        <p>Your Employee ID must be registered by your administrator before you can create an account.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="empId" className="flex items-center gap-1.5">
+                      <BadgeCheck className="h-3.5 w-3.5 text-primary" />
+                      Employee ID <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative group">
+                      <Shield className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                      <Input
+                        id="empId"
+                        value={form.employeeId}
+                        onChange={(e) => { updateForm('employeeId', e.target.value); setVerificationError(''); setIsVerified(false); }}
+                        placeholder="Enter your Employee ID"
+                        disabled={validating}
+                        className={`pl-10 form-field-focus ${verificationError ? 'border-destructive' : isVerified ? 'border-green-500' : ''}`}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleValidate(); } }}
+                      />
+                    </div>
+                  </div>
+
+                  {verificationError && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="rounded-lg bg-destructive/10 border border-destructive/20 p-3"
+                    >
+                      <div className="flex items-start gap-2">
+                        <XCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+                        <p className="text-xs text-destructive">{verificationError}</p>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  <Button type="button" className="w-full btn-gradient gap-2" onClick={handleValidate} disabled={validating || !form.employeeId.trim()}>
+                    {validating ? (
+                      <span className="flex items-center gap-2">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                        Verifying Employee ID...
+                      </span>
+                    ) : (
+                      <>
+                        <UserCheck className="h-4 w-4" />
+                        Verify Employee ID
+                      </>
+                    )}
+                  </Button>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="empId">Employee ID *</Label>
-                  <Input id="empId" value={form.employeeId} onChange={(e) => updateForm('employeeId', e.target.value)} placeholder="e.g. CLI2024001" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number *</Label>
-                  <Input id="phone" value={form.phone} onChange={(e) => updateForm('phone', e.target.value)} placeholder="10-digit mobile number" type="tel" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="hq">Headquarters (HQ)</Label>
-                  <Input id="hq" value={form.hq} onChange={(e) => updateForm('hq', e.target.value)} placeholder="e.g. New Delhi" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password *</Label>
-                  <Input id="password" type="password" value={form.password} onChange={(e) => updateForm('password', e.target.value)} placeholder="Min 6 characters" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="confirmPassword">Confirm Password *</Label>
-                  <Input id="confirmPassword" type="password" value={form.confirmPassword} onChange={(e) => updateForm('confirmPassword', e.target.value)} placeholder="Re-enter password" className="focus:ring-2 focus:ring-primary/20 transition-all form-field-focus" />
-                </div>
-              </div>
+              )}
+
+              {/* Step 2: Registration Form (shown after verification) */}
+              {isVerified && (
+                <div className="space-y-4">
+                  {/* Verified Banner */}
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800/50 p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 shrink-0" />
+                      <div className="text-xs text-green-700 dark:text-green-300">
+                        <span className="font-medium">Verified as {verifiedName}</span>
+                        <span className="text-green-600 dark:text-green-400 ml-1">({form.employeeId})</span>
+                      </div>
+                    </div>
+                  </motion.div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Full Name *</Label>
+                      <Input id="name" value={form.name} onChange={(e) => updateForm('name', e.target.value)} placeholder="Your full name" className="form-field-focus" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">Phone Number *</Label>
+                      <div className="relative group">
+                        <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input id="phone" value={form.phone} onChange={(e) => updateForm('phone', e.target.value)} placeholder="10-digit mobile number" type="tel" className="pl-10 form-field-focus" />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="hq">Headquarters (HQ)</Label>
+                      <div className="relative group">
+                        <Building2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input id="hq" value={form.hq} onChange={(e) => updateForm('hq', e.target.value)} placeholder="e.g. New Delhi" className="pl-10 form-field-focus" />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="password">Password *</Label>
+                      <div className="relative group">
+                        <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input id="password" type="password" value={form.password} onChange={(e) => updateForm('password', e.target.value)} placeholder="Min 6 characters" className="pl-10 form-field-focus" />
+                      </div>
+                    </div>
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="confirmPassword">Confirm Password *</Label>
+                      <div className="relative group">
+                        <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input id="confirmPassword" type="password" value={form.confirmPassword} onChange={(e) => updateForm('confirmPassword', e.target.value)} placeholder="Re-enter password" className={`pl-10 form-field-focus ${form.confirmPassword && form.password !== form.confirmPassword ? 'border-destructive' : ''}`} />
+                      </div>
+                    </div>
+                  </div>
+
               <div className="form-divider-enhanced" />
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -877,11 +1001,21 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                 <Button type="submit" className="flex-1 btn-gradient" disabled={loading}>
                   {loading ? (
                     <span className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />Registering...</span>
-                  ) : 'Register'}
+                  ) : 'Complete Registration'}
                 </Button>
-                <Button type="button" variant="outline" onClick={onGoLogin}>Back to Login</Button>
+                <Button type="button" variant="outline" onClick={() => { setIsVerified(false); setVerificationError(''); setVerifiedName(''); }}>Back</Button>
               </div>
+                </div>
+              )}
             </form>
+            <div className="mt-4 text-center">
+              <p className="text-sm text-muted-foreground">
+                Already have an account?{' '}
+                <button onClick={onGoLogin} className="text-primary font-medium hover:underline">
+                  Sign in here
+                </button>
+              </p>
+            </div>
           </CardContent>
         </Card>
 
@@ -5640,15 +5774,226 @@ function AdminReports() {
   );
 }
 
+// ==================== ADD NEW CLI USER DIALOG ====================
+function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; onOpenChange: (open: boolean) => void; onUserAdded: () => void }) {
+  const [form, setForm] = useState({ name: '', employeeId: '', phone: '', hq: '', password: '', confirmPassword: '' });
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const updateField = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+
+  const resetForm = () => setForm({ name: '', employeeId: '', phone: '', hq: '', password: '', confirmPassword: '' });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) { toast.error('Please enter the employee name'); return; }
+    if (!form.employeeId.trim()) { toast.error('Please enter the Employee ID'); return; }
+    if (form.employeeId.trim().length < 3) { toast.error('Employee ID must be at least 3 characters'); return; }
+    if (!form.phone.trim()) { toast.error('Please enter the mobile number'); return; }
+    if (!form.password) { toast.error('Please set a password for the user'); return; }
+    if (form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
+    if (form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
+
+    setLoading(true);
+    try {
+      await adminApi.addUser({
+        name: form.name.trim(),
+        employeeId: form.employeeId.trim(),
+        phone: form.phone.trim(),
+        hq: form.hq.trim() || undefined,
+        password: form.password,
+      });
+      toast.success(`CLI user "${form.name.trim()}" (${form.employeeId.trim()}) created successfully!`);
+      resetForm();
+      onOpenChange(false);
+      onUserAdded();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to create user');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); onOpenChange(v); }}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto dialog-backdrop-enhanced">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-lg">
+            <div className="p-2 rounded-lg bg-primary/10 text-primary">
+              <UserPlus className="h-5 w-5" />
+            </div>
+            Add New CLI User
+          </DialogTitle>
+          <DialogDescription>Create a new CLI employee account. The employee can login with the credentials you set.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          {/* Employee ID & Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="add-empId" className="flex items-center gap-1.5">
+                <BadgeCheck className="h-3.5 w-3.5 text-primary" />
+                Employee ID <span className="text-destructive">*</span>
+              </Label>
+              <div className="relative group">
+                <Shield className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                  id="add-empId"
+                  placeholder="e.g. CLI2025001"
+                  value={form.employeeId}
+                  onChange={(e) => updateField('employeeId', e.target.value)}
+                  className="pl-10 form-field-focus"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-name">
+                Full Name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="add-name"
+                placeholder="Employee full name"
+                value={form.name}
+                onChange={(e) => updateField('name', e.target.value)}
+                className="form-field-focus"
+              />
+            </div>
+          </div>
+
+          {/* Mobile & HQ */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="add-phone" className="flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-primary" />
+                Mobile Number <span className="text-destructive">*</span>
+              </Label>
+              <div className="relative group">
+                <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                  id="add-phone"
+                  placeholder="10-digit mobile number"
+                  value={form.phone}
+                  onChange={(e) => updateField('phone', e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
+                  className="pl-10 form-field-focus"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-hq" className="flex items-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5 text-primary" />
+                HQ / Division
+              </Label>
+              <div className="relative group">
+                <Building2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                  id="add-hq"
+                  placeholder="e.g. HQ Northern Railway"
+                  value={form.hq}
+                  onChange={(e) => updateField('hq', e.target.value)}
+                  className="pl-10 form-field-focus"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="form-divider-enhanced" />
+
+          {/* Password Section */}
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="section-icon-badge"><KeyRound className="h-3.5 w-3.5" /></div>
+              <h4 className="font-medium text-sm">Set Initial Password</h4>
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0">Required</Badge>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="add-password">Password <span className="text-destructive">*</span></Label>
+                <div className="relative group">
+                  <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                  <Input
+                    id="add-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Min 6 characters"
+                    value={form.password}
+                    onChange={(e) => updateField('password', e.target.value)}
+                    className="pl-10 pr-10 form-field-focus"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-3 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="add-confirmPassword">Confirm Password <span className="text-destructive">*</span></Label>
+                <div className="relative group">
+                  <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                  <Input
+                    id="add-confirmPassword"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Re-enter password"
+                    value={form.confirmPassword}
+                    onChange={(e) => updateField('confirmPassword', e.target.value)}
+                    className={`pl-10 form-field-focus ${form.confirmPassword && form.password !== form.confirmPassword ? 'border-destructive focus:ring-destructive/20' : ''}`}
+                  />
+                  {form.confirmPassword && form.password !== form.confirmPassword && (
+                    <p className="text-xs text-destructive mt-1 flex items-center gap-1"><XCircle className="h-3 w-3" /> Passwords do not match</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Info Banner */}
+          <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 p-3">
+            <div className="flex items-start gap-2">
+              <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+              <div className="text-xs text-blue-700 dark:text-blue-300 space-y-0.5">
+                <p className="font-medium">How it works:</p>
+                <p>1. You create the user with an initial password.</p>
+                <p>2. Share the Employee ID and password with the employee.</p>
+                <p>3. The employee can login and change their password from Profile.</p>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => { resetForm(); onOpenChange(false); }}>
+              Cancel
+            </Button>
+            <Button type="submit" className="btn-gradient gap-2" disabled={loading}>
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  Creating...
+                </span>
+              ) : (
+                <>
+                  <UserPlus className="h-4 w-4" />
+                  Create User
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ==================== USERS MANAGEMENT ====================
 function UsersManagement() {
-  const [users, setUsers] = useState<Array<{ id: string; name: string; employeeId: string; phone: string; hq: string | null; isActive: boolean; createdAt: string; _count: { footPlateReports: number; ambushReports: number }; }>>([]);
+  const [users, setUsers] = useState<Array<{ id: string; name: string; employeeId: string; phone: string; hq: string | null; isActive: boolean; createdAt: string; _count: { footPlateReports: number; ambushReports: number }; isCreatedByAdmin?: boolean; }>>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [detailUser, setDetailUser] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [userDetail, setUserDetail] = useState<Record<string, unknown> | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [addUserOpen, setAddUserOpen] = useState(false);
   const loadUsers = useCallback(async () => {
     try { setUsers((await adminApi.getUsers() as { users: typeof users }).users || []); }
     catch { toast.error('Failed to load users'); }
@@ -5680,7 +6025,21 @@ function UsersManagement() {
   return (
     <motion.div {...fadeIn}>
       <Card>
-        <CardHeader><CardTitle className="text-lg">CLI Users Management</CardTitle><CardDescription>{users.length} registered CLI users</CardDescription></CardHeader>
+        <CardHeader>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary" />
+                CLI Users Management
+              </CardTitle>
+              <CardDescription>{users.length} registered CLI users</CardDescription>
+            </div>
+            <Button className="btn-gradient gap-2 self-start" onClick={() => setAddUserOpen(true)}>
+              <UserPlus className="h-4 w-4" />
+              Add New User
+            </Button>
+          </div>
+        </CardHeader>
         <CardContent className="space-y-3">
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search users..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
           <div className="table-modern">
@@ -5750,6 +6109,13 @@ function UsersManagement() {
           <DialogFooter><Button variant="outline" onClick={() => setDetailOpen(false)}>Close</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Add New User Dialog */}
+      <AddNewUserDialog
+        open={addUserOpen}
+        onOpenChange={setAddUserOpen}
+        onUserAdded={loadUsers}
+      />
     </motion.div>
   );
 }

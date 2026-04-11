@@ -839,3 +839,57 @@ Stage Summary:
 8. Role-based API middleware helper for cleaner auth
 9. Data backup/restore functionality
 10. Inspection streak achievement badges and gamification system
+
+---
+Task ID: admin-add-user-feature
+Agent: Main Orchestrator
+Task: Admin Add New CLI User with Employee ID validation
+
+Work Log:
+- Updated Prisma schema: Added `isCreatedByAdmin Boolean @default(false)` to User model
+- Pushed schema to database and regenerated Prisma client
+- Created POST /api/admin/users endpoint: Admin can create CLI users with Employee ID, Name, Mobile Number, HQ, Password
+  - Validates required fields, min lengths, duplicate Employee ID, duplicate phone
+  - Sets isCreatedByAdmin = true for admin-created users
+  - Returns created user details
+- Created POST /api/auth/validate-employee endpoint: Validates Employee ID against admin-created records
+  - Checks if Employee ID exists and was created by admin
+  - Returns validation status with user info (name, employeeId) if valid
+  - Returns helpful error messages for unregistered/inactive/unapproved IDs
+- Updated POST /api/auth/signup endpoint: Now validates Employee ID was pre-created by Admin
+  - Checks isCreatedByAdmin flag before allowing registration
+  - Updates existing user record (password, phone) instead of creating new
+- Updated lib/api.ts: Added adminApi.addUser() and authApi.validateEmployee() methods
+- Updated seed-data endpoint: Sets isCreatedByAdmin = true for all seeded users
+- Built AddNewUserDialog component in page.tsx:
+  - Form fields: Employee ID, Full Name, Mobile Number, HQ, Password, Confirm Password
+  - Input validation: required fields, min lengths, password match
+  - Icons: BadgeCheck, Shield, Phone, Building2, KeyRound
+  - Password show/hide toggle
+  - Info banner explaining the workflow
+  - Loading states with spinner animation
+  - Connected to adminApi.addUser()
+- Updated UsersManagement component:
+  - Added "Add New User" button with UserPlus icon in card header
+  - Integrated AddNewUserDialog with onUserAdded callback to refresh list
+  - Updated users type to include isCreatedByAdmin field
+- Redesigned SignupPage with 2-step flow:
+  - Step 1 "Verify ID": Enter Employee ID → Click "Verify Employee ID" → API validates against admin records
+  - Step 2 "Set Password": After verification, shows user name and registration form
+  - Progress bar with framer-motion animation (33% → 100%)
+  - Amber info banner explaining admin verification requirement
+  - Green success banner showing verified user name
+  - Red error banner for invalid Employee IDs
+  - "Already have an account? Sign in here" link
+  - "Back" button to go back to verification step
+- Added new lucide icons: UserPlus, UserCheck, KeyRound, BadgeCheck
+- API tests verified: Add user (200), Validate employee (200), Duplicate check (409), Unknown ID (valid:false)
+- Lint passes cleanly with zero errors
+
+Stage Summary:
+- **Schema**: User model now has `isCreatedByAdmin` boolean field
+- **New APIs**: 2 new endpoints (POST /api/admin/users for creating, POST /api/auth/validate-employee for validation)
+- **Modified APIs**: POST /api/auth/signup now validates Employee ID against admin records; POST /api/admin/seed-data marks users as admin-created
+- **Frontend**: AddNewUserDialog (170+ lines), SignupPage redesign with 2-step verification flow
+- **page.tsx**: ~6300+ lines (47+ React components)
+- **Flow**: Admin creates user → Employee ID registered → CLI user verifies ID on signup → Sets password → Complete registration

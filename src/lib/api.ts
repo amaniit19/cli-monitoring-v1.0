@@ -48,6 +48,8 @@ export const authApi = {
   login: (employeeId: string, password: string) =>
     apiRequest('/api/auth/login', { method: 'POST', body: { employeeId, password } }),
   getMe: () => apiRequest('/api/auth/me'),
+  validateEmployee: (employeeId: string) =>
+    apiRequest('/api/auth/validate-employee', { method: 'POST', body: { employeeId } }),
 };
 
 export const footPlateApi = {
@@ -71,6 +73,8 @@ export const ambushApi = {
 export const adminApi = {
   getDashboard: (period?: string) => apiRequest(`/api/admin/dashboard?period=${period || 'month'}`),
   getUsers: () => apiRequest('/api/admin/users'),
+  addUser: (data: { name: string; employeeId: string; phone: string; hq?: string; password: string }) =>
+    apiRequest('/api/admin/users', { method: 'POST', body: data }),
   updateUser: (userId: string, isActive: boolean) =>
     apiRequest('/api/admin/users', { method: 'PATCH', body: { userId, isActive } }),
   seedAdmin: (employeeId: string, password: string, token: string) =>

@@ -1,6 +1,76 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyToken } from '@/lib/auth';
+import { verifyToken, hashPassword } from '@/lib/auth';
 import { db } from '@/lib/db';
+
+export async function POST(request: NextRequest) {
+  try {
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const payload = verifyToken(token);
+    if (!payload || payload.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const { name, employeeId, phone, hq, password } = body;
+
+    if (!name || !employeeId || !phone || !password) {
+      return NextResponse.json({ error: 'Name, Employee ID, Mobile Number, and Password are required' }, { status: 400 });
+    }
+
+    if (employeeId.trim().length < 3) {
+      return NextResponse.json({ error: 'Employee ID must be at least 3 characters' }, { status: 400 });
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
+    }
+
+    // Check if Employee ID already exists
+    const existingUser = await db.user.findUnique({ where: { employeeId: employeeId.trim() } });
+    if (existingUser) {
+      return NextResponse.json({ error: 'Employee ID already exists' }, { status: 409 });
+    }
+
+    // Check if phone already exists
+    const existingPhone = await db.user.findFirst({ where: { phone: phone.trim() } });
+    if (existingPhone) {
+      return NextResponse.json({ error: 'Mobile number already registered' }, { status: 409 });
+    }
+
+    const hashedPassword = await hashPassword(password);
+
+    const user = await db.user.create({
+      data: {
+        name: name.trim(),
+        employeeId: employeeId.trim(),
+        phone: phone.trim(),
+        password: hashedPassword,
+        role: 'CLI',
+        hq: hq?.trim() || null,
+        isCreatedByAdmin: true,
+        isActive: true,
+      },
+    });
+
+    return NextResponse.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        employeeId: user.employeeId,
+        phone: user.phone,
+        hq: user.hq,
+        isActive: user.isActive,
+        isCreatedByAdmin: user.isCreatedByAdmin,
+        createdAt: user.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error('Add user error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {

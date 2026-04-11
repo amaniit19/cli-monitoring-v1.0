@@ -50,11 +50,14 @@ export async function POST(request: NextRequest) {
             role: 'CLI',
             hq: cli.hq,
             isActive: true,
+            isCreatedByAdmin: true,
           },
         });
         userIds.push(user.id);
         createdUsers.push(cli.employeeId);
       } else {
+        // Update existing user to mark as admin-created
+        await db.user.update({ where: { employeeId: cli.employeeId }, data: { isCreatedByAdmin: true } });
         userIds.push(existing.id);
       }
     }

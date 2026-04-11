@@ -11,28 +11,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Name, Employee ID, Phone, and Password are required' }, { status: 400 });
     }
 
-    const existingUser = await db.user.findUnique({ where: { employeeId } });
-    if (existingUser) {
-      return NextResponse.json({ error: 'Employee ID already registered' }, { status: 409 });
+    // Validate Employee ID exists and was created by Admin
+    const existingUser = await db.user.findUnique({
+      where: { employeeId },
+      select: { id: true, isCreatedByAdmin: true, role: true, isActive: true },
+    });
+
+    if (!existingUser || existingUser.role === 'ADMIN') {
+      return NextResponse.json({ error: 'Your Employee ID is not registered. Please contact your administrator to get access.' }, { status: 403 });
     }
 
-    const existingPhone = await db.user.findFirst({ where: { phone } });
-    if (existingPhone) {
-      return NextResponse.json({ error: 'Phone number already registered' }, { status: 409 });
+    if (!existingUser.isActive) {
+      return NextResponse.json({ error: 'Your account has been deactivated. Contact admin.' }, { status: 403 });
     }
 
+    if (!existingUser.isCreatedByAdmin) {
+      return NextResponse.json({ error: 'Your Employee ID was not approved by admin. Please contact your administrator.' }, { status: 403 });
+    }
+
+    // Employee ID was pre-created by Admin, now update with password and other details
     const hashedPassword = await hashPassword(password);
 
-    const user = await db.user.create({
+    const user = await db.user.update({
+      where: { employeeId },
       data: {
-        name,
-        employeeId,
-        phone,
+        phone: phone.trim(),
         password: hashedPassword,
-        role: 'CLI',
-        hq: hq || '',
-        lpList: lpList ? JSON.stringify(lpList) : null,
-        alpList: alpList ? JSON.stringify(alpList) : null,
+        name: name.trim(),
+        hq: hq || undefined,
+        lpList: lpList ? JSON.stringify(lpList) : undefined,
+        alpList: alpList ? JSON.stringify(alpList) : undefined,
       },
     });
 

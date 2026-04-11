@@ -17,7 +17,8 @@ model User {
   hq          String?
   lpList      String?  // JSON array of {name, hq}
   alpList     String?  // JSON array of {name, hq}
-  isActive    Boolean  @default(true)
+  isActive         Boolean  @default(true)
+  isCreatedByAdmin Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
