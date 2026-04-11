@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, cliSummaryApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -57,6 +57,7 @@ import {
   Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, Confetti,
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
+  Send,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -82,6 +83,7 @@ interface FootPlateReport {
   signalCheck: string;
   availableTime: string | null;
   dayNight: string;
+  status: string;
   createdAt: string;
   user?: { name: string; employeeId: string; hq: string | null };
 }
@@ -105,6 +107,7 @@ interface AmbushReport {
   cvvrs: boolean;
   overspeed: boolean;
   remarks: string | null;
+  status: string;
   createdAt: string;
   user?: { name: string; employeeId: string; hq: string | null };
 }
@@ -153,6 +156,25 @@ interface Announcement {
   priority: 'high' | 'medium' | 'low';
   createdAt: string;
   createdBy?: string;
+}
+
+interface DirectMessage {
+  id: string;
+  senderId: string;
+  receiverId: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+  sender?: { name: string };
+}
+
+interface InspectionGap {
+  userId: string;
+  name: string;
+  employeeId: string;
+  hq: string | null;
+  lastActivity: string | null;
+  daysSinceActivity: number;
 }
 
 // ==================== UTILITIES ====================
@@ -1017,7 +1039,7 @@ function NotificationBell() {
 
 // ==================== SIDEBAR COMPONENT ====================
 function SidebarMenu({
-  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts,
+  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts, inboxSlot,
 }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
@@ -1027,6 +1049,7 @@ function SidebarMenu({
   userRole: string;
   dividerAfter?: number;
   onShowShortcuts?: () => void;
+  inboxSlot?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -1038,6 +1061,7 @@ function SidebarMenu({
         <div className="flex items-center gap-2"><Train className="h-5 w-5" /><span className="font-semibold text-sm">CLI Monitor</span></div>
         <div className="ml-auto flex items-center gap-1">
           <NotificationBell />
+          {inboxSlot}
           <div className="text-xs opacity-80">{userName}</div>
         </div>
       </div>
@@ -1050,7 +1074,10 @@ function SidebarMenu({
             <div className="font-bold text-sm leading-tight">CLI Work Monitor</div>
             <div className="text-[10px] opacity-70">Railway Monitoring</div>
           </div>
-          <NotificationBell />
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            {inboxSlot}
+          </div>
         </div>
         <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} />
       </aside>
@@ -1476,7 +1503,7 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
 }
 
 // ==================== REPORTS TABLE ====================
-function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?: string }) {
+function ReportsTable({ type, userId, isAdmin }: { type: 'footplate' | 'ambush'; userId?: string; isAdmin?: boolean }) {
   const [reports, setReports] = useState<FootPlateReport[] | AmbushReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -1616,17 +1643,17 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
           <TableHeader className="sticky top-0 z-10 bg-card">
             {type === 'footplate' ? (
               <TableRow className="bg-muted/50 border-b-2 border-border">
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}
               </TableRow>
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead><TableHead></TableHead>
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
           <TableBody>
             {filteredReports.length === 0 ? (
-              <TableRow><TableCell colSpan={type === 'footplate' ? 6 : 6} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
+              <TableRow><TableCell colSpan={type === 'footplate' ? (isAdmin ? 7 : 6) : (isAdmin ? 7 : 6)} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
                 <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
@@ -1641,6 +1668,20 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
                       <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1.5 rounded-full btn-icon-hover transition-all duration-300"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
                     </div>
                   </TableCell>
+                  {isAdmin && (
+                    <TableCell className="px-4 py-3">
+                      <StatusBadge status={(report as FootPlateReport).status || 'submitted'} onCycle={async () => {
+                        const statuses = ['submitted', 'reviewed', 'flagged'];
+                        const current = statuses.indexOf((report as FootPlateReport).status || 'submitted');
+                        const next = statuses[(current + 1) % statuses.length];
+                        try {
+                          await footPlateApi.updateStatus(report.id, next);
+                          setReports((prev) => prev.map((r) => r.id === report.id ? { ...r, status: next } : r));
+                          toast.success(`Status updated to ${next}`);
+                        } catch { toast.error('Failed to update status'); }
+                      }} />
+                    </TableCell>
+                  )}
                 </TableRow>
               ) : (
                 <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
@@ -1649,6 +1690,20 @@ function ReportsTable({ type, userId }: { type: 'footplate' | 'ambush'; userId?:
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
                   <TableCell className="px-4 py-3"><ComplianceScoreBadge report={report as AmbushReport} /></TableCell>
+                  {isAdmin && (
+                    <TableCell className="px-4 py-3">
+                      <StatusBadge status={(report as AmbushReport).status || 'submitted'} onCycle={async () => {
+                        const statuses = ['submitted', 'reviewed', 'flagged'];
+                        const current = statuses.indexOf((report as AmbushReport).status || 'submitted');
+                        const next = statuses[(current + 1) % statuses.length];
+                        try {
+                          await ambushApi.updateStatus(report.id, next);
+                          setReports((prev) => prev.map((r) => r.id === report.id ? { ...r, status: next } : r));
+                          toast.success(`Status updated to ${next}`);
+                        } catch { toast.error('Failed to update status'); }
+                      }} />
+                    </TableCell>
+                  )}
                   <TableCell className="px-4 py-3">
                     <button onClick={(e) => { e.stopPropagation(); setDetailReport(report.id); setDetailOpen(true); }} className="p-1.5 rounded-full btn-icon-hover transition-all duration-300"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
                   </TableCell>
@@ -2372,11 +2427,281 @@ function DashboardFooter() {
   );
 }
 
+// ==================== CLI MESSAGE INBOX (FEATURE 1) ====================
+function CLIMessageInbox() {
+  const [messages, setMessages] = useState<DirectMessage[]>([]);
+  const [open, setOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const loadMessages = useCallback(() => {
+    // Get messages from admin (no specific userId needed, backend filters)
+    messagesApi.getConversation('admin').then((data) => {
+      const msgs = (data as { messages: DirectMessage[] }).messages || [];
+      setMessages(msgs);
+    }).catch(() => { /* silent */ });
+    messagesApi.getUnreadCount().then((data) => {
+      setUnreadCount(data.count || 0);
+    }).catch(() => { /* silent */ });
+  }, []);
+
+  useEffect(() => {
+    const tm = setTimeout(() => loadMessages(), 0);
+    return () => clearTimeout(tm);
+  }, [loadMessages]);
+
+  useEffect(() => {
+    if (open) {
+      messagesApi.markAsRead('admin').catch(() => { /* silent */ });
+      const tm = setTimeout(() => {
+        setUnreadCount(0);
+        setMessages((prev) => prev.map((m) => ({ ...m, isRead: true })));
+      }, 100);
+      return () => clearTimeout(tm);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (messages.length > 0 && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length]);
+
+  const handleSend = useCallback(async () => {
+    if (!replyText.trim()) return;
+    setSending(true);
+    try {
+      await messagesApi.send({ receiverId: 'admin', message: replyText.trim() });
+      setReplyText('');
+      loadMessages();
+    } catch { toast.error('Failed to send message'); }
+    finally { setSending(false); }
+  }, [replyText, loadMessages]);
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="flex items-center justify-center w-8 h-8 rounded-lg text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground transition-all duration-200 relative"
+        aria-label="Messages"
+      >
+        <Mail className="h-4 w-4" />
+        {unreadCount > 0 && (
+          <motion.span
+            key={unreadCount}
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+            className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 rounded-full border-2 border-primary flex items-center justify-center"
+          >
+            <span className="text-[7px] text-white font-bold">{unreadCount > 9 ? '9+' : unreadCount}</span>
+          </motion.span>
+        )}
+      </button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="w-full sm:w-96 p-0 flex flex-col">
+          <SheetHeader className="p-4 border-b">
+            <SheetTitle className="flex items-center gap-2">
+              <Mail className="h-5 w-5 text-primary" />
+              Messages from Admin
+              {unreadCount > 0 && (
+                <Badge variant="destructive" className="text-xs ml-1">{unreadCount} new</Badge>
+              )}
+            </SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {messages.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center">
+                  <Mail className="h-7 w-7 opacity-40" />
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">No messages yet</p>
+                <p className="text-xs text-muted-foreground/70 mt-1">Admin messages will appear here</p>
+              </div>
+            ) : messages.map((msg) => (
+              <motion.div
+                key={msg.id}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`flex ${msg.senderId === 'admin' ? 'justify-start' : 'justify-end'}`}
+              >
+                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
+                  msg.senderId === 'admin'
+                    ? msg.isRead
+                      ? 'bg-muted text-foreground'
+                      : 'bg-primary/10 text-foreground border border-primary/20'
+                    : 'bg-primary text-primary-foreground'
+                }`}>
+                  {msg.senderId === 'admin' && (
+                    <p className="text-[10px] font-medium text-muted-foreground mb-1">Admin</p>
+                  )}
+                  <p>{msg.message}</p>
+                  <p className={`text-[10px] mt-1 ${msg.senderId === 'admin' ? 'text-muted-foreground' : 'text-primary-foreground/70'}`}>
+                    {formatRelativeTime(msg.createdAt)}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+          <div className="p-4 border-t">
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Type a reply..."
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                className="flex-1 active:scale-[0.99] transition-transform"
+              />
+              <Button size="icon" onClick={handleSend} disabled={sending || !replyText.trim()} className="shrink-0">
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+// ==================== SEND MESSAGE DIALOG (FEATURE 1 - Admin) ====================
+function SendMessageDialog({ cliId, cliName, open, onClose }: { cliId: string; cliName: string; open: boolean; onClose: () => void }) {
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const handleSend = useCallback(async () => {
+    if (!message.trim()) return;
+    setSending(true);
+    try {
+      await messagesApi.send({ receiverId: cliId, message: message.trim() });
+      toast.success(`Message sent to ${cliName}`);
+      setMessage('');
+      onClose();
+    } catch { toast.error('Failed to send message'); }
+    finally { setSending(false); }
+  }, [message, cliId, cliName, onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      const tm = setTimeout(() => setMessage(''), 0);
+      return () => clearTimeout(tm);
+    }
+  }, [open]);
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Send className="h-5 w-5 text-primary" />
+            Send Message to {cliName}
+          </DialogTitle>
+          <DialogDescription>This message will appear in the CLI&apos;s inbox</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <Textarea
+            placeholder="Type your message here..."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={4}
+            className="active:scale-[0.99] transition-transform"
+          />
+          <p className="text-xs text-muted-foreground">{message.length} characters</p>
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSend} disabled={sending || !message.trim()} className="gap-1.5">
+            {sending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            {sending ? 'Sending...' : 'Send Message'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ==================== INSPECTION GAP ALERT (FEATURE 2) ====================
+function InspectionGapAlert() {
+  const [gaps, setGaps] = useState<InspectionGap[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const tm = setTimeout(() => {
+      adminGapsApi.getGaps().then((data) => {
+        setGaps((data as { gaps: InspectionGap[] }).gaps || []);
+      }).catch(() => { /* silent */ })
+      .finally(() => { setLoading(false); });
+    }, 0);
+    return () => clearTimeout(tm);
+  }, []);
+
+  if (loading) return <Skeleton className="h-32" />;
+  if (gaps.length === 0) return null;
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
+      <Card className="border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-950/20">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2 text-red-700 dark:text-red-400">
+            <AlertTriangle className="h-5 w-5" />
+            Inspection Gap Alert
+            <Badge variant="destructive" className="text-xs">{gaps.length}</Badge>
+          </CardTitle>
+          <CardDescription className="text-red-600/80 dark:text-red-400/80">
+            CLIs with no report submissions in the last 7 days
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2 max-h-48 overflow-y-auto">
+            {gaps.map((gap) => (
+              <div key={gap.userId} className="flex items-center gap-3 p-2.5 rounded-lg bg-white/60 dark:bg-card/60 border border-red-100 dark:border-red-900/40">
+                <div className="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="h-4 w-4 text-red-500" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{gap.name}</p>
+                  <p className="text-xs text-muted-foreground">{gap.employeeId} {gap.hq ? `• ${gap.hq}` : ''}</p>
+                </div>
+                <Badge variant="outline" className="text-xs text-red-600 border-red-200 dark:border-red-800 dark:text-red-400 shrink-0">
+                  {gap.daysSinceActivity} days
+                </Badge>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+// ==================== STATUS BADGE (FEATURE 3) ====================
+function StatusBadge({ status, onCycle }: { status: string; onCycle: () => void }) {
+  const statusConfig: Record<string, { label: string; className: string }> = {
+    submitted: { label: 'Submitted', className: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800' },
+    reviewed: { label: 'Reviewed', className: 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800' },
+    flagged: { label: 'Flagged', className: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' },
+  };
+  const config = statusConfig[status] || statusConfig.submitted;
+
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); onCycle(); }}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-all duration-200 active:scale-[0.95] hover:shadow-sm cursor-pointer ${config.className}`}
+      title="Click to change status"
+    >
+      {config.label}
+    </button>
+  );
+}
+
 // ==================== CLI DASHBOARD ====================
 function CLIDashboard() {
   const [activeTab, setActiveTab] = useState<CLITab>('overview');
   const { user, clearAuth } = useAuthStore();
   const [refreshKey, setRefreshKey] = useState(0);
+  const inboxSlot = useMemo(() => <CLIMessageInbox />, []);
   const navItems: Array<{ id: CLITab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Overview', icon: <HomeIcon className="h-4 w-4" /> },
     { id: 'foot-plate', label: 'Foot Plate Report', icon: <ClipboardList className="h-4 w-4" /> },
@@ -2490,7 +2815,7 @@ function CLIDashboard() {
   return (
     <div className="min-h-screen flex">
       <OfflineBanner />
-      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} onShowShortcuts={() => setShortcutsOpen(true)} />
+      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} onShowShortcuts={() => setShortcutsOpen(true)} inboxSlot={inboxSlot} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-5xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
@@ -3710,6 +4035,9 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
         <QuickActionsWidget hasData={hasData} />
       </motion.div>
+
+      {/* FEATURE 2: Inspection Gap Alert */}
+      <InspectionGapAlert />
     </div>
   );
 }
@@ -4477,8 +4805,9 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
   })) || [];
 
   return (
-    <AnimatePresence>
-      {open && (
+    <>
+      <AnimatePresence>
+        {open && (
         <motion.div
           className="fixed inset-0 z-[100] flex items-start justify-center"
           initial={{ opacity: 0 }}
@@ -4526,9 +4855,7 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
                     </div>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
               </div>
-            </div>
 
             {/* Section tabs */}
             <div className="px-6 pt-4">
@@ -4857,15 +5184,17 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
               </Tabs>
             </div>
           </div>
+        </div>
         ) : (
           <div className="p-8 text-center">
             <p className="text-muted-foreground">Failed to load data</p>
           </div>
         )}
-          </motion.div>
+        </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   );
 }
 
@@ -4989,8 +5318,8 @@ function AdminReports() {
         <CardContent>
           <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush')}>
             <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger></TabsList>
-            <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" /></TabsContent>
-            <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" /></TabsContent>
+            <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin /></TabsContent>
+            <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin /></TabsContent>
           </Tabs>
         </CardContent>
       </Card>

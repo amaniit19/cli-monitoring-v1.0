@@ -1271,3 +1271,340 @@ textarea:focus-within {
 .animate-float {
   animation: animFloat 3s ease-in-out infinite;
 }
+
+/* ========================================
+   TASK 1: ANIMATED GRADIENT BORDER — Focused/Hovered Cards
+   ======================================== */
+
+@property --border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rotateBorderAngle {
+  0% { --border-angle: 0deg; }
+  100% { --border-angle: 360deg; }
+}
+
+.card-animated-border {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 0.75rem;
+  background-clip: padding-box;
+  transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
+}
+
+.card-animated-border::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: calc(0.75rem + 2px);
+  z-index: -1;
+  background: conic-gradient(
+    from var(--border-angle),
+    oklch(0.55 0.17 145),
+    oklch(0.77 0.15 75),
+    oklch(0.50 0.12 180),
+    oklch(0.55 0.17 145)
+  );
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.card-animated-border:focus-within::before,
+.card-animated-border:hover::before {
+  opacity: 1;
+  animation: rotateBorderAngle 3s linear infinite;
+}
+
+.card-animated-border:focus-within,
+.card-animated-border:hover {
+  box-shadow: 0 8px 24px oklch(0.45 0.12 155 / 0.15);
+}
+
+.dark .card-animated-border::before {
+  background: conic-gradient(
+    from var(--border-angle),
+    oklch(0.65 0.15 145),
+    oklch(0.80 0.15 75),
+    oklch(0.55 0.12 180),
+    oklch(0.65 0.15 145)
+  );
+}
+
+.dark .card-animated-border:focus-within,
+.dark .card-animated-border:hover {
+  box-shadow: 0 8px 24px oklch(0.55 0.12 155 / 0.2);
+}
+
+/* ========================================
+   TASK 2: NUMBER COUNTER ANIMATION — Pop-in effect
+   ======================================== */
+
+@keyframes counterPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  75% {
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.counter-animate {
+  display: inline-block;
+  animation: counterPopIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========================================
+   TASK 3: ENHANCED TOOLTIP STYLING — Radix Tooltip Modern
+   ======================================== */
+
+.tooltip-modern {
+  --tooltip-bg: oklch(0.15 0.02 155);
+  --tooltip-fg: oklch(0.95 0.01 120);
+  --tooltip-border: oklch(0.35 0.04 155);
+}
+
+.tooltip-modern [data-radix-tooltip-content] {
+  border-radius: 0.5rem;
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.12),
+    0 2px 4px rgb(0 0 0 / 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  border: 1px solid var(--tooltip-border);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  max-width: 260px;
+  z-index: 50;
+}
+
+.tooltip-modern [data-radix-tooltip-arrow] {
+  fill: var(--tooltip-bg);
+}
+
+.dark .tooltip-modern {
+  --tooltip-bg: oklch(0.22 0.03 155 / 0.92);
+  --tooltip-fg: oklch(0.95 0.01 120);
+  --tooltip-border: oklch(0.40 0.05 155);
+}
+
+.dark .tooltip-modern [data-radix-tooltip-content] {
+  box-shadow:
+    0 8px 32px rgb(0 0 0 / 0.35),
+    0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+/* ========================================
+   TASK 4: TABLE ROW EXPAND ANIMATION — Slide-down + Fade-in
+   ======================================== */
+
+@keyframes rowExpand {
+  0% {
+    opacity: 0;
+    max-height: 0;
+    transform: translateY(-8px);
+  }
+  40% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+    max-height: 500px;
+    transform: translateY(0);
+  }
+}
+
+.row-expand-enter {
+  animation: rowExpand 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  overflow: hidden;
+}
+
+/* ========================================
+   TASK 5: BADGE PULSE — Important/Urgent Notifications
+   ======================================== */
+
+@keyframes badgePulseRing {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.577 0.245 27.325 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 6px oklch(0.577 0.245 27.325 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.577 0.245 27.325 / 0);
+  }
+}
+
+.badge-pulse-important {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  background: oklch(0.577 0.245 27.325 / 0.12);
+  color: oklch(0.50 0.20 25);
+  border: 1px solid oklch(0.577 0.245 27.325 / 0.25);
+  animation: badgePulseRing 2s ease-in-out infinite;
+}
+
+.badge-pulse-important::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: oklch(0.577 0.245 27.325);
+  flex-shrink: 0;
+}
+
+.dark .badge-pulse-important {
+  background: oklch(0.704 0.191 22.216 / 0.15);
+  color: oklch(0.80 0.18 25);
+  border-color: oklch(0.704 0.191 22.216 / 0.3);
+  animation-name: badgePulseRingDark;
+}
+
+@keyframes badgePulseRingDark {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.704 0.191 22.216 / 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 6px oklch(0.704 0.191 22.216 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.704 0.191 22.216 / 0);
+  }
+}
+
+.dark .badge-pulse-important::before {
+  background: oklch(0.704 0.191 22.216);
+}
+
+/* ========================================
+   TASK 6: FLOATING ACTION BUTTON (FAB) — Primary
+   ======================================== */
+
+.fab-primary {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.50 0.12 180));
+  color: oklch(0.98 0.005 120);
+  border: none;
+  cursor: pointer;
+  box-shadow:
+    0 10px 25px -5px oklch(0.45 0.12 155 / 0.35),
+    0 8px 10px -6px oklch(0.45 0.12 155 / 0.2);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+}
+
+.fab-primary:hover {
+  transform: scale(1.12);
+  box-shadow:
+    0 14px 32px -4px oklch(0.45 0.12 155 / 0.45),
+    0 10px 14px -6px oklch(0.45 0.12 155 / 0.3);
+}
+
+.fab-primary:active {
+  transform: scale(1.02);
+}
+
+.fab-primary svg {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fab-primary:hover svg {
+  transform: rotate(90deg);
+}
+
+.dark .fab-primary {
+  background: linear-gradient(135deg, oklch(0.55 0.14 155), oklch(0.55 0.12 180));
+  box-shadow:
+    0 10px 25px -5px oklch(0.55 0.12 155 / 0.3),
+    0 8px 10px -6px rgb(0 0 0 / 0.3);
+}
+
+.dark .fab-primary:hover {
+  box-shadow:
+    0 14px 32px -4px oklch(0.55 0.12 155 / 0.4),
+    0 10px 14px -6px rgb(0 0 0 / 0.4);
+}
+
+/* ========================================
+   TASK 7: SKELETON SHIMMER — Color variant (primary-tinted)
+   ======================================== */
+
+.skeleton-shimmer-color {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.55 0.17 145 / 0.10) 30%,
+    oklch(0.55 0.17 145 / 0.18) 50%,
+    oklch(0.55 0.17 145 / 0.10) 70%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-loading 1.8s ease-in-out infinite;
+  border-radius: 0.375rem;
+}
+
+.dark .skeleton-shimmer-color {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(0.65 0.15 145 / 0.08) 30%,
+    oklch(0.65 0.15 145 / 0.16) 50%,
+    oklch(0.65 0.15 145 / 0.08) 70%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+}
+
+/* ========================================
+   TASK 8: CARD HEADER GRADIENT UNDERLINE — Green accent
+   ======================================== */
+
+.card-header-accent {
+  position: relative;
+  padding-bottom: 0.75rem;
+}
+
+.card-header-accent::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 60px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, oklch(0.55 0.17 145), oklch(0.55 0.17 145 / 0));
+}
+
+.dark .card-header-accent::after {
+  background: linear-gradient(90deg, oklch(0.65 0.15 145), oklch(0.65 0.15 145 / 0));
+}

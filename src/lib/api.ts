@@ -55,6 +55,7 @@ export const footPlateApi = {
   getAll: (params?: string) => apiRequest(`/api/foot-plate${params ? `?${params}` : ''}`),
   getById: (id: string) => apiRequest(`/api/foot-plate/${id}`),
   delete: (id: string) => apiRequest(`/api/foot-plate/${id}`, { method: 'DELETE' }),
+  updateStatus: (id: string, status: string) => apiRequest(`/api/foot-plate/${id}/status`, { method: 'PATCH', body: { status } }),
 };
 
 export const ambushApi = {
@@ -62,6 +63,7 @@ export const ambushApi = {
   getAll: (params?: string) => apiRequest(`/api/ambush${params ? `?${params}` : ''}`),
   getById: (id: string) => apiRequest(`/api/ambush/${id}`),
   delete: (id: string) => apiRequest(`/api/ambush/${id}`, { method: 'DELETE' }),
+  updateStatus: (id: string, status: string) => apiRequest(`/api/ambush/${id}/status`, { method: 'PATCH', body: { status } }),
 };
 
 export const adminApi = {
@@ -111,4 +113,28 @@ export const announcementApi = {
   getAll: () => apiRequest('/api/announcements'),
   create: (data: Record<string, unknown>) => apiRequest('/api/announcements', { method: 'POST', body: data }),
   delete: (id: string) => apiRequest(`/api/announcements/${id}`, { method: 'DELETE' }),
+};
+
+export const messagesApi = {
+  send: (data: { receiverId: string; message: string }) => apiRequest('/api/messages', { method: 'POST', body: data }),
+  getConversation: (otherUserId: string) => apiRequest(`/api/messages?userId=${otherUserId}`),
+  getUnreadCount: () => apiRequest<{ count: number }>('/api/messages?unread=true'),
+  markAsRead: (otherUserId: string) => apiRequest(`/api/messages`, { method: 'PATCH', body: { userId: otherUserId } }),
+};
+
+export const adminGapsApi = {
+  getGaps: () => apiRequest('/api/admin/gaps'),
+};
+
+export const cliSummaryApi = {
+  getUrl: (userId: string) => {
+    let token = '';
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cli-auth-storage');
+      if (stored) {
+        try { token = JSON.parse(stored)?.state?.token || ''; } catch { /* ignore */ }
+      }
+    }
+    return `/api/reports/cli-summary?userId=${userId}&token=${encodeURIComponent(token)}`;
+  },
 };
