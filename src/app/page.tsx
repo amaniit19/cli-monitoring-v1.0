@@ -639,7 +639,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                 </button>
                 <Label htmlFor="rememberMe" className="text-sm font-normal cursor-pointer select-none" onClick={() => setRememberMe((v) => !v)}>Remember me</Label>
               </div>
-              <Button type="submit" className="w-full btn-gradient" disabled={loading}>
+              <Button type="submit" className="w-full btn-gradient btn-ripple" disabled={loading}>
                 {loading ? (
                   <span className="flex items-center gap-2">
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -1004,7 +1004,7 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                 ))}
               </div>
               <div className="flex gap-3 pt-2">
-                <Button type="submit" className="flex-1 btn-gradient" disabled={loading}>
+                <Button type="submit" className="flex-1 btn-gradient btn-ripple" disabled={loading}>
                   {loading ? (
                     <span className="flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />Registering...</span>
                   ) : 'Complete Registration'}
@@ -1597,7 +1597,7 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
               </div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="w-full sm:w-auto btn-gradient" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="submit" className="w-full sm:w-auto btn-gradient btn-ripple" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
               <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
             </div>
           </form>
@@ -1708,7 +1708,7 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
               <div className="space-y-2"><Label htmlFor="ambushRemarks">Remarks</Label><Textarea id="ambushRemarks" placeholder="Additional observations..." value={form.remarks} onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button type="submit" className="w-full sm:w-auto btn-gradient" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="submit" className="w-full sm:w-auto btn-gradient btn-ripple" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
               <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
             </div>
           </form>
@@ -1976,7 +1976,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
               <TableRow><TableCell colSpan={(type === 'footplate' ? (isAdmin ? 7 : 6) : (isAdmin ? 7 : 6)) + (bulkMode ? 1 : 0)} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
             ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
-                <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
+                <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
                   <TableCell className="text-sm font-medium px-4 py-3">{(report as FootPlateReport).crewName}</TableCell>
@@ -2005,7 +2005,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
                   )}
                 </TableRow>
               ) : (
-                <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
+                <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDate((report as AmbushReport).date)}</TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
@@ -3416,6 +3416,197 @@ function CLIDashboard() {
   );
 }
 
+// ==================== STATUS WORKFLOW BAR ====================
+function StatusWorkflowBar({ isAdmin }: { isAdmin?: boolean }) {
+  const [stats, setStats] = useState<{ submitted: number; reviewed: number; flagged: number } | null>(null);
+  const { user } = useAuthStore();
+
+  useEffect(() => {
+    reportsApi.getStatusStats().then(setStats).catch(() => {});
+  }, []);
+
+  if (!stats) return <Skeleton className="h-20 w-full" />;
+
+  const steps = [
+    { label: 'Submitted', count: stats.submitted, color: stats.submitted > 0 ? 'bg-blue-500 dark:bg-blue-400' : 'bg-muted-foreground/30', ring: stats.submitted > 0 ? 'ring-blue-200 dark:ring-blue-800' : 'ring-muted' },
+    { label: 'Reviewed', count: stats.reviewed, color: stats.reviewed > 0 ? 'bg-green-500 dark:bg-green-400' : 'bg-muted-foreground/30', ring: stats.reviewed > 0 ? 'ring-green-200 dark:ring-green-800' : 'ring-muted' },
+    { label: 'Flagged', count: stats.flagged, color: stats.flagged > 0 ? 'bg-red-500 dark:bg-red-400' : 'bg-muted-foreground/30', ring: stats.flagged > 0 ? 'ring-red-200 dark:ring-red-800' : 'ring-muted' },
+  ];
+
+  return (
+    <Card className="hover:shadow-md transition-shadow">
+      <CardContent className="pt-5 pb-5">
+        <div className="flex items-center gap-2 mb-4">
+          <Activity className="h-4 w-4 text-primary" />
+          <h4 className="text-sm font-semibold text-primary">Report Status Workflow</h4>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          {steps.map((step, i) => (
+            <React.Fragment key={step.label}>
+              <div className="flex flex-col items-center gap-1.5 flex-1">
+                <div className={`relative w-12 h-12 rounded-full ring-4 ${step.ring} flex items-center justify-center transition-all duration-300`}>
+                  <div className={`w-full h-full rounded-full ${step.color} flex items-center justify-center text-white font-bold text-sm shadow-sm transition-all duration-300`}>
+                    {step.count}
+                  </div>
+                </div>
+                <span className="text-xs font-medium text-muted-foreground">{step.label}</span>
+              </div>
+              {i < steps.length - 1 && (
+                <div className="flex-shrink-0 flex items-center justify-center px-1">
+                  <div className="w-8 sm:w-12 h-0.5 bg-gradient-to-r from-muted-foreground/20 to-muted-foreground/40 relative">
+                    <ChevronRightIcon className="absolute -right-1 -top-1.5 h-3 w-3 text-muted-foreground/40" />
+                  </div>
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground text-center mt-3">
+          {isAdmin ? 'All users combined' : `${user?.name || 'Your'} report pipeline`}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ==================== MONTHLY PERFORMANCE CHART ====================
+function MonthlyPerformanceChart({ userId }: { userId: string }) {
+  const [data, setData] = useState<Array<{ month: string; footPlate: number; ambush: number }> | null>(null);
+
+  useEffect(() => {
+    userApi.getMonthlyChart().then(setData).catch(() => {});
+  }, [userId]);
+
+  if (!data || data.length === 0) return null;
+
+  const chartConfig = {
+    footPlate: { label: 'Foot Plate', color: 'oklch(0.55 0.17 145)' },
+    ambush: { label: 'Ambush', color: 'oklch(0.77 0.15 75)' },
+  };
+
+  const hasData = data.some((d) => d.footPlate > 0 || d.ambush > 0);
+  if (!hasData) return null;
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.12 }}>
+      <Card className="hover:shadow-md transition-shadow">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2"><BarChart3 className="h-4 w-4 text-primary" />Monthly Performance</CardTitle>
+          <CardDescription>Inspection reports over the last 6 months</CardDescription>
+        </CardHeader>
+        <CardContent className="chart-card-inner-shadow">
+          <ChartContainer config={chartConfig} className="h-[260px] w-full">
+            <BarChart data={data} margin={{ left: 0, right: 0, top: 5, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" vertical={false} />
+              <XAxis dataKey="month" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+              <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Bar dataKey="footPlate" fill="var(--color-footPlate)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="ambush" fill="var(--color-ambush)" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartContainer>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+// ==================== DAILY SUMMARY CARD (ADMIN) ====================
+function DailySummaryCard() {
+  const [summary, setSummary] = useState<{
+    date: string; totalReports: number; newReports: number; reviewedReports: number; flaggedReports: number;
+    topPerformers: Array<{ name: string; employeeId: string; count: number }>; gaps: number; summary: string;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    adminApi.getDailySummary()
+      .then(setSummary)
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleCopy = async () => {
+    if (!summary) return;
+    try {
+      await navigator.clipboard.writeText(summary.summary);
+      setCopied(true);
+      toast.success('Summary copied to clipboard!');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Failed to copy');
+    }
+  };
+
+  if (loading) return <Skeleton className="h-48" />;
+  if (!summary) return null;
+
+  const todayLabel = new Date().toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric' });
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
+      <Card className="border-primary/15 bg-gradient-to-br from-primary/5 via-transparent to-amber-50/30 dark:from-primary/10 dark:to-amber-950/10">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Mail className="h-4 w-4 text-primary" />
+                Daily Summary
+              </CardTitle>
+              <CardDescription>{todayLabel}</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleCopy} className="gap-1.5 focus-ring-green btn-ripple">
+              {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? 'Copied!' : 'Copy Summary'}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="card-content-stagger">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="text-center p-2.5 rounded-lg bg-card border border-border/50">
+              <p className="text-xs text-muted-foreground">New</p>
+              <p className="text-lg font-bold text-primary">{summary.newReports}</p>
+            </div>
+            <div className="text-center p-2.5 rounded-lg bg-card border border-border/50">
+              <p className="text-xs text-muted-foreground">Reviewed</p>
+              <p className="text-lg font-bold text-green-600 dark:text-green-400">{summary.reviewedReports}</p>
+            </div>
+            <div className="text-center p-2.5 rounded-lg bg-card border border-border/50">
+              <p className="text-xs text-muted-foreground">Flagged</p>
+              <p className="text-lg font-bold text-red-600 dark:text-red-400">{summary.flaggedReports}</p>
+            </div>
+            <div className="text-center p-2.5 rounded-lg bg-card border border-border/50">
+              <p className="text-xs text-muted-foreground">Gaps</p>
+              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{summary.gaps}</p>
+            </div>
+          </div>
+
+          {summary.topPerformers.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-semibold text-muted-foreground mb-1.5 flex items-center gap-1"><Trophy className="h-3 w-3 text-amber-500" />Top Performers Today</p>
+              <div className="flex flex-wrap gap-2">
+                {summary.topPerformers.map((p, i) => (
+                  <div key={p.employeeId} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                    <span className="text-xs font-bold text-amber-600 dark:text-amber-400">#{i + 1}</span>
+                    <span className="text-xs font-medium">{p.name}</span>
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">{p.count}</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-3 p-2.5 rounded-lg bg-muted/50 border border-border/30">
+            <p className="text-xs text-muted-foreground leading-relaxed">{summary.summary}</p>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
 // ==================== CLI OVERVIEW ====================
 function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refreshKey?: number; onNavigate?: (tab: CLITab) => void }) {
   const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
@@ -3561,7 +3752,7 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
           <Card className="border-primary/20 bg-primary/5 dark:bg-primary/10">
             <CardContent className="pt-5 pb-5">
               <div className="flex items-center gap-2 mb-3"><Activity className="h-4 w-4 text-primary" /><h4 className="text-sm font-semibold text-primary">Quick Stats</h4></div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 card-content-stagger">
                 <div className="text-center p-2 rounded-lg bg-card">
                   <p className="text-xs text-muted-foreground">This Month</p>
                   <p className="text-lg font-bold">{monthFp} FP</p>
@@ -3583,6 +3774,14 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
           </Card>
         </motion.div>
       )}
+
+      {/* Status Workflow Bar */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.08 }}>
+        <StatusWorkflowBar />
+      </motion.div>
+
+      {/* Monthly Performance Chart */}
+      <MonthlyPerformanceChart userId={userId} />
 
       {/* Feature: Inspection Streak Tracker */}
       {(allFp.length > 0 || allAm.length > 0) && (() => {
@@ -4767,6 +4966,14 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
       })()}
 
       {/* Feature: Week-over-Week Comparison Widget */}
+      {/* Status Workflow Bar (Admin) */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38 }}>
+        <StatusWorkflowBar isAdmin />
+      </motion.div>
+
+      {/* Daily Summary Card */}
+      <DailySummaryCard />
+
       {/* FEATURE 6: Inspection Gap Reminder Widget */}
       <InspectionGapsWidget />
 
@@ -5491,7 +5698,7 @@ function DashboardSkeleton() {
     <div className="space-y-6">
       {/* Welcome banner skeleton */}
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }}>
-        <div className="skeleton-shimmer skeleton-shimmer-overlay h-32 w-full rounded-xl" style={{ animationDelay: '0.1s' }}>
+        <div className="skeleton-shimmer skeleton-shimmer-enhanced skeleton-shimmer-overlay h-32 w-full rounded-xl" style={{ animationDelay: '0.1s' }}>
           <div className="flex items-center gap-3 p-5">
             <div className="skeleton-shimmer h-10 w-10 rounded-full flex-shrink-0" style={{ animationDelay: '0.15s' }} />
             <div className="flex-1 space-y-2">
@@ -5505,7 +5712,7 @@ function DashboardSkeleton() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[0, 1].map((i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.08 }}>
-            <div className="skeleton-shimmer skeleton-shimmer-overlay h-24 w-full rounded-xl" style={{ animationDelay: `${0.2 + i * 0.1}s` }}>
+            <div className="skeleton-shimmer skeleton-shimmer-enhanced skeleton-shimmer-overlay h-24 w-full rounded-xl" style={{ animationDelay: `${0.2 + i * 0.1}s` }}>
               <div className="flex items-center gap-3 p-4">
                 <div className="skeleton-shimmer h-8 w-8 rounded-lg flex-shrink-0" style={{ animationDelay: `${0.25 + i * 0.1}s` }} />
                 <div className="flex-1 space-y-1.5">
@@ -5521,7 +5728,7 @@ function DashboardSkeleton() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[0, 1, 2].map((i) => (
           <motion.div key={i} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + i * 0.1 }}>
-            <div className="skeleton-shimmer skeleton-shimmer-overlay h-28 w-full rounded-xl border-t-4 border-t-primary/20" style={{ animationDelay: `${0.3 + i * 0.1}s` }}>
+            <div className="skeleton-shimmer skeleton-shimmer-enhanced skeleton-shimmer-overlay h-28 w-full rounded-xl border-t-4 border-t-primary/20" style={{ animationDelay: `${0.3 + i * 0.1}s` }}>
               <div className="flex items-center justify-between p-5">
                 <div className="space-y-2">
                   <div className="skeleton-shimmer h-3 w-16 rounded" style={{ animationDelay: `${0.35 + i * 0.1}s` }} />
@@ -5535,7 +5742,7 @@ function DashboardSkeleton() {
       </div>
       {/* Recent inspections skeleton */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
-        <div className="skeleton-shimmer skeleton-shimmer-overlay h-56 w-full rounded-xl" style={{ animationDelay: '0.6s' }}>
+        <div className="skeleton-shimmer skeleton-shimmer-enhanced skeleton-shimmer-overlay h-56 w-full rounded-xl" style={{ animationDelay: '0.6s' }}>
           <div className="p-4 space-y-3">
             <div className="skeleton-shimmer h-4 w-36 rounded" style={{ animationDelay: '0.65s' }} />
             {[0, 1, 2, 3].map((i) => (
@@ -6323,7 +6530,7 @@ function CLIPerformance() {
                     <p className="text-sm text-muted-foreground/70 mt-1">CLI users will appear here once they submit reports</p>
                   </TableCell></TableRow>
                 ) : filtered.map((cli) => (
-                  <TableRow key={cli.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 table-row-hover-green cursor-pointer" onClick={() => openCLIDetail(cli)}>
+                  <TableRow key={cli.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 table-row-hover-green table-row-accent cursor-pointer" onClick={() => openCLIDetail(cli)}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">{cli.name.charAt(0).toUpperCase()}</div>
@@ -6610,7 +6817,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
             <Button type="button" variant="outline" onClick={() => { resetForm(); onOpenChange(false); }}>
               Cancel
             </Button>
-            <Button type="submit" className="btn-gradient gap-2" disabled={loading}>
+            <Button type="submit" className="btn-gradient btn-ripple gap-2" disabled={loading}>
               {loading ? (
                 <span className="flex items-center gap-2">
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -6706,6 +6913,8 @@ function UsersManagement() {
   const [users, setUsers] = useState<Array<{ id: string; name: string; employeeId: string; phone: string; hq: string | null; isActive: boolean; createdAt: string; _count: { footPlateReports: number; ambushReports: number }; isCreatedByAdmin?: boolean; lastActivity?: string | null; }>>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
   const [detailUser, setDetailUser] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [userDetail, setUserDetail] = useState<Record<string, unknown> | null>(null);
@@ -6719,6 +6928,13 @@ function UsersManagement() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { loadUsers(); }, [loadUsers]);
+
+  // Debounced search
+  useEffect(() => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => setDebouncedQuery(searchQuery), 300);
+    return () => { if (debounceTimer.current) clearTimeout(debounceTimer.current); };
+  }, [searchQuery]);
 
   const openUserDetail = async (userId: string) => {
     setDetailUser(userId);
@@ -6736,10 +6952,10 @@ function UsersManagement() {
     catch { toast.error('Failed to update user'); }
   };
   const filteredUsers = useMemo(() => {
-    if (!searchQuery.trim()) return users;
-    const q = searchQuery.toLowerCase();
+    if (!debouncedQuery.trim()) return users;
+    const q = debouncedQuery.toLowerCase();
     return users.filter((u) => u.name.toLowerCase().includes(q) || u.employeeId.toLowerCase().includes(q) || (u.hq || '').toLowerCase().includes(q));
-  }, [users, searchQuery]);
+  }, [users, debouncedQuery]);
   if (loading) return <Skeleton className="h-64" />;
   return (
     <motion.div {...fadeIn}>
@@ -6753,14 +6969,14 @@ function UsersManagement() {
               </CardTitle>
               <CardDescription>{users.length} registered CLI users</CardDescription>
             </div>
-            <Button className="btn-gradient gap-2 self-start" onClick={() => setAddUserOpen(true)}>
+            <Button className="btn-gradient btn-ripple focus-ring-green gap-2 self-start" onClick={() => setAddUserOpen(true)}>
               <UserPlus className="h-4 w-4" />
               Add New User
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search users..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
+          <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search users by name or ID..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs pr-8" />{searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full hover:bg-muted transition-colors" aria-label="Clear search"><X className="h-3.5 w-3.5 text-muted-foreground" /></button>}</div>
           <div className="table-modern">
             <Table>
               <TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="px-4 py-3">Name</TableHead><TableHead className="hidden sm:table-cell px-4 py-3">Employee ID</TableHead><TableHead className="hidden md:table-cell px-4 py-3">Phone</TableHead><TableHead className="hidden md:table-cell px-4 py-3">HQ</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Last Seen</TableHead><TableHead className="px-4 py-3">Status</TableHead><TableHead className="hidden lg:table-cell px-4 py-3">Reports</TableHead><TableHead className="px-4 py-3">Actions</TableHead></TableRow></TableHeader>
@@ -6771,7 +6987,7 @@ function UsersManagement() {
                     <p className="font-medium text-muted-foreground">No users found</p>
                   </TableCell></TableRow>
                 ) : filteredUsers.map((u) => (
-                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer table-row-hover-green stagger-row-enter" style={{ animationDelay: `${filteredUsers.indexOf(u) * 0.04}s` }} onClick={() => openUserDetail(u.id)}>
+                  <TableRow key={u.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer table-row-hover-green table-row-accent stagger-row-enter" style={{ animationDelay: `${filteredUsers.indexOf(u) * 0.04}s` }} onClick={() => openUserDetail(u.id)}>
                     <TableCell className="font-medium"><div className="flex items-center gap-2"><span className="avatar-initials-sm">{u.name?.charAt(0)?.toUpperCase() || '?'}</span>{u.name}</div></TableCell>
                     <TableCell className="hidden sm:table-cell text-sm">{u.employeeId}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{u.phone}</TableCell>

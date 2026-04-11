@@ -2205,3 +2205,125 @@ textarea:focus-within {
 .dark-mode-toggle-rotate:not(.dark *) :hover svg {
   transform: rotate(-180deg);
 }
+
+/* ========================================
+   ROUND 18 — STYLE 1: LOGIN CARD GLOW (Enhanced)
+   Already applied via .login-card-glow — this adds the conic-gradient rotate variant
+   ======================================== */
+
+/* .login-card-glow already defined above with rotating conic gradient */
+
+/* ========================================
+   ROUND 18 — STYLE 2: SKELETON SHIMMER ENHANCEMENT
+   Polished shimmer with translateX sweep overlay
+   ======================================== */
+
+@keyframes shimmerSlide {
+  to { transform: translateX(100%); }
+}
+
+.skeleton-shimmer-enhanced {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer-enhanced::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, oklch(0.95 0.01 155 / 0.4) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: shimmerSlide 1.5s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer-enhanced::after {
+  background: linear-gradient(90deg, transparent 0%, oklch(0.45 0.05 155 / 0.25) 50%, transparent 100%);
+}
+
+/* ========================================
+   ROUND 18 — STYLE 3: TABLE ROW ACCENT (Left Border)
+   Smooth left-border accent on table row hover
+   ======================================== */
+
+.table-row-accent {
+  transition: all 0.15s ease;
+  border-left: 3px solid transparent;
+}
+
+.table-row-accent:hover {
+  border-left-color: #16a34a;
+  background: oklch(0.98 0.005 155 / 0.5);
+}
+
+.dark .table-row-accent:hover {
+  border-left-color: oklch(0.65 0.15 145);
+  background: oklch(0.22 0.03 155 / 0.5);
+}
+
+/* ========================================
+   ROUND 18 — STYLE 4: BUTTON RIPPLE EFFECT
+   Subtle ripple on primary buttons
+   ======================================== */
+
+.btn-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-ripple::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, oklch(1 0 0 / 0.25) 10%, transparent 10%);
+  background-repeat: no-repeat;
+  background-position: 50%;
+  transform: scale(10);
+  opacity: 0;
+  transition: transform 0.4s, opacity 0.6s;
+}
+
+.btn-ripple:active::after {
+  transform: scale(0);
+  opacity: 1;
+  transition: 0s;
+}
+
+/* ========================================
+   ROUND 18 — STYLE 5: CARD CONTENT STAGGER FADE-IN
+   Staggered fade-in for card content children
+   ======================================== */
+
+@keyframes cardStaggerIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card-content-stagger > * {
+  animation: cardStaggerIn 0.4s ease-out both;
+}
+
+.card-content-stagger > *:nth-child(1) { animation-delay: 0.05s; }
+.card-content-stagger > *:nth-child(2) { animation-delay: 0.1s; }
+.card-content-stagger > *:nth-child(3) { animation-delay: 0.15s; }
+.card-content-stagger > *:nth-child(4) { animation-delay: 0.2s; }
+.card-content-stagger > *:nth-child(5) { animation-delay: 0.25s; }
+.card-content-stagger > *:nth-child(6) { animation-delay: 0.3s; }
+
+/* ========================================
+   ROUND 18 — STYLE 6: FOCUS RING GREEN
+   Consistent green focus ring for interactive elements
+   ======================================== */
+
+.focus-ring-green:focus-visible {
+  outline: 2px solid oklch(0.55 0.2 145);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.dark .focus-ring-green:focus-visible {
+  outline-color: oklch(0.65 0.15 145);
+}

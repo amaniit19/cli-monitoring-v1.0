@@ -72,6 +72,7 @@ export const ambushApi = {
 
 export const adminApi = {
   getDashboard: (period?: string) => apiRequest(`/api/admin/dashboard?period=${period || 'month'}`),
+  getDailySummary: () => apiRequest<{ date: string; totalReports: number; newReports: number; reviewedReports: number; flaggedReports: number; topPerformers: Array<{ name: string; employeeId: string; count: number }>; gaps: number; summary: string }>('/api/admin/daily-summary'),
   getUsers: () => apiRequest('/api/admin/users'),
   addUser: (data: { name: string; employeeId: string; phone: string; email?: string; hq?: string; password: string }) =>
     apiRequest('/api/admin/users', { method: 'POST', body: data }),
@@ -85,6 +86,7 @@ export const adminApi = {
 };
 
 export const reportsApi = {
+  getStatusStats: () => apiRequest<{ submitted: number; reviewed: number; flagged: number }>('/api/reports/status-stats'),
   exportData: (params: string) => apiRequest(`/api/reports/export?${params}`),
   getPdfUrl: (params: string) => {
     let token = '';
@@ -106,6 +108,7 @@ export const userApi = {
   updateProfile: (data: Record<string, unknown>) => apiRequest('/api/user/profile', { method: 'PATCH', body: data }),
   changePassword: (currentPassword: string, newPassword: string) =>
     apiRequest('/api/user/password', { method: 'PATCH', body: { currentPassword, newPassword } }),
+  getMonthlyChart: () => apiRequest<Array<{ month: string; footPlate: number; ambush: number }>>('/api/user/monthly-chart'),
 };
 
 export const adminUserApi = {
