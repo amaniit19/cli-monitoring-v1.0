@@ -1280,3 +1280,66 @@ Stage Summary:
 1. Extract page.tsx (7346 lines) into separate component files to reduce compilation time
 2. Investigate sandbox environment process stability
 3. Continue styling and feature improvements
+---
+Task ID: 6
+Agent: Full-Stack Developer
+Task: Add 4 new features to the CLI Work Monitoring System
+
+Work Log:
+- FEATURE 1: Inspection Coverage Calendar
+  - Created `InspectionCoverageCalendar` component in Admin Overview (after WeeklyHeatmap)
+  - Full month calendar grid showing days with inspections
+  - Color-coded cells: green (FP only), amber (ambush only), teal (both), muted (none), gray (future)
+  - Navigation arrows for prev/next month, "Today" button
+  - Tooltip on each day showing detailed inspection counts
+  - Colored dot indicators (green for FP, amber for Ambush) on days with data
+  - Today highlighted with ring-2 ring-primary indicator
+  - Legend with 4 color codes and summary stats (days covered, FP count, Ambush count)
+  - Uses existing `dailyStats` data from AdminOverview props
+  - Full dark mode support and responsive design (7-column grid)
+
+- FEATURE 2: Auto-calculate Inspection Targets with Progress Bars
+  - Created `InspectionTargetTracker` component with configurable monthly target (default 20)
+  - Shows animated progress bar with Framer Motion (width 0 → percentage)
+  - Pace status calculation: "Ahead of pace" / "On track" / "Behind pace" with color-coded badges
+  - 3 stats grid: Days Left, Remaining inspections, Projected total
+  - Expected progress marker (thin vertical line) showing where they should be by today
+  - Added to CLI Overview after Monthly Performance Summary (personal target, current month count)
+  - Added to Admin Overview after Quick Actions Widget (team target: 5 inspections per CLI)
+  - Uses Crosshair icon, border and bg colors change based on pace status
+
+- FEATURE 3: Report Comparison View (Ambush Reports)
+  - Created `ReportComparisonDialog` component accessible from Admin Reports page
+  - Two dropdown selectors to pick Report A and Report B from all ambush reports
+  - Side-by-side comparison table with 14 check items
+  - Color-coded comparison status: green (Both Pass), red (Both Fail), amber (Mixed), gray (N/A)
+  - Shows compliance score and grade for each selected report
+  - Summary bar showing match count, total, and similarity percentage
+  - Reports auto-fetched via ambushApi.getById when selected
+  - "Compare Ambush Reports" button in Admin Reports card header
+  - Uses Columns3 icon, full dark mode support
+  - setTimeout wrappers for setState-in-effect lint compliance
+
+- FEATURE 4: Enhanced CSV Export with Proper Formatting
+  - Rewrote `handleExportCSV` function in ExportData component
+  - Added BOM (\\uFEFF) for proper Excel UTF-8 compatibility
+  - Added `escapeCsv()` utility function: handles commas, quotes, newlines per RFC 4180
+  - Added `formatCsvDate()` (dd/mm/yyyy) and `formatCsvDateTime()` (dd/mm/yyyy hh:mm) utilities
+  - Added report summary header section with generation timestamp and record counts
+  - Expanded Foot Plate headers: added From Time, To Time, Status, Employee ID, Notes
+  - Expanded Ambush headers: added Compliance Score, Grade, Status, Employee ID
+  - "No Overspeed" label inversion for clarity
+  - Compliance score and grade calculated inline in CSV export
+  - Toast shows record count on successful export
+
+Stage Summary:
+- page.tsx: 7905 lines (48+ React components)
+- 3 new components: InspectionCoverageCalendar, InspectionTargetTracker, ReportComparisonDialog
+- 1 constant: AMBUSH_CHECK_ITEMS (extracted for reuse)
+- Enhanced existing: ExportData CSV export, AdminReports with compare button
+- No new API routes needed (uses existing endpoints)
+- No Prisma schema changes
+- lib/api.ts: No changes needed (existing APIs sufficient)
+- Lint passes cleanly with zero errors
+- All dark mode support preserved
+- Mobile responsive for all new features

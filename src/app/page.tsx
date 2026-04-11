@@ -62,6 +62,7 @@ import {
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
+  Columns3, Crosshair,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -2406,6 +2407,123 @@ function AdminLiveClock() {
   );
 }
 
+// ==================== INSPECTION COVERAGE CALENDAR ====================
+function InspectionCoverageCalendar({ dailyStats }: { dailyStats: Array<{ date: string; footPlate: number; ambush: number }> }) {
+  const [viewDate, setViewDate] = useState(new Date());
+
+  const calendarData = useMemo(() => {
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startPadding = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1; // Monday start
+    const daysInMonth = lastDay.getDate();
+    const days: Array<{ day: number; dateStr: string; fp: number; am: number; isToday: boolean; isFuture: boolean }> = [];
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const stat = dailyStats.find((s) => s.date === dateStr);
+      days.push({
+        day: d,
+        dateStr,
+        fp: stat?.footPlate || 0,
+        am: stat?.ambush || 0,
+        isToday: dateStr === todayStr,
+        isFuture: dateStr > todayStr,
+      });
+    }
+    return { days, startPadding, daysInMonth };
+  }, [viewDate, dailyStats]);
+
+  const monthLabel = viewDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  const goToPrev = () => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1));
+  const goToNext = () => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1));
+  const goToToday = () => setViewDate(new Date());
+
+  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const totalFp = calendarData.days.reduce((s, d) => s + d.fp, 0);
+  const totalAm = calendarData.days.reduce((s, d) => s + d.am, 0);
+  const daysWithInspections = calendarData.days.filter((d) => d.fp > 0 || d.am > 0).length;
+
+  const getDayCellClass = (day: typeof calendarData.days[0]) => {
+    if (day.isFuture) return 'bg-muted/20 text-muted-foreground/30';
+    if (day.fp > 0 && day.am > 0) return 'bg-teal-100 dark:bg-teal-900/40 border-teal-300 dark:border-teal-700 text-teal-900 dark:text-teal-100';
+    if (day.fp > 0) return 'bg-green-100 dark:bg-green-900/40 border-green-300 dark:border-green-700 text-green-900 dark:text-green-100';
+    if (day.am > 0) return 'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100';
+    return 'bg-muted/30 text-muted-foreground/60';
+   };
+
+  return (
+    <Card className="hover:shadow-md transition-shadow">
+      <CardHeader>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-primary" />
+              Inspection Calendar
+            </CardTitle>
+            <CardDescription>Color-coded inspection coverage for each day</CardDescription>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToPrev}><ChevronLeft className="h-4 w-4" /></Button>
+            <span className="text-sm font-medium min-w-[140px] text-center">{monthLabel}</span>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={goToNext}><ChevronRight className="h-4 w-4" /></Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs ml-1" onClick={goToToday}>Today</Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-7 gap-1 mb-2">
+          {dayNames.map((dn) => (
+            <div key={dn} className="text-center text-[10px] font-medium text-muted-foreground py-1">{dn}</div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {/* Start padding cells */}
+          {Array.from({ length: calendarData.startPadding }).map((_, i) => (
+            <div key={`pad-${i}`} className="h-12 sm:h-14" />
+          ))}
+          {calendarData.days.map((day) => (
+            <Tooltip key={day.dateStr}>
+              <TooltipTrigger asChild>
+                <div className={`h-12 sm:h-14 rounded-lg border flex flex-col items-center justify-center gap-0.5 cursor-default transition-all duration-200 hover:scale-105 hover:shadow-sm ${getDayCellClass(day)} ${day.isToday ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : ''}`}>
+                  <span className="text-xs sm:text-sm font-semibold leading-none">{day.day}</span>
+                  {(day.fp > 0 || day.am > 0) && (
+                    <div className="flex items-center gap-0.5">
+                      {day.fp > 0 && <span className="w-1.5 h-1.5 rounded-full bg-green-500" title={`${day.fp} FP`} />}
+                      {day.am > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title={`${day.am} Ambush`} />}
+                    </div>
+                  )}
+                </div>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs">
+                <div className="font-medium">{new Date(day.dateStr + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                {day.fp > 0 && <div className="text-green-600">{day.fp} Foot Plate</div>}
+                {day.am > 0 && <div className="text-amber-600">{day.am} Ambush</div>}
+                {day.fp === 0 && day.am === 0 && <div className="text-muted-foreground">No inspections</div>}
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+        {/* Legend & Stats */}
+        <div className="flex items-center justify-between flex-wrap gap-3 mt-4 pt-3 border-t border-border">
+          <div className="flex items-center gap-3 text-[10px]">
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-green-100 dark:bg-green-900/40 border border-green-300 dark:border-green-700" />FP Only</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-100 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-700" />Ambush Only</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-teal-100 dark:bg-teal-900/40 border border-teal-300 dark:border-teal-700" />Both</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-muted/30 border border-border" />None</span>
+          </div>
+          <div className="text-[10px] text-muted-foreground">
+            {daysWithInspections} days covered &bull; {totalFp} FP &bull; {totalAm} Ambush
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ==================== WEEKLY HEATMAP COMPONENT ====================
 function WeeklyHeatmap({ dailyStats }: { dailyStats: Array<{ date: string; footPlate: number; ambush: number }> }) {
   const heatmapData = useMemo(() => {
@@ -3055,7 +3173,80 @@ function SendMessageDialog({ cliId, cliName, open, onClose }: { cliId: string; c
   );
 }
 
-// ==================== INSPECTION GAP ALERT (FEATURE 2) ====================
+// ==================== INSPECTION TARGET TRACKER ====================
+function InspectionTargetTracker({ currentCount, target, label }: { currentCount: number; target?: number; label?: string }) {
+  const monthlyTarget = target || 20;
+  const percentage = Math.min(100, Math.round((currentCount / monthlyTarget) * 100));
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysElapsed = now.getDate();
+  const daysRemaining = daysInMonth - daysElapsed;
+  const expectedByNow = Math.round((daysElapsed / daysInMonth) * monthlyTarget);
+  const paceStatus = currentCount >= expectedByNow ? 'ahead' : currentCount >= Math.round(expectedByNow * 0.7) ? 'on-track' : 'behind';
+  const paceLabel = paceStatus === 'ahead' ? 'Ahead of pace' : paceStatus === 'on-track' ? 'On track' : 'Behind pace';
+  const paceColor = paceStatus === 'ahead' ? 'text-green-600 dark:text-green-400' : paceStatus === 'on-track' ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400';
+  const paceBg = paceStatus === 'ahead' ? 'bg-green-100 dark:bg-green-900/30' : paceStatus === 'on-track' ? 'bg-amber-100 dark:bg-amber-900/30' : 'bg-red-100 dark:bg-red-900/30';
+  const paceBorderColor = paceStatus === 'ahead' ? 'border-green-200 dark:border-green-800' : paceStatus === 'on-track' ? 'border-amber-200 dark:border-amber-800' : 'border-red-200 dark:border-red-800';
+  const progressBarColor = percentage >= 100 ? 'bg-green-500' : percentage >= 70 ? 'bg-green-500' : percentage >= 40 ? 'bg-amber-500' : 'bg-red-500';
+  const projectedTotal = daysElapsed > 0 ? Math.round((currentCount / daysElapsed) * daysInMonth) : 0;
+
+  return (
+    <Card className={`hover:shadow-md transition-shadow border ${paceBorderColor}`}>
+      <CardContent className="pt-5 pb-5">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <div className={`w-9 h-9 rounded-lg ${paceBg} flex items-center justify-center`}>
+              <Crosshair className={`h-5 w-5 ${paceColor}`} />
+            </div>
+            <div>
+              <h4 className="text-sm font-semibold">{label || 'Monthly Inspection Target'}</h4>
+              <p className="text-xs text-muted-foreground">{now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</p>
+            </div>
+          </div>
+          <div className={`px-2.5 py-1 rounded-full text-xs font-medium border ${paceBg} ${paceBorderColor} ${paceColor}`}>
+            {paceLabel}
+          </div>
+        </div>
+
+        <div className="mb-3">
+          <div className="flex items-end justify-between mb-1.5">
+            <div>
+              <span className="text-2xl font-bold">{currentCount}</span>
+              <span className="text-sm text-muted-foreground"> / {monthlyTarget}</span>
+            </div>
+            <span className="text-lg font-bold text-primary">{percentage}%</span>
+          </div>
+          <div className="w-full h-3 bg-muted rounded-full overflow-hidden">
+            <motion.div
+              className={`h-full rounded-full ${progressBarColor}`}
+              initial={{ width: 0 }}
+              animate={{ width: `${percentage}%` }}
+              transition={{ duration: 0.8, ease: 'easeOut' }}
+            />
+          </div>
+          <div className="relative mt-1">
+            <div className="absolute top-0 h-2 w-0.5 bg-muted-foreground/40" style={{ left: `${Math.min(100, Math.round((daysElapsed / daysInMonth) * 100))}%` }} title={`Expected by today: ${expectedByNow}`} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="text-center p-2 rounded-lg bg-muted/40">
+            <p className="text-lg font-bold">{daysRemaining}</p>
+            <p className="text-[10px] text-muted-foreground">Days Left</p>
+          </div>
+          <div className="text-center p-2 rounded-lg bg-muted/40">
+            <p className="text-lg font-bold">{Math.max(0, monthlyTarget - currentCount)}</p>
+            <p className="text-[10px] text-muted-foreground">Remaining</p>
+          </div>
+          <div className="text-center p-2 rounded-lg bg-muted/40">
+            <p className="text-lg font-bold">{projectedTotal}</p>
+            <p className="text-[10px] text-muted-foreground">Projected</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 function InspectionGapAlert() {
   const [gaps, setGaps] = useState<InspectionGap[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3993,6 +4184,11 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
           </motion.div>
         );
       })()}
+
+      {/* Inspection Target Tracker */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.47 }}>
+        <InspectionTargetTracker currentCount={monthFp + monthAm} />
+      </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.4 }}>
@@ -5246,6 +5442,11 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
         <WeeklyHeatmap dailyStats={dailyStats} />
       </motion.div>
 
+      {/* Inspection Coverage Calendar */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.66 }}>
+        <InspectionCoverageCalendar dailyStats={dailyStats} />
+      </motion.div>
+
       {/* CLI Leaderboard */}
       {hasData && data.cliPerformance.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }}>
@@ -5285,6 +5486,13 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
         <QuickActionsWidget hasData={hasData} onNavigate={onNavigate} />
       </motion.div>
+
+      {/* Inspection Target Tracker (Admin) */}
+      {hasData && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.76 }}>
+          <InspectionTargetTracker currentCount={summary.totalReports} target={summary.totalCLIs > 0 ? summary.totalCLIs * 5 : 20} label={`Team Target (5/CLI × ${summary.totalCLIs} CLIs)`} />
+        </motion.div>
+      )}
 
       {/* FEATURE 2: Inspection Gap Alert */}
       <InspectionGapAlert />
@@ -6565,16 +6773,272 @@ function CLIPerformance() {
   );
 }
 
+// ==================== REPORT COMPARISON DIALOG ====================
+const AMBUSH_CHECK_ITEMS = [
+  { key: 'cug', label: 'CUG' }, { key: 'ba', label: 'BA' },
+  { key: 'callOut', label: 'Call Out' }, { key: 'whistlingCheck', label: 'Whistling' },
+  { key: 'speedCheck', label: 'Speed Check' }, { key: 'securingLoad', label: 'Securing Load' },
+  { key: 'shunting', label: 'Shunting' }, { key: 'automaticSignal', label: 'Auto Signal' },
+  { key: 'unauthorizedPerson', label: 'Unauthorized' }, { key: 'rsValveHandling', label: 'RS Valve' },
+  { key: 'bagPacking', label: 'Bag Packing' }, { key: 'runningRoomInspection', label: 'Running Room' },
+  { key: 'cvvrs', label: 'CVVRS' }, { key: 'overspeed', label: 'No Overspeed' },
+];
+
+function ReportComparisonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [allReports, setAllReports] = useState<Array<{ id: string; date: string; userName?: string; remarks?: string | null }>>([]);
+  const [loading, setLoading] = useState(false);
+  const [report1Id, setReport1Id] = useState('');
+  const [report2Id, setReport2Id] = useState('');
+  const [report1, setReport1] = useState<AmbushReport | null>(null);
+  const [report2, setReport2] = useState<AmbushReport | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      const tm = setTimeout(() => {
+        setLoading(true);
+        ambushApi.getAll('limit=50')
+          .then((data) => {
+            const res = data as { reports: AmbushReport[] };
+            const list = (res.reports || []).map((r) => ({
+              id: r.id,
+              date: r.date,
+              userName: r.user?.name,
+              remarks: r.remarks,
+            }));
+            setAllReports(list);
+          })
+          .catch(() => { toast.error('Failed to load reports'); })
+          .finally(() => { setLoading(false); });
+      }, 0);
+      return () => clearTimeout(tm);
+    } else {
+      const tm = setTimeout(() => {
+        setAllReports([]);
+        setReport1Id('');
+        setReport2Id('');
+        setReport1(null);
+        setReport2(null);
+      }, 0);
+      return () => clearTimeout(tm);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!report1Id) { const tm = setTimeout(() => setReport1(null), 0); return () => clearTimeout(tm); }
+    ambushApi.getById(report1Id).then((data) => { setReport1(data as AmbushReport); }).catch(() => { setReport1(null); });
+  }, [report1Id]);
+
+  useEffect(() => {
+    if (!report2Id) { const tm = setTimeout(() => setReport2(null), 0); return () => clearTimeout(tm); }
+    ambushApi.getById(report2Id).then((data) => { setReport2(data as AmbushReport); }).catch(() => { setReport2(null); });
+  }, [report2Id]);
+
+  const r1 = report1 as Record<string, unknown> | null;
+  const r2 = report2 as Record<string, unknown> | null;
+
+  const getComparisonStatus = (key: string) => {
+    if (!r1 && !r2) return 'none';
+    const v1 = r1 ? (r1[key] as boolean) : null;
+    const v2 = r2 ? (r2[key] as boolean) : null;
+    if (v1 === null && v2 === null) return 'none';
+    if (v1 === true && v2 === true) return 'both-pass';
+    if (v1 === false && v2 === false) return 'both-fail';
+    if (v1 === true || v2 === true) return 'partial';
+    return 'none';
+  };
+
+  const getStatusColors = (status: string) => {
+    switch (status) {
+      case 'both-pass': return 'bg-green-100 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-700 dark:text-green-300';
+      case 'both-fail': return 'bg-red-100 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300';
+      case 'partial': return 'bg-amber-100 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300';
+      default: return 'bg-muted border-border text-muted-foreground';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'both-pass': return '✓ Both Pass';
+      case 'both-fail': return '✗ Both Fail';
+      case 'partial': return '~ Mixed';
+      default: return '— N/A';
+    }
+  };
+
+  const getScore1 = report1 ? calculateAmbushScore(report1) : null;
+  const getScore2 = report2 ? calculateAmbushScore(report2) : null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced dialog-spring-entrance">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-primary/10 text-primary">
+              <Columns3 className="h-5 w-5" />
+            </div>
+            Compare Ambush Reports
+          </DialogTitle>
+          <DialogDescription>Select two ambush reports to compare their inspection checklists side-by-side</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          {/* Report Selectors */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-primary" />Report A
+              </Label>
+              <Select value={report1Id} onValueChange={setReport1Id}>
+                <SelectTrigger className="form-field-select-focus"><SelectValue placeholder="Select first report..." /></SelectTrigger>
+                <SelectContent>
+                  {allReports.map((r) => (
+                    <SelectItem key={r.id} value={r.id} disabled={r.id === report2Id}>
+                      {formatDate(r.date)}{r.userName ? ` — ${r.userName}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {getScore1 && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Score: <span className="font-bold text-primary">{getScore1.score}/100</span> (Grade: {getScore1.grade})</span>
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-amber-500" />Report B
+              </Label>
+              <Select value={report2Id} onValueChange={setReport2Id}>
+                <SelectTrigger className="form-field-select-focus"><SelectValue placeholder="Select second report..." /></SelectTrigger>
+                <SelectContent>
+                  {allReports.map((r) => (
+                    <SelectItem key={r.id} value={r.id} disabled={r.id === report1Id}>
+                      {formatDate(r.date)}{r.userName ? ` — ${r.userName}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {getScore2 && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>Score: <span className="font-bold text-amber-600">{getScore2.score}/100</span> (Grade: {getScore2.grade})</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Comparison Table */}
+          {report1 || report2 ? (
+            <div className="border rounded-lg overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 border-b-2 border-border">
+                    <TableHead className="px-3 py-2.5 text-xs font-semibold w-[140px]">Check Item</TableHead>
+                    <TableHead className="px-3 py-2.5 text-xs font-semibold text-center">
+                      <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" />Report A</span>
+                    </TableHead>
+                    <TableHead className="px-3 py-2.5 text-xs font-semibold text-center">
+                      <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Report B</span>
+                    </TableHead>
+                    <TableHead className="px-3 py-2.5 text-xs font-semibold text-center w-[100px]">Match</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {AMBUSH_CHECK_ITEMS.map((item) => {
+                    const status = getComparisonStatus(item.key);
+                    return (
+                      <TableRow key={item.key} className="even:bg-muted/20">
+                        <TableCell className="px-3 py-2.5 text-xs font-medium">{item.label}</TableCell>
+                        <TableCell className="px-3 py-2.5 text-center">
+                          {r1 ? (
+                            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
+                              (r1[item.key] as boolean)
+                                ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                                : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                            }`}>
+                              {(r1[item.key] as boolean) ? '✓' : '✗'}
+                            </span>
+                          ) : <span className="text-muted-foreground text-xs">—</span>}
+                        </TableCell>
+                        <TableCell className="px-3 py-2.5 text-center">
+                          {r2 ? (
+                            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
+                              (r2[item.key] as boolean)
+                                ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                                : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                            }`}>
+                              {(r2[item.key] as boolean) ? '✓' : '✗'}
+                            </span>
+                          ) : <span className="text-muted-foreground text-xs">—</span>}
+                        </TableCell>
+                        <TableCell className="px-3 py-2.5 text-center">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${getStatusColors(status)}`}>
+                            {getStatusLabel(status)}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center">
+                <Columns3 className="h-7 w-7 opacity-40" />
+              </div>
+              <p className="font-medium">Select two reports to compare</p>
+              <p className="text-sm mt-1">Use the dropdowns above to pick ambush reports</p>
+            </div>
+          )}
+
+          {/* Summary */}
+          {report1 && report2 && (() => {
+            const matches = AMBUSH_CHECK_ITEMS.filter((item) => getComparisonStatus(item.key) === 'both-pass').length;
+            const total = AMBUSH_CHECK_ITEMS.length;
+            const similarity = Math.round((matches / total) * 100);
+            return (
+              <div className="p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">{matches}/{total}</span> checks match &bull;
+                    Similarity: <span className="font-bold text-primary">{similarity}%</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px]">
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" />Both Pass</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />Both Fail</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Mixed</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ==================== ADMIN REPORTS ====================
 function AdminReports() {
   const [reportType, setReportType] = useState<'footplate' | 'ambush'>('footplate');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [compareOpen, setCompareOpen] = useState(false);
 
   return (
     <motion.div {...fadeIn}>
       <Card>
-        <CardHeader><CardTitle className="text-lg">All Reports</CardTitle></CardHeader>
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <CardTitle className="text-lg">All Reports</CardTitle>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCompareOpen(true)}>
+              <Columns3 className="h-4 w-4" />
+              <span className="hidden sm:inline">Compare</span> Ambush Reports
+            </Button>
+          </div>
+        </CardHeader>
         <CardContent>
           {/* Date Range Filter */}
           <div className="flex flex-wrap items-end gap-3 mb-4 p-3 rounded-lg bg-muted/30 border border-border">
@@ -6603,6 +7067,7 @@ function AdminReports() {
           </Tabs>
         </CardContent>
       </Card>
+      <ReportComparisonDialog open={compareOpen} onOpenChange={setCompareOpen} />
     </motion.div>
   );
 }
@@ -7090,32 +7555,126 @@ function ExportData() {
 
   const handleExportCSV = () => {
     if (!previewData) return;
+
+    // Proper CSV escaping function
+    const escapeCsv = (value: unknown): string => {
+      const str = String(value ?? '');
+      if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    // Format date for CSV (dd/mm/yyyy)
+    const formatCsvDate = (dateStr: string): string => {
+      if (!dateStr) return '';
+      try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      } catch { return dateStr; }
+    };
+
+    // Format datetime for CSV (dd/mm/yyyy hh:mm)
+    const formatCsvDateTime = (dateStr: string): string => {
+      if (!dateStr) return '';
+      try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch { return dateStr; }
+    };
+
     let csvContent = '';
     const jsonData = previewData as Record<string, unknown>;
-    if (jsonData.footPlateReports && Array.isArray(jsonData.footPlateReports)) {
-      const fpReports = jsonData.footPlateReports as Array<Record<string, unknown>>;
-      if (fpReports.length > 0) {
-        csvContent += 'FOOT PLATE REPORTS\nDate,Crew Name,Train Type,Train No,Loco No,Section,From,To,Day/Night,Signal,Available Time,CLI Name,HQ\n';
-        fpReports.forEach((r) => { const user = r.user as Record<string, unknown> | undefined; csvContent += [formatDate(String(r.reportingTime || '')), `"${r.crewName || ''}"`, r.trainType || '', r.trainNo || '', r.locoNo || '', `"${r.section || ''}"`, `"${r.fromStation || ''}"`, `"${r.toStation || ''}"`, r.dayNight || '', r.signalCheck || '', r.availableTime || '', `"${user?.name || ''}"`, `"${user?.hq || ''}"`].join(',') + '\n'; });
-        csvContent += '\n';
-      }
+
+    // Summary header
+    const fpReports = jsonData.footPlateReports && Array.isArray(jsonData.footPlateReports) ? jsonData.footPlateReports as Array<Record<string, unknown>> : [];
+    const amReports = jsonData.ambushReports && Array.isArray(jsonData.ambushReports) ? jsonData.ambushReports as Array<Record<string, unknown>> : [];
+
+    csvContent += `CLI Work Monitoring System - Export Report\n`;
+    csvContent += `Generated: ${new Date().toLocaleString('en-IN')}\n`;
+    csvContent += `Foot Plate Reports: ${fpReports.length} | Ambush Reports: ${amReports.length} | Total: ${fpReports.length + amReports.length}\n\n`;
+
+    if (fpReports.length > 0) {
+      csvContent += `FOOT PLATE REPORTS\n`;
+      csvContent += `Date/Time,Crew Name,Train Type,Train No,Loco No,Section,From Station,To Station,From Time,To Time,Day/Night,Signal Check,Available Time,Status,CLI Name,Employee ID,HQ,Notes\n`;
+      fpReports.forEach((r) => {
+        const user = r.user as Record<string, unknown> | undefined;
+        csvContent += [
+          escapeCsv(formatCsvDateTime(String(r.reportingTime || ''))),
+          escapeCsv(r.crewName || ''),
+          escapeCsv(r.trainType || ''),
+          escapeCsv(r.trainNo || ''),
+          escapeCsv(r.locoNo || ''),
+          escapeCsv(r.section || ''),
+          escapeCsv(r.fromStation || ''),
+          escapeCsv(r.toStation || ''),
+          escapeCsv(formatCsvDateTime(String(r.fromTime || ''))),
+          escapeCsv(r.toTime ? formatCsvDateTime(String(r.toTime)) : ''),
+          escapeCsv(r.dayNight || ''),
+          escapeCsv(r.signalCheck || ''),
+          escapeCsv(r.availableTime || ''),
+          escapeCsv(r.status || ''),
+          escapeCsv(user?.name || ''),
+          escapeCsv(user?.employeeId || ''),
+          escapeCsv(user?.hq || ''),
+          escapeCsv(r.notes || ''),
+        ].join(',') + '\n';
+      });
+      csvContent += '\n';
     }
-    if (jsonData.ambushReports && Array.isArray(jsonData.ambushReports)) {
-      const amReports = jsonData.ambushReports as Array<Record<string, unknown>>;
-      if (amReports.length > 0) {
-        csvContent += 'AMBUSH REPORTS\nDate,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,Overspeed,Remarks,CLI Name,HQ\n';
-        amReports.forEach((r) => { const user = r.user as Record<string, unknown> | undefined; csvContent += [formatDate(String(r.date || '')), r.cug ? 'Yes' : 'No', r.ba ? 'Yes' : 'No', r.callOut ? 'Yes' : 'No', r.whistlingCheck ? 'Yes' : 'No', r.speedCheck ? 'Yes' : 'No', r.securingLoad ? 'Yes' : 'No', r.shunting ? 'Yes' : 'No', r.automaticSignal ? 'Yes' : 'No', r.unauthorizedPerson ? 'Yes' : 'No', r.rsValveHandling ? 'Yes' : 'No', r.bagPacking ? 'Yes' : 'No', r.runningRoomInspection ? 'Yes' : 'No', r.cvvrs ? 'Yes' : 'No', r.overspeed ? 'Yes' : 'No', `"${r.remarks || ''}"`, `"${user?.name || ''}"`, `"${user?.hq || ''}"`].join(',') + '\n'; });
-      }
+
+    if (amReports.length > 0) {
+      csvContent += `AMBUSH REPORTS\n`;
+      csvContent += `Date,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,No Overspeed,Compliance Score,Grade,Status,CLI Name,Employee ID,HQ,Remarks\n`;
+      amReports.forEach((r) => {
+        const user = r.user as Record<string, unknown> | undefined;
+        // Calculate compliance score inline
+        const checkKeys = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'];
+        const checkedCount = checkKeys.filter((k) => r[k]).length;
+        const totalChecks = checkKeys.length;
+        const score = Math.max(0, Math.round((checkedCount / totalChecks) * 100) - (r.overspeed ? 20 : 0) - (r.cug ? 0 : 5) - (r.ba ? 0 : 5) - (r.speedCheck ? 0 : 5));
+        const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : score >= 35 ? 'D' : 'F';
+        csvContent += [
+          escapeCsv(formatCsvDate(String(r.date || ''))),
+          r.cug ? 'Yes' : 'No',
+          r.ba ? 'Yes' : 'No',
+          r.callOut ? 'Yes' : 'No',
+          r.whistlingCheck ? 'Yes' : 'No',
+          r.speedCheck ? 'Yes' : 'No',
+          r.securingLoad ? 'Yes' : 'No',
+          r.shunting ? 'Yes' : 'No',
+          r.automaticSignal ? 'Yes' : 'No',
+          r.unauthorizedPerson ? 'Yes' : 'No',
+          r.rsValveHandling ? 'Yes' : 'No',
+          r.bagPacking ? 'Yes' : 'No',
+          r.runningRoomInspection ? 'Yes' : 'No',
+          r.cvvrs ? 'Yes' : 'No',
+          r.overspeed ? 'No' : 'Yes',
+          escapeCsv(String(score)),
+          escapeCsv(grade),
+          escapeCsv(r.status || ''),
+          escapeCsv(user?.name || ''),
+          escapeCsv(user?.employeeId || ''),
+          escapeCsv(user?.hq || ''),
+          escapeCsv(r.remarks || ''),
+        ].join(',') + '\n';
+      });
     }
-    if (!csvContent) { toast.error('No data to export'); return; }
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+    if (!csvContent || csvContent.split('\n').length <= 4) { toast.error('No data to export'); return; }
+
+    // BOM for Excel UTF-8 compatibility
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
     link.setAttribute('download', `cli-reports-${toDateString(new Date())}.csv`);
     document.body.appendChild(link); link.click(); document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success('CSV exported successfully!');
+    toast.success(`CSV exported successfully! (${fpReports.length + amReports.length} records)`);
   };
 
   const handlePrintPDF = () => window.print();
