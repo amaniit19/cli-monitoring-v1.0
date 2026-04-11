@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
         db.ambushReport.count({
           where: {
             userId: payload.userId,
-            date: { gte: new Date(year, month, 1).toISOString().split('T')[0], lte: new Date(year, month + 1, 0).toISOString().split('T')[0] },
+            date: { gte: new Date(year, month, 1).toISOString(), lte: new Date(year, month + 1, 0, 23, 59, 59, 999).toISOString() },
           },
         }),
       ]);

@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
 
     const today = new Date();
     const todayStr = today.toISOString().split('T')[0];
+    const todayISO = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
 
     // Get today's reports
     const [newFootPlate, reviewedFootPlate, flaggedFootPlate] = await Promise.all([
@@ -38,19 +39,19 @@ export async function GET(request: NextRequest) {
 
     const [newAmbush, reviewedAmbush, flaggedAmbush] = await Promise.all([
       db.ambushReport.count({
-        where: { date: { gte: todayStr } },
+        where: { date: { gte: todayISO } },
       }),
       db.ambushReport.count({
-        where: { date: { gte: todayStr }, status: 'reviewed' },
+        where: { date: { gte: todayISO }, status: 'reviewed' },
       }),
       db.ambushReport.count({
-        where: { date: { gte: todayStr }, status: 'flagged' },
+        where: { date: { gte: todayISO }, status: 'flagged' },
       }),
     ]);
 
     const newReports = newFootPlate + newAmbush;
     const reviewedReports = reviewedFootPlate + reviewedAmbush;
-    const flaggedReports = flaggedFootPlate + flaggedFlagged;
+    const flaggedReports = flaggedFootPlate + flaggedAmbush;
 
     // Total all-time reports
     const [totalFP, totalAM] = await Promise.all([
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
     });
 
     const todayAMReports = await db.ambushReport.findMany({
-      where: { date: { gte: todayStr } },
+      where: { date: { gte: todayISO } },
       select: { userId: true },
     });
 
@@ -107,7 +108,7 @@ export async function GET(request: NextRequest) {
             where: { userId: u.id, reportingTime: { gte: sevenDaysAgo.toISOString() } },
           }),
           db.ambushReport.count({
-            where: { userId: u.id, date: { gte: sevenDaysAgo.toISOString().split('T')[0] } },
+            where: { userId: u.id, date: { gte: sevenDaysAgo.toISOString() } },
           }),
         ]);
         if (fpCount === 0 && amCount === 0) gaps++;

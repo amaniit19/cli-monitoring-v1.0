@@ -1241,3 +1241,42 @@ Stage Summary:
 8. Role-based API middleware helper for cleaner auth
 9. Data backup/restore functionality
 10. Inspection streak achievement badges and gamification
+
+---
+Task ID: round15-fixes
+Agent: Main Orchestrator
+Task: Fix preview issue, API date bugs, and configuration
+
+Work Log:
+- Diagnosed "unable to preview" issue: dev server process repeatedly killed by sandbox environment
+- Cleaned corrupted .next Turbopack cache and node_modules/.cache
+- Fixed Prisma date validation bugs in API routes:
+  - monthly-chart/route.ts: Changed `.toISOString().split('T')[0]` to full ISO datetime (fixes "premature end of input" Prisma error)
+  - daily-summary/route.ts: Fixed 4 ambushReport.count() date filters to use full ISO datetime instead of date-only strings
+  - daily-summary/route.ts: Fixed `flaggedFlagged` typo → `flaggedAmbush` (critical runtime error)
+- Added `allowedDevOrigins` to next.config.ts for cross-origin dev requests
+- Verified all API endpoints return 200: login, dashboard, daily-summary, status-stats, gaps, monthly-chart
+- Homepage compiles successfully (37065 bytes, 200 status, ~6.5s compile time)
+- Cleaned up unused split component files (src/components/app/)
+- App is fully functional when server is running; sandbox environment stability is the limiting factor
+
+Stage Summary:
+
+## 1. Current Project Status
+- **Status**: Application code is correct and fully functional. Preview availability depends on dev server being alive (sandbox kills background processes frequently).
+- **page.tsx**: 7346 lines (50+ React components)
+- **API Routes**: 25+ total
+- **Database**: SQLite via Prisma, models: User, FootPlateReport, AmbushReport, Reminder, DirectMessage
+- **Credentials**: ADMIN001/admin123
+
+## 2. Completed This Round
+- Fixed 3 Prisma date validation bugs (monthly-chart, daily-summary)
+- Fixed flaggedFlagged typo bug
+- Added allowedDevOrigins config for cross-origin support
+- All 6 API endpoints verified returning 200
+- Homepage verified loading correctly (37065 bytes)
+
+## 3. Priority Recommendations for Next Phase
+1. Extract page.tsx (7346 lines) into separate component files to reduce compilation time
+2. Investigate sandbox environment process stability
+3. Continue styling and feature improvements
