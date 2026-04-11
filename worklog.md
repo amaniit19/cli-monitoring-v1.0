@@ -733,3 +733,42 @@ Stage Summary:
 8. Role-based API middleware helper for cleaner auth
 9. PWA support with service worker for offline field inspections
 10. Inspection streak achievement badges and gamification system
+
+---
+Task ID: round13-admin-cli-status
+Agent: Main Orchestrator
+Task: Add comprehensive per-CLI status view for admin dashboard with detailed stats, charts, and activity history
+
+Work Log:
+- Created new API endpoint GET /api/admin/cli/[id]/stats returning comprehensive per-CLI statistics
+  - User info (name, employeeId, phone, hq, lpList, alpList, isActive, createdAt)
+  - Stats: totalReports, monthly/weekly breakdowns, shiftDistribution, signalStats, trainTypeStats
+  - Section coverage with visit counts, ambush check pass rates per check type
+  - Average ambush compliance score (A-F grade), overspeed violations
+  - Inspection streak (current + best), total available time, last active timestamp
+  - 30-day daily activity data for charts, 10 recent combined reports
+- Added adminUserApi.getCLIStats() to lib/api.ts
+- Created CLIStatusDetailDialog component (~450 lines) with 4 tabbed sections:
+  - Overview: Quick stats grid (4 cards), monthly comparison bars, shift distribution, signal check results (3-card grid), section coverage list, ambush compliance grade badge + check pass rates, train type distribution, availability time
+  - Foot Plate: 3 stat cards, 30-day activity bar chart, recent FP report list with shift badges
+  - Ambush: 3 stat cards, 12-item check-wise pass rate bars, recent ambush report list with overspeed badges
+  - Activity: Stacked 30-day timeline bar chart, combined recent activity feed
+- Replaced Radix Dialog with custom AnimatePresence overlay to fix focus management issues
+- Enhanced CLIPerformance table: added avatar initials, eye icon, made rows clickable to open detail
+- Created CLIMiniStatusCard component for Admin Overview: health score badge, 3-column stat grid, color-coded borders
+- Added "CLI Status Overview" section to Admin Overview with grid of mini cards per CLI
+- Mini cards are clickable and open the full CLIStatusDetailDialog
+- All components support dark mode and mobile responsive design
+- Visual QA via agent-browser: login → admin dashboard → CLI Performance → click row → detail modal verified
+- Also tested from Admin Overview mini cards → detail modal
+
+Stage Summary:
+- page.tsx: ~5391 lines (50+ React components)
+- 1 new API endpoint: GET /api/admin/cli/[id]/stats
+- 1 new API helper: adminUserApi.getCLIStats()
+- 3 new components: CLIStatusDetailDialog, CLIMiniStatusCard (enhanced CLIPerformance)
+- Admin can now check each CLI's full status from two places:
+  1. CLI Performance tab → click any row
+  2. Admin Overview → CLI Status Overview cards
+- Zero lint errors confirmed
+- Credentials: ADMIN001/admin123

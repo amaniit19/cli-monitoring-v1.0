@@ -3678,6 +3678,34 @@ function AdminOverview({ refreshKey }: { refreshKey?: number }) {
         </motion.div>
       )}
 
+      {/* CLI Status Summary Cards */}
+      {hasData && data.cliPerformance.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.72 }}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="h-4 w-4 text-primary" />
+                CLI Status Overview
+              </CardTitle>
+              <CardDescription>Click on a card to view detailed status for each CLI</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {data.cliPerformance.map((cli) => {
+                  const isActive = cli.totalReports > 0;
+                  const healthScore = cli.totalReports > 0 ? Math.min(100, Math.round((cli.totalReports / Math.max(1, data.cliPerformance.reduce((max, c) => Math.max(max, c.totalReports), 0))) * 100)) : 0;
+                  const healthColor = healthScore >= 70 ? 'text-green-600 bg-green-100 dark:bg-green-900/30' : healthScore >= 40 ? 'text-amber-600 bg-amber-100 dark:bg-amber-900/30' : 'text-red-600 bg-red-100 dark:bg-red-900/30';
+                  const borderColor = healthScore >= 70 ? 'border-green-200 dark:border-green-800' : healthScore >= 40 ? 'border-amber-200 dark:border-amber-800' : 'border-red-200 dark:border-red-800';
+                  return (
+                    <CLIMiniStatusCard key={cli.id} cli={cli} healthScore={healthScore} healthColor={healthColor} borderColor={borderColor} isActive={isActive} />
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
       {/* Quick Actions Widget */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
         <QuickActionsWidget hasData={hasData} />
@@ -3704,6 +3732,63 @@ function InsightCard({ label, value, icon, color }: {
       </div>
       <p className="text-sm font-bold truncate">{value}</p>
     </div>
+  );
+}
+
+// ==================== CLI MINI STATUS CARD (ADMIN OVERVIEW) ====================
+function CLIMiniStatusCard({ cli, healthScore, healthColor, borderColor, isActive }: {
+  cli: { id: string; name: string; employeeId: string; hq: string | null; footPlateCount: number; ambushCount: number; totalReports: number };
+  healthScore: number; healthColor: string; borderColor: string; isActive: boolean;
+}) {
+  const [selectedCli, setSelectedCli] = useState<{ id: string; name: string } | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+
+  return (
+    <>
+      <motion.div
+        className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] ${borderColor} ${isActive ? 'bg-card' : 'bg-muted/30 opacity-60'}`}
+        onClick={() => { setSelectedCli({ id: cli.id, name: cli.name }); setDetailOpen(true); }}
+        whileHover={{ scale: 1.01 }}
+        whileTap={{ scale: 0.98 }}
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold ${healthColor}`}>
+            {cli.name.charAt(0).toUpperCase()}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-sm truncate">{cli.name}</p>
+            <p className="text-xs text-muted-foreground truncate">{cli.employeeId} &bull; {cli.hq || 'No HQ'}</p>
+          </div>
+          <div className={`px-2 py-0.5 rounded-full text-xs font-bold ${healthColor}`}>
+            {healthScore}%
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="p-1.5 rounded bg-muted/50">
+            <p className="text-lg font-bold">{cli.totalReports}</p>
+            <p className="text-[10px] text-muted-foreground">Total</p>
+          </div>
+          <div className="p-1.5 rounded bg-primary/5 dark:bg-primary/10">
+            <p className="text-lg font-bold text-primary">{cli.footPlateCount}</p>
+            <p className="text-[10px] text-muted-foreground">Foot Plate</p>
+          </div>
+          <div className="p-1.5 rounded bg-amber-50 dark:bg-amber-900/20">
+            <p className="text-lg font-bold text-amber-600">{cli.ambushCount}</p>
+            <p className="text-[10px] text-muted-foreground">Ambush</p>
+          </div>
+        </div>
+        {!isActive && (
+          <p className="text-xs text-muted-foreground text-center mt-2 italic">No reports submitted</p>
+        )}
+      </motion.div>
+
+      <CLIStatusDetailDialog
+        cliId={selectedCli?.id || null}
+        cliName={selectedCli?.name || ''}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+      />
+    </>
   );
 }
 
@@ -4297,6 +4382,493 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+// ==================== CLI STATUS DETAIL DIALOG (ADMIN) ====================
+interface CLIStatsData {
+  user: {
+    id: string; name: string; employeeId: string; phone: string; hq: string | null;
+    lpList: Array<{ name: string; hq: string }>; alpList: Array<{ name: string; hq: string }>;
+    isActive: boolean; createdAt: string; role: string;
+  };
+  stats: {
+    totalReports: number; totalFootPlate: number; totalAmbush: number;
+    thisMonth: { footPlate: number; ambush: number; total: number };
+    lastMonth: { footPlate: number; ambush: number; total: number };
+    thisWeek: { footPlate: number; ambush: number; total: number };
+    shiftDistribution: Record<string, number>;
+    signalStats: Record<string, number>;
+    trainTypeStats: Record<string, number>;
+    sections: string[];
+    sectionCounts: Record<string, number>;
+    ambushCheckPassRates: Record<string, { checked: number; total: number; passRate: number }>;
+    avgAmbushScore: number;
+    overspeedCount: number;
+    currentStreak: number; bestStreak: number;
+    totalAvailableTime: number;
+    lastActive: string | null;
+    dailyActivity: Array<{ date: string; footPlate: number; ambush: number }>;
+    recentReports: Array<{ id: string; type: string; title: string; subtitle: string; date: string; detail: string; shift: string | null; signalCheck: string | null; overspeed?: boolean }>;
+  };
+}
+
+function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: string | null; cliName: string; open: boolean; onClose: () => void }) {
+  const [data, setData] = useState<CLIStatsData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [activeSection, setActiveSection] = useState<'overview' | 'footplate' | 'ambush' | 'activity'>('overview');
+
+  const loadCLIStats = useCallback((id: string) => {
+    setLoading(true);
+    adminUserApi.getCLIStats(id).then((d) => {
+      setData(d as unknown as CLIStatsData);
+      setLoading(false);
+    }).catch(() => {
+      toast.error('Failed to load CLI stats');
+      setLoading(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (open && cliId) {
+      const tm = setTimeout(() => loadCLIStats(cliId), 0);
+      return () => clearTimeout(tm);
+    }
+    if (!open) {
+      const tm = setTimeout(() => { setData(null); setActiveSection('overview'); }, 0);
+      return () => clearTimeout(tm);
+    }
+  }, [open, cliId, loadCLIStats]);
+
+  const stats = data?.stats;
+  const user = data?.user;
+
+  if (!cliId) return null;
+
+  const formatMinutes = (mins: number) => {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+
+  const monthChangePercent = stats && stats.lastMonth.total > 0
+    ? Math.round(((stats.thisMonth.total - stats.lastMonth.total) / stats.lastMonth.total) * 100)
+    : stats && stats.thisMonth.total > 0 ? 100 : 0;
+
+  const gradeFromScore = (score: number) => {
+    if (score >= 90) return { grade: 'A', color: 'text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-400' };
+    if (score >= 75) return { grade: 'B', color: 'text-emerald-600 bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400' };
+    if (score >= 60) return { grade: 'C', color: 'text-amber-600 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400' };
+    if (score >= 40) return { grade: 'D', color: 'text-orange-600 bg-orange-100 dark:bg-orange-900/30 dark:text-orange-400' };
+    return { grade: 'F', color: 'text-red-600 bg-red-100 dark:bg-red-900/30 dark:text-red-400' };
+  };
+
+  const ambushLabel = (key: string) => {
+    const map: Record<string, string> = {
+      cug: 'CUG Check', ba: 'BA Check', callOut: 'Call Out', whistlingCheck: 'Whistling',
+      speedCheck: 'Speed Check', securingLoad: 'Securing Load', shunting: 'Shunting',
+      automaticSignal: 'Auto Signal', rsValveHandling: 'RS Valve', bagPacking: 'Bag Packing',
+      runningRoomInspection: 'Running Room', cvvrs: 'CVVRS',
+    };
+    return map[key] || key;
+  };
+
+  const dailyChartData = stats?.dailyActivity.map(d => ({
+    date: new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+    'Foot Plate': d.footPlate,
+    'Ambush': d.ambush,
+  })) || [];
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-[100] flex items-start justify-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          {/* Backdrop */}
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+          {/* Modal */}
+          <motion.div
+            className="relative z-10 bg-card border rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto mt-4 mx-4 md:mx-auto md:mt-8"
+            initial={{ opacity: 0, y: 20, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.97 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+          >
+        {loading ? (
+          <div className="p-8 space-y-4">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-64 w-full" />
+          </div>
+        ) : data && stats && user ? (
+          <div>
+            {/* Header with gradient */}
+            <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 border-b">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-2xl font-bold shadow-lg shadow-primary/20">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold">{user.name}</h2>
+                    <p className="text-sm text-muted-foreground">{user.employeeId} &bull; {user.hq || 'No HQ'}</p>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <Badge variant={user.isActive ? 'default' : 'destructive'} className="text-xs">
+                        {user.isActive ? '● Active' : '● Inactive'}
+                      </Badge>
+                      {stats.lastActive && (
+                        <span className="text-xs text-muted-foreground">
+                          Last active: {formatRelativeTime(stats.lastActive)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <Button variant="ghost" size="icon" onClick={onClose}><X className="h-4 w-4" /></Button>
+              </div>
+            </div>
+
+            {/* Section tabs */}
+            <div className="px-6 pt-4">
+              <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as typeof activeSection)}>
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="overview" className="gap-1.5 text-xs sm:text-sm"><BarChart3 className="h-3.5 w-3.5" />Overview</TabsTrigger>
+                  <TabsTrigger value="footplate" className="gap-1.5 text-xs sm:text-sm"><Train className="h-3.5 w-3.5" />Foot Plate</TabsTrigger>
+                  <TabsTrigger value="ambush" className="gap-1.5 text-xs sm:text-sm"><Shield className="h-3.5 w-3.5" />Ambush</TabsTrigger>
+                  <TabsTrigger value="activity" className="gap-1.5 text-xs sm:text-sm"><Activity className="h-3.5 w-3.5" />Activity</TabsTrigger>
+                </TabsList>
+
+                {/* OVERVIEW TAB */}
+                <TabsContent value="overview" className="mt-4 space-y-4">
+                  {/* Quick Stats Grid */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Total Reports</p><p className="text-2xl font-bold">{stats.totalReports}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">This Month</p><p className="text-2xl font-bold">{stats.thisMonth.total}</p><div className="flex items-center gap-1 mt-1">{monthChangePercent >= 0 ? <ArrowUpRight className="h-3 w-3 text-green-500" /> : <ArrowDownRight className="h-3 w-3 text-red-500" />}<span className={`text-xs font-medium ${monthChangePercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>{monthChangePercent >= 0 ? '+' : ''}{monthChangePercent}% vs last</span></div></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">This Week</p><p className="text-2xl font-bold">{stats.thisWeek.total}</p><p className="text-xs text-muted-foreground mt-1">FP: {stats.thisWeek.footPlate} | AM: {stats.thisWeek.ambush}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4"><p className="text-xs text-muted-foreground mb-1">Inspection Streak</p><p className="text-2xl font-bold flex items-center gap-1.5">{stats.currentStreak}<Flame className="h-5 w-5 text-orange-500" /></p><p className="text-xs text-muted-foreground mt-1">Best: {stats.bestStreak} days</p></CardContent></Card>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Monthly Comparison */}
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Monthly Comparison</CardTitle></CardHeader>
+                      <CardContent>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between"><span className="text-sm">This Month</span><span className="font-bold">{stats.thisMonth.total} reports</span></div>
+                          <div className="h-2 bg-muted rounded-full overflow-hidden"><div className="h-full bg-primary rounded-full transition-all" style={{ width: `${Math.min(100, (stats.thisMonth.total / Math.max(1, stats.lastMonth.total || stats.thisMonth.total)) * 100)}%` }} /></div>
+                          <div className="flex items-center justify-between"><span className="text-sm">Last Month</span><span className="font-bold text-muted-foreground">{stats.lastMonth.total} reports</span></div>
+                          <div className="h-2 bg-muted rounded-full overflow-hidden"><div className="h-full bg-muted-foreground/30 rounded-full transition-all" style={{ width: '100%' }} /></div>
+                          <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                            <div className="p-2 rounded bg-muted/50"><span className="text-muted-foreground">Foot Plate:</span> <span className="font-medium">{stats.thisMonth.footPlate} (↑{stats.lastMonth.footPlate})</span></div>
+                            <div className="p-2 rounded bg-muted/50"><span className="text-muted-foreground">Ambush:</span> <span className="font-medium">{stats.thisMonth.ambush} (↑{stats.lastMonth.ambush})</span></div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Shift Distribution */}
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Shift Distribution (Foot Plate)</CardTitle></CardHeader>
+                      <CardContent>
+                        {stats.totalFootPlate > 0 ? (
+                          <div className="space-y-3">
+                            {[
+                              { key: 'day', label: 'Day Shift', color: 'bg-emerald-500', textColor: 'text-emerald-700 dark:text-emerald-400' },
+                              { key: 'night', label: 'Night Shift', color: 'bg-sky-500', textColor: 'text-sky-700 dark:text-sky-400' },
+                              { key: 'wee_hours', label: 'Wee Hours', color: 'bg-violet-500', textColor: 'text-violet-700 dark:text-violet-400' },
+                            ].map((shift) => {
+                              const count = stats.shiftDistribution[shift.key] || 0;
+                              const pct = stats.totalFootPlate > 0 ? Math.round((count / stats.totalFootPlate) * 100) : 0;
+                              return (
+                                <div key={shift.key} className="space-y-1">
+                                  <div className="flex items-center justify-between"><span className="text-sm">{shift.label}</span><span className={`text-sm font-medium ${shift.textColor}`}>{count} ({pct}%)</span></div>
+                                  <div className="h-2 bg-muted rounded-full overflow-hidden"><div className={`h-full ${shift.color} rounded-full transition-all`} style={{ width: `${pct}%` }} /></div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground py-4 text-center">No foot plate reports</p>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    {/* Signal Check Stats */}
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Signal Check Results</CardTitle></CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-3 gap-3">
+                          <div className="text-center p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
+                            <p className="text-2xl font-bold text-green-600 dark:text-green-400">{stats.signalStats.normal}</p>
+                            <p className="text-xs text-muted-foreground">Normal</p>
+                          </div>
+                          <div className="text-center p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                            <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{stats.signalStats.abnormal}</p>
+                            <p className="text-xs text-muted-foreground">Abnormal</p>
+                          </div>
+                          <div className="text-center p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                            <p className="text-2xl font-bold text-red-600 dark:text-red-400">{stats.signalStats.not_checked}</p>
+                            <p className="text-xs text-muted-foreground">Not Checked</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Section Coverage */}
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Section Coverage</CardTitle></CardHeader>
+                      <CardContent>
+                        {stats.sections.length > 0 ? (
+                          <div className="space-y-2">
+                            {Object.entries(stats.sectionCounts).sort((a, b) => b[1] - a[1]).map(([section, count]) => (
+                              <div key={section} className="flex items-center justify-between py-1.5 border-b border-border/50 last:border-0">
+                                <div className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-primary" /><span className="text-sm font-medium">{section}</span></div>
+                                <Badge variant="outline">{count} visits</Badge>
+                              </div>
+                            ))}
+                            <p className="text-xs text-muted-foreground mt-2">{stats.sections.length} unique sections covered</p>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground py-4 text-center">No section data</p>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Ambush Compliance Score */}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Ambush Inspection Compliance</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="flex items-center gap-6 flex-wrap">
+                        <div className="text-center">
+                          <div className={`w-20 h-20 rounded-full flex items-center justify-center text-2xl font-bold ${gradeFromScore(stats.avgAmbushScore).color}`}>
+                            {gradeFromScore(stats.avgAmbushScore).grade}
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-1">Avg Score</p>
+                          <p className="text-lg font-bold">{stats.avgAmbushScore}/100</p>
+                        </div>
+                        <div className="flex-1 min-w-[200px] grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {Object.entries(stats.ambushCheckPassRates).map(([key, val]) => (
+                            <div key={key} className="flex items-center gap-2 text-xs p-2 rounded bg-muted/50">
+                              <div className={`w-2 h-2 rounded-full shrink-0 ${val.passRate >= 80 ? 'bg-green-500' : val.passRate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} />
+                              <span className="truncate">{ambushLabel(key)}</span>
+                              <span className="font-medium ml-auto">{val.passRate}%</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      {stats.overspeedCount > 0 && (
+                        <div className="mt-3 p-2 rounded bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 text-red-500" />
+                          <span className="text-red-700 dark:text-red-400 font-medium">{stats.overspeedCount} overspeed violation{stats.overspeedCount > 1 ? 's' : ''} recorded</span>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Train Type & Availability */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Train Type Distribution</CardTitle></CardHeader>
+                      <CardContent>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between"><span className="text-sm">Goods Trains</span><span className="font-bold">{stats.trainTypeStats.goods}</span></div>
+                          <div className="h-2 bg-muted rounded-full overflow-hidden"><div className="h-full bg-orange-500 rounded-full" style={{ width: `${stats.totalFootPlate > 0 ? (stats.trainTypeStats.goods / stats.totalFootPlate) * 100 : 0}%` }} /></div>
+                          <div className="flex items-center justify-between"><span className="text-sm">Passenger Trains</span><span className="font-bold">{stats.trainTypeStats.pass}</span></div>
+                          <div className="h-2 bg-muted rounded-full overflow-hidden"><div className="h-full bg-blue-500 rounded-full" style={{ width: `${stats.totalFootPlate > 0 ? (stats.trainTypeStats.pass / stats.totalFootPlate) * 100 : 0}%` }} /></div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Availability Time</CardTitle></CardHeader>
+                      <CardContent>
+                        <div className="text-center py-2">
+                          <p className="text-3xl font-bold text-primary">{formatMinutes(stats.totalAvailableTime)}</p>
+                          <p className="text-sm text-muted-foreground mt-1">Total time on foot plate inspections</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{stats.totalFootPlate > 0 ? `Avg: ${formatMinutes(Math.round(stats.totalAvailableTime / stats.totalFootPlate))} per inspection` : 'No data'}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </TabsContent>
+
+                {/* FOOT PLATE TAB */}
+                <TabsContent value="footplate" className="mt-4 space-y-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-bold">{stats.totalFootPlate}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">This Month</p><p className="text-2xl font-bold">{stats.thisMonth.footPlate}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">This Week</p><p className="text-2xl font-bold">{stats.thisWeek.footPlate}</p></CardContent></Card>
+                  </div>
+
+                  {/* Daily Activity Chart */}
+                  {dailyChartData.length > 0 && (
+                    <Card>
+                      <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">30-Day Activity</CardTitle></CardHeader>
+                      <CardContent>
+                        <ChartContainer config={{ 'Foot Plate': { color: 'oklch(0.55 0.15 155)' }, 'Ambush': { color: 'oklch(0.65 0.15 75)' } }} className="h-48 w-full">
+                          <BarChart data={dailyChartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                            <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
+                            <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar dataKey="Foot Plate" fill="oklch(0.55 0.15 155)" radius={[2, 2, 0, 0]} />
+                            <Bar dataKey="Ambush" fill="oklch(0.65 0.15 75)" radius={[2, 2, 0, 0]} />
+                          </BarChart>
+                        </ChartContainer>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Recent Foot Plate Reports */}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Recent Foot Plate Reports</CardTitle></CardHeader>
+                    <CardContent>
+                      {stats.recentReports.filter(r => r.type === 'footplate').length > 0 ? (
+                        <div className="space-y-2">
+                          {stats.recentReports.filter(r => r.type === 'footplate').map((r) => (
+                            <div key={r.id} className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => { onClose(); }}>
+                              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><Train className="h-4 w-4 text-primary" /></div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{r.title}</p>
+                                <p className="text-xs text-muted-foreground truncate">{r.detail} &bull; {r.subtitle}</p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                {r.shift && getDayNightBadge(r.shift)}
+                                <p className="text-xs text-muted-foreground mt-1">{formatRelativeTime(r.date)}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground py-4 text-center">No foot plate reports</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* AMBUSH TAB */}
+                <TabsContent value="ambush" className="mt-4 space-y-4">
+                  <div className="grid grid-cols-3 gap-3">
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Total</p><p className="text-2xl font-bold">{stats.totalAmbush}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Avg Score</p><p className={`text-2xl font-bold ${gradeFromScore(stats.avgAmbushScore).color.split(' ')[0]}`}>{stats.avgAmbushScore}</p></CardContent></Card>
+                    <Card className="card-elevated"><CardContent className="p-4 text-center"><p className="text-xs text-muted-foreground">Overspeed</p><p className={`text-2xl font-bold ${stats.overspeedCount > 0 ? 'text-red-500' : ''}`}>{stats.overspeedCount}</p></CardContent></Card>
+                  </div>
+
+                  {/* Individual Check Pass Rates */}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Check-wise Pass Rates ({stats.totalAmbush} inspections)</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {Object.entries(stats.ambushCheckPassRates).map(([key, val]) => (
+                          <div key={key} className="p-3 rounded-lg border">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className="text-sm font-medium">{ambushLabel(key)}</span>
+                              <span className={`text-sm font-bold ${val.passRate >= 80 ? 'text-green-600' : val.passRate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{val.passRate}%</span>
+                            </div>
+                            <div className="h-2 bg-muted rounded-full overflow-hidden">
+                              <div className={`h-full rounded-full transition-all ${val.passRate >= 80 ? 'bg-green-500' : val.passRate >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${val.passRate}%` }} />
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">{val.checked} of {val.total} passed</p>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Recent Ambush Reports */}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Recent Ambush Reports</CardTitle></CardHeader>
+                    <CardContent>
+                      {stats.recentReports.filter(r => r.type === 'ambush').length > 0 ? (
+                        <div className="space-y-2">
+                          {stats.recentReports.filter(r => r.type === 'ambush').map((r) => (
+                            <div key={r.id} className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => { onClose(); }}>
+                              <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center shrink-0"><Shield className="h-4 w-4 text-amber-600" /></div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium">Ambush Inspection</p>
+                                <p className="text-xs text-muted-foreground truncate">{r.detail}</p>
+                              </div>
+                              <div className="text-right shrink-0">
+                                {r.overspeed && <Badge variant="destructive" className="text-xs">Overspeed</Badge>}
+                                <p className="text-xs text-muted-foreground mt-1">{formatRelativeTime(r.date)}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground py-4 text-center">No ambush reports</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* ACTIVITY TAB */}
+                <TabsContent value="activity" className="mt-4 space-y-4">
+                  {/* Daily Activity Chart */}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">30-Day Inspection Timeline</CardTitle></CardHeader>
+                    <CardContent>
+                      {dailyChartData.length > 0 ? (
+                        <ChartContainer config={{ 'Foot Plate': { color: 'oklch(0.55 0.15 155)' }, 'Ambush': { color: 'oklch(0.65 0.15 75)' } }} className="h-56 w-full">
+                          <BarChart data={dailyChartData}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                            <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
+                            <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar dataKey="Foot Plate" fill="oklch(0.55 0.15 155)" radius={[2, 2, 0, 0]} stackId="a" />
+                            <Bar dataKey="Ambush" fill="oklch(0.65 0.15 75)" radius={[2, 2, 0, 0]} stackId="a" />
+                          </BarChart>
+                        </ChartContainer>
+                      ) : (
+                        <p className="text-sm text-muted-foreground py-4 text-center">No activity data</p>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* All Recent Reports */}
+                  <Card>
+                    <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Recent Activity ({stats.recentReports.length})</CardTitle></CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {stats.recentReports.map((r) => (
+                          <div key={r.id} className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors">
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${r.type === 'footplate' ? 'bg-primary/10' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
+                              {r.type === 'footplate' ? <Train className="h-4 w-4 text-primary" /> : <Shield className="h-4 w-4 text-amber-600" />}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium">{r.title}</p>
+                              <p className="text-xs text-muted-foreground truncate">{r.detail}</p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              {r.shift && getDayNightBadge(r.shift)}
+                              <p className="text-xs text-muted-foreground mt-1">{formatRelativeTime(r.date)}</p>
+                            </div>
+                          </div>
+                        ))}
+                        {stats.recentReports.length === 0 && (
+                          <p className="text-sm text-muted-foreground py-4 text-center">No recent activity</p>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
+            </div>
+          </div>
+        ) : (
+          <div className="p-8 text-center">
+            <p className="text-muted-foreground">Failed to load data</p>
+          </div>
+        )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 // ==================== CLI PERFORMANCE TABLE ====================
 function CLIPerformance() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -4304,6 +4876,8 @@ function CLIPerformance() {
   const [sortField, setSortField] = useState<string>('totalReports');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCli, setSelectedCli] = useState<{ id: string; name: string } | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -4338,12 +4912,17 @@ function CLIPerformance() {
 
   if (loading) return <Skeleton className="h-64" />;
 
+  const openCLIDetail = (cli: { id: string; name: string }) => {
+    setSelectedCli(cli);
+    setDetailOpen(true);
+  };
+
   return (
     <motion.div {...fadeIn}>
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">CLI Performance</CardTitle>
-          <CardDescription>Click column headers to sort</CardDescription>
+          <CardDescription>Click any row to view detailed status &bull; Click column headers to sort</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Search CLI..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 max-w-xs" /></div>
@@ -4365,13 +4944,23 @@ function CLIPerformance() {
                     <p className="text-sm text-muted-foreground/70 mt-1">CLI users will appear here once they submit reports</p>
                   </TableCell></TableRow>
                 ) : filtered.map((cli) => (
-                  <TableRow key={cli.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 table-row-hover-green">
-                    <TableCell className="font-medium">{cli.name}</TableCell>
-                    <TableCell className="hidden sm:table-cell text-sm">{cli.employeeId}</TableCell>
+                  <TableRow key={cli.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 table-row-hover-green cursor-pointer" onClick={() => openCLIDetail(cli)}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">{cli.name.charAt(0).toUpperCase()}</div>
+                        <span>{cli.name}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell text-sm font-mono">{cli.employeeId}</TableCell>
                     <TableCell className="hidden md:table-cell text-sm">{cli.hq || '-'}</TableCell>
                     <TableCell><Badge variant="outline">{cli.footPlateCount}</Badge></TableCell>
                     <TableCell><Badge variant="outline">{cli.ambushCount}</Badge></TableCell>
-                    <TableCell><Badge className="bg-primary text-primary-foreground">{cli.totalReports}</Badge></TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-primary text-primary-foreground">{cli.totalReports}</Badge>
+                        <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -4379,6 +4968,13 @@ function CLIPerformance() {
           </div>
         </CardContent>
       </Card>
+
+      <CLIStatusDetailDialog
+        cliId={selectedCli?.id || null}
+        cliName={selectedCli?.name || ''}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+      />
     </motion.div>
   );
 }

@@ -100,6 +100,7 @@ export const userApi = {
 
 export const adminUserApi = {
   getUserDetail: (userId: string) => apiRequest(`/api/admin/users/${userId}`),
+  getCLIStats: (userId: string) => apiRequest(`/api/admin/cli/${userId}/stats`),
 };
 
 export const userStatsApi = {
