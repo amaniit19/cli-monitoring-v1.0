@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, counselingApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -67,7 +67,7 @@ import {
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'timeline' | 'announcements' | 'my-reports' | 'profile' | 'reminders';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'timeline' | 'announcements' | 'my-reports' | 'profile' | 'reminders';
 type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
@@ -117,6 +117,30 @@ interface AmbushReport {
   notes?: string | null;
   createdAt: string;
   user?: { name: string; employeeId: string; hq: string | null };
+}
+
+interface CounselingReport {
+  id: string;
+  userId: string;
+  date: string;
+  staffName: string;
+  staffDesignation: string;
+  staffDepartment: string | null;
+  category: string;
+  topic: string;
+  description: string;
+  actionTaken: string | null;
+  followUp: boolean;
+  followUpDate: string | null;
+  counselingType: string;
+  location: string | null;
+  witnesses: string | null;
+  outcome: string;
+  remarks: string | null;
+  notes: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface DashboardData {
@@ -1720,14 +1744,191 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
   );
 }
 
+// ==================== COUNSELING FORM ====================
+function CounselingForm({ onSuccess }: { onSuccess: () => void }) {
+  const [form, setForm] = useState({
+    date: toDateString(new Date()),
+    staffName: '',
+    staffDesignation: '',
+    staffDepartment: '',
+    category: '',
+    topic: '',
+    description: '',
+    actionTaken: '',
+    followUp: false,
+    followUpDate: '',
+    counselingType: 'individual',
+    location: '',
+    witnesses: '',
+    outcome: 'in_progress',
+    remarks: '',
+  });
+  const [loading, setLoading] = useState(false);
+  const firstInputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => { firstInputRef.current?.focus(); }, []);
+
+  const resetForm = () => {
+    setForm({
+      date: toDateString(new Date()), staffName: '', staffDesignation: '', staffDepartment: '',
+      category: '', topic: '', description: '', actionTaken: '', followUp: false, followUpDate: '',
+      counselingType: 'individual', location: '', witnesses: '', outcome: 'in_progress', remarks: '',
+    });
+    toast.info('Form reset');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.staffName.trim() || !form.topic.trim() || !form.description.trim()) {
+      toast.error('Please fill in all required fields (Staff Name, Topic, Description)');
+      return;
+    }
+    setLoading(true);
+    try {
+      await counselingApi.submit({
+        ...form,
+        date: form.date ? new Date(form.date).toISOString() : new Date().toISOString(),
+        followUpDate: form.followUp && form.followUpDate ? new Date(form.followUpDate).toISOString() : null,
+      });
+      toast.success('Counseling report submitted successfully!');
+      onSuccess();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit counseling report');
+    } finally { setLoading(false); }
+  };
+
+  const updateField = (field: string, value: string | boolean) => setForm((f) => ({ ...f, [field]: value }));
+
+  return (
+    <motion.div {...fadeIn}>
+      <Card className="card-hover-shadow">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg"><MessageSquare className="h-5 w-5 text-white" /></div>
+            <div><CardTitle className="text-lg">Staff Counseling Report</CardTitle><CardDescription>Record staff counseling sessions and follow-up actions</CardDescription></div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Date */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold text-primary flex items-center gap-2"><span className="section-icon-badge"><Calendar className="h-3.5 w-3.5" /></span>Session Date</h4>
+              <Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => updateField('date', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" />
+            </div>
+            <div className="form-divider-enhanced" />
+            {/* Staff Information */}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><User className="h-3.5 w-3.5" /></span>Staff Information</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label htmlFor="cStaffName">Staff Name *</Label><Input id="cStaffName" placeholder="Enter staff name" value={form.staffName} onChange={(e) => updateField('staffName', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2">
+                  <Label htmlFor="cStaffDesignation">Designation</Label>
+                  <Select value={form.staffDesignation} onValueChange={(v) => updateField('staffDesignation', v)}>
+                    <SelectTrigger id="cStaffDesignation" className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue placeholder="Select designation" /></SelectTrigger>
+                    <SelectContent>
+                      {['Driver', 'Guard', 'LP', 'ALP', 'Station Master', 'ASM', 'Commercial Clerk', 'Other'].map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2 sm:col-span-2"><Label htmlFor="cStaffDepartment">Department</Label><Input id="cStaffDepartment" placeholder="Enter department (optional)" value={form.staffDepartment} onChange={(e) => updateField('staffDepartment', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              </div>
+            </div>
+            <div className="form-divider-enhanced" />
+            {/* Counseling Details */}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><ClipboardList className="h-3.5 w-3.5" /></span>Counseling Details</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="cCategory">Category</Label>
+                  <Select value={form.category} onValueChange={(v) => updateField('category', v)}>
+                    <SelectTrigger id="cCategory" className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue placeholder="Select category" /></SelectTrigger>
+                    <SelectContent>
+                      {['Safety', 'Discipline', 'Punctuality', 'Performance', 'Attitude', 'Other'].map((c) => <SelectItem key={c.toLowerCase()} value={c.toLowerCase()}>{c}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2"><Label htmlFor="cTopic">Topic *</Label><Input id="cTopic" placeholder="Enter counseling topic" value={form.topic} onChange={(e) => updateField('topic', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              </div>
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="cDescription">Description *</Label>
+                <Textarea id="cDescription" placeholder="Describe the counseling session details..." value={form.description} onChange={(e) => updateField('description', e.target.value)} required rows={4} className="active:scale-[0.99] transition-transform form-field-focus" />
+              </div>
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="cCounselingType">Counseling Type</Label>
+                <div className="flex gap-4">
+                  {['individual', 'group'].map((t) => (
+                    <label key={t} className="flex items-center gap-2 cursor-pointer text-sm">
+                      <input type="radio" name="counselingType" value={t} checked={form.counselingType === t} onChange={(e) => updateField('counselingType', e.target.value)} className="accent-primary" />
+                      <span className="capitalize">{t}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="form-divider-enhanced" />
+            {/* Action & Follow-up */}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Target className="h-3.5 w-3.5" /></span>Action & Follow-up</h4>
+              <div className="space-y-2"><Label htmlFor="cActionTaken">Action Taken</Label><Textarea id="cActionTaken" placeholder="Actions decided during counseling..." value={form.actionTaken} onChange={(e) => updateField('actionTaken', e.target.value)} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              <div className="flex items-center gap-3 mt-3">
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" id="cFollowUp" checked={form.followUp} onChange={(e) => updateField('followUp', e.target.checked)} className="accent-primary h-4 w-4 rounded" />
+                  <Label htmlFor="cFollowUp" className="cursor-pointer">Follow-up Required</Label>
+                </div>
+                {form.followUp && (
+                  <div className="space-y-1">
+                    <Label htmlFor="cFollowUpDate" className="text-xs text-muted-foreground">Follow-up Date</Label>
+                    <Input id="cFollowUpDate" type="date" value={form.followUpDate} onChange={(e) => updateField('followUpDate', e.target.value)} className="h-9 w-[160px] text-sm active:scale-[0.99] transition-transform form-field-focus" />
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                <div className="space-y-2"><Label htmlFor="cLocation">Location</Label><Input id="cLocation" placeholder="Counseling location" value={form.location} onChange={(e) => updateField('location', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label htmlFor="cWitnesses">Witnesses</Label><Input id="cWitnesses" placeholder="Witnesses present" value={form.witnesses} onChange={(e) => updateField('witnesses', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              </div>
+            </div>
+            <div className="form-divider-enhanced" />
+            {/* Outcome */}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><CheckCircle2 className="h-3.5 w-3.5" /></span>Outcome</h4>
+              <div className="space-y-2">
+                <Label htmlFor="cOutcome">Outcome</Label>
+                <Select value={form.outcome} onValueChange={(v) => updateField('outcome', v)}>
+                  <SelectTrigger id="cOutcome" className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="satisfactory">Satisfactory</SelectItem>
+                    <SelectItem value="unsatisfactory">Unsatisfactory</SelectItem>
+                    <SelectItem value="escalated">Escalated</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="form-divider-enhanced" />
+            {/* Remarks */}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><FileText className="h-3.5 w-3.5" /></span>Additional Notes</h4>
+              <div className="space-y-2"><Label htmlFor="cRemarks">Remarks</Label><Textarea id="cRemarks" placeholder="Additional remarks or notes..." value={form.remarks} onChange={(e) => updateField('remarks', e.target.value)} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button type="submit" className="w-full sm:w-auto btn-gradient btn-ripple" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
 // ==================== REPORTS TABLE ====================
-function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: { type: 'footplate' | 'ambush'; userId?: string; isAdmin?: boolean; enableBulk?: boolean; fromDate?: string; toDate?: string }) {
-  const [reports, setReports] = useState<FootPlateReport[] | AmbushReport[]>([]);
+function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: { type: 'footplate' | 'ambush' | 'counseling'; userId?: string; isAdmin?: boolean; enableBulk?: boolean; fromDate?: string; toDate?: string }) {
+  const [reports, setReports] = useState<FootPlateReport[] | AmbushReport[] | CounselingReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterPreset, setFilterPreset] = useState<'all' | 'today' | 'week' | 'month' | 'abnormal'>('all');
+  const [filterPreset, setFilterPreset] = useState<'all' | 'today' | 'week' | 'month' | 'abnormal' | 'escalated'>('all');
   const [detailReport, setDetailReport] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [version, setVersion] = useState(0);
@@ -1738,10 +1939,10 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
   const fetchReports = useCallback(async () => {
     setLoading(true);
     try {
-      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
       const params = [`page=${page}`, `limit=10`];
       if (userId) params.push(`userId=${userId}`);
-      const data = await api.getAll(params.join('&')) as { reports: FootPlateReport[] | AmbushReport[]; pagination: { totalPages: number } };
+      const data = await api.getAll(params.join('&')) as { reports: FootPlateReport[] | AmbushReport[] | CounselingReport[]; pagination: { totalPages: number } };
       setReports(data.reports);
       setTotalPages(data.pagination.totalPages);
     } catch { toast.error('Failed to load reports'); }
@@ -1754,8 +1955,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
   const handleBulkStatusUpdate = async (newStatus: string) => {
     if (selectedIds.size === 0) { toast.error('No reports selected'); return; }
     setBulkUpdating(true);
-    const api = type === 'footplate' ? footPlateApi : ambushApi;
-    let successCount = 0;
+    const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
     for (const id of Array.from(selectedIds)) {
       try {
         await api.updateStatus(id, newStatus);
@@ -1797,6 +1997,8 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
       const todayStr = new Date().toISOString().split('T')[0];
       if (type === 'footplate') {
         result = result.filter((r) => (r as FootPlateReport).reportingTime.startsWith(todayStr));
+      } else if (type === 'counseling') {
+        result = result.filter((r) => (r as CounselingReport).date.startsWith(todayStr));
       } else {
         result = result.filter((r) => (r as AmbushReport).date.startsWith(todayStr));
       }
@@ -1804,6 +2006,8 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
       const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       if (type === 'footplate') {
         result = result.filter((r) => (r as FootPlateReport).reportingTime >= weekAgo);
+      } else if (type === 'counseling') {
+        result = result.filter((r) => (r as CounselingReport).date >= weekAgo);
       } else {
         result = result.filter((r) => (r as AmbushReport).date >= weekAgo);
       }
@@ -1811,11 +2015,23 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
       const monthStr = new Date().toISOString().slice(0, 7);
       if (type === 'footplate') {
         result = result.filter((r) => (r as FootPlateReport).reportingTime.startsWith(monthStr));
+      } else if (type === 'counseling') {
+        result = result.filter((r) => (r as CounselingReport).date.startsWith(monthStr));
       } else {
         result = result.filter((r) => (r as AmbushReport).date.startsWith(monthStr));
       }
     } else if (filterPreset === 'abnormal') {
       if (type === 'footplate') {
+        result = result.filter((r) => (r as FootPlateReport).signalCheck === 'abnormal');
+      } else if (type === 'counseling') {
+        result = result.filter((r) => (r as CounselingReport).outcome === 'escalated');
+      } else {
+        result = result.filter((r) => (r as AmbushReport).overspeed);
+      }
+    } else if (filterPreset === 'escalated') {
+      if (type === 'counseling') {
+        result = result.filter((r) => (r as CounselingReport).outcome === 'escalated');
+      } else if (type === 'footplate') {
         result = result.filter((r) => (r as FootPlateReport).signalCheck === 'abnormal');
       } else {
         result = result.filter((r) => (r as AmbushReport).overspeed);
@@ -1835,13 +2051,11 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
           return true;
         });
       } else {
-        result = result.filter((r) => {
-          const d = (r as AmbushReport).date;
-          const reportDate = new Date(d).toISOString().split('T')[0];
-          if (fromDate && reportDate < fromDate) return false;
-          if (toDate && reportDate > toDate) return false;
-          return true;
-        });
+        const d = type === 'counseling' ? (r as CounselingReport).date : (r as AmbushReport).date;
+        const reportDate = new Date(d).toISOString().split('T')[0];
+        if (fromDate && reportDate < fromDate) return false;
+        if (toDate && reportDate > toDate) return false;
+        return true;
       }
     }
 
@@ -1849,21 +2063,24 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
     if (!searchQuery.trim()) return result;
     const q = searchQuery.toLowerCase();
     return result.filter((r) => {
-      const fp = r as FootPlateReport;
-      const am = r as AmbushReport;
       if (type === 'footplate') {
+        const fp = r as FootPlateReport;
         return (fp.crewName?.toLowerCase().includes(q) || fp.trainNo?.toLowerCase().includes(q) || fp.section?.toLowerCase().includes(q) || fp.fromStation?.toLowerCase().includes(q) || fp.toStation?.toLowerCase().includes(q));
+      } else if (type === 'counseling') {
+        const cs = r as CounselingReport;
+        return (cs.staffName?.toLowerCase().includes(q) || cs.topic?.toLowerCase().includes(q) || cs.category?.toLowerCase().includes(q) || cs.description?.toLowerCase().includes(q));
       }
+      const am = r as AmbushReport;
       return (am.remarks?.toLowerCase().includes(q) || am.date?.toLowerCase().includes(q));
     });
   }, [reports, searchQuery, type, filterPreset, fromDate, toDate]);
 
-  const filterChips: Array<{ id: 'all' | 'today' | 'week' | 'month' | 'abnormal'; label: string }> = [
+  const filterChips: Array<{ id: 'all' | 'today' | 'week' | 'month' | 'abnormal' | 'escalated'; label: string }> = [
     { id: 'all', label: 'All' },
     { id: 'today', label: 'Today' },
     { id: 'week', label: 'This Week' },
     { id: 'month', label: 'This Month' },
-    { id: 'abnormal', label: 'Abnormal' },
+    ...(type === 'counseling' ? [{ id: 'escalated' as const, label: 'Escalated' }] : [{ id: 'abnormal' as const, label: 'Abnormal' }]),
   ];
 
   if (loading) return (
@@ -1966,6 +2183,11 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
                 {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
                 <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}
               </TableRow>
+            ) : type === 'counseling' ? (
+              <TableRow className="bg-muted/50 border-b-2 border-border">
+                {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Staff</TableHead><TableHead className="px-4 py-3">Designation</TableHead><TableHead className="px-4 py-3">Category</TableHead><TableHead className="px-4 py-3">Outcome</TableHead><TableHead className="px-4 py-3">Follow-up</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
+              </TableRow>
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
                 {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
@@ -1975,8 +2197,38 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
           </TableHeader>
           <TableBody>
             {filteredReports.length === 0 ? (
-              <TableRow><TableCell colSpan={(type === 'footplate' ? (isAdmin ? 7 : 6) : (isAdmin ? 7 : 6)) + (bulkMode ? 1 : 0)} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
-            ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
+              <TableRow><TableCell colSpan={((type === 'counseling' ? (isAdmin ? 7 : 6) : type === 'footplate' ? (isAdmin ? 7 : 6) : (isAdmin ? 7 : 6))) + (bulkMode ? 1 : 0)} className="text-center py-6 text-muted-foreground">No matching reports</TableCell></TableRow>
+            ) : type === 'counseling' ? filteredReports.map((report) => {
+              const cr = report as CounselingReport;
+              return (
+                <TableRow key={cr.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(cr.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(cr.id); } else { setDetailReport(cr.id); setDetailOpen(true); } }}>
+                  {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(cr.id)} className="p-0.5">{selectedIds.has(cr.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
+                  <TableCell className="text-xs px-4 py-3">{formatDate(cr.date)}</TableCell>
+                  <TableCell className="text-sm font-medium px-4 py-3">{cr.staffName}</TableCell>
+                  <TableCell className="text-sm px-4 py-3">{cr.staffDesignation || '—'}</TableCell>
+                  <TableCell className="px-4 py-3"><Badge variant="outline" className="capitalize text-[11px]">{cr.category || '—'}</Badge></TableCell>
+                  <TableCell className="px-4 py-3">{(() => { const colors: Record<string, string> = { satisfactory: 'bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800', unsatisfactory: 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800', escalated: 'bg-orange-100 text-orange-700 border-orange-300 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-800', in_progress: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800' }; return <Badge variant="outline" className={`text-[11px] capitalize ${colors[cr.outcome] || ''}`}>{cr.outcome.replace('_', ' ')}</Badge>; })()}</TableCell>
+                  <TableCell className="px-4 py-3">{cr.followUp ? <Badge variant="secondary" className="text-[11px]"><Clock className="h-3 w-3 mr-1" />Due {cr.followUpDate ? formatDate(cr.followUpDate) : 'TBD'}</Badge> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>
+                  {isAdmin && (
+                    <TableCell className="px-4 py-3">
+                      <StatusBadge status={cr.status || 'submitted'} onCycle={async () => {
+                        const statuses = ['submitted', 'reviewed', 'flagged'];
+                        const current = statuses.indexOf(cr.status || 'submitted');
+                        const next = statuses[(current + 1) % statuses.length];
+                        try {
+                          await counselingApi.updateStatus(cr.id, next);
+                          setReports((prev) => prev.map((r) => r.id === cr.id ? { ...r, status: next } : r));
+                          toast.success(`Status updated to ${next}`);
+                        } catch { toast.error('Failed to update status'); }
+                      }} />
+                    </TableCell>
+                  )}
+                  <TableCell className="px-4 py-3">
+                    <button onClick={(e) => { e.stopPropagation(); setDetailReport(cr.id); setDetailOpen(true); }} className="p-1.5 rounded-full btn-icon-hover transition-all duration-300"><Eye className="h-3.5 w-3.5 text-muted-foreground" /></button>
+                  </TableCell>
+                </TableRow>
+              );
+            }) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
               type === 'footplate' ? (
                 <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
@@ -2041,7 +2293,29 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
       <div className="sm:hidden space-y-3">
         {filteredReports.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">No matching reports</div>
-        ) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
+        ) : type === 'counseling' ? filteredReports.map((report) => {
+          const cr = report as CounselingReport;
+          return (
+            <div key={cr.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border hover:shadow-sm cursor-pointer" onClick={() => { setDetailReport(cr.id); setDetailOpen(true); }}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">{cr.staffName}</span>
+                <Badge variant="outline" className="capitalize text-[10px]">{cr.category || '—'}</Badge>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-1">
+                <div><span className="font-medium text-foreground">Designation:</span> {cr.staffDesignation || '—'}</div>
+                <div><span className="font-medium text-foreground">Outcome:</span> <span className="capitalize">{cr.outcome.replace('_', ' ')}</span></div>
+                <div className="col-span-2"><span className="font-medium text-foreground">Topic:</span> <span className="line-clamp-1">{cr.topic}</span></div>
+              </div>
+              <div className="flex items-center justify-between mt-1 pt-2 border-t border-border">
+                <span className="text-[11px] text-muted-foreground">{formatDate(cr.date)}</span>
+                <div className="flex items-center gap-1.5">
+                  {cr.followUp && <Badge variant="secondary" className="text-[10px]"><Clock className="h-2.5 w-2.5 mr-0.5" />Follow-up</Badge>}
+                  <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                </div>
+              </div>
+            </div>
+          );
+        }) : filteredReports.map((report: FootPlateReport | AmbushReport) => (
           type === 'footplate' ? (
             <div key={report.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border hover:shadow-sm cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
               <div className="flex items-center justify-between">
@@ -2097,8 +2371,8 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
 }
 
 // ==================== REPORT DETAIL DIALOG ====================
-function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { reportId: string | null; type: 'footplate' | 'ambush'; open: boolean; onClose: () => void; onDuplicate?: (type: 'footplate' | 'ambush', report: FootPlateReport | AmbushReport) => void }) {
-  const [report, setReport] = useState<FootPlateReport | AmbushReport | null>(null);
+function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { reportId: string | null; type: 'footplate' | 'ambush' | 'counseling'; open: boolean; onClose: () => void; onDuplicate?: (type: 'footplate' | 'ambush', report: FootPlateReport | AmbushReport) => void }) {
+  const [report, setReport] = useState<FootPlateReport | AmbushReport | CounselingReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [adminNotes, setAdminNotes] = useState('');
@@ -2111,9 +2385,9 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
   useEffect(() => {
     if (open && reportId) {
       setLoading(true);
-      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
       api.getById(reportId).then((data) => {
-        const r = ((data as Record<string, unknown>).report || data) as FootPlateReport | AmbushReport;
+        const r = ((data as Record<string, unknown>).report || data) as FootPlateReport | AmbushReport | CounselingReport;
         setReport(r);
         setAdminNotes((r as Record<string, unknown>).notes as string || '');
       }).catch(() => { toast.error('Failed to load report'); setReport(null); })
@@ -2125,7 +2399,7 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
     if (!reportId) return;
     setStatusChanging(true);
     try {
-      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
       await api.updateStatus(reportId, newStatus);
       setReport((prev) => prev ? { ...prev, status: newStatus } : prev);
       toast.success(`Status updated to ${newStatus}`);
@@ -2137,7 +2411,7 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
     if (!reportId) return;
     setSavingNotes(true);
     try {
-      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
       await api.updateNotes(reportId, adminNotes);
       setReport((prev) => prev ? { ...prev, notes: adminNotes } : prev);
       toast.success('Admin notes saved');
@@ -2149,7 +2423,7 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
     if (!reportId) return;
     setDeleting(true);
     try {
-      const api = type === 'footplate' ? footPlateApi : ambushApi;
+      const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
       await api.delete(reportId);
       toast.success('Report deleted successfully');
       onClose();
@@ -2158,17 +2432,18 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
   };
 
   const fp = type === 'footplate' ? report as FootPlateReport : null;
-  const am = type === 'footplate' ? null : report as AmbushReport;
+  const am = type === 'ambush' ? report as AmbushReport : null;
+  const cr = type === 'counseling' ? report as CounselingReport : null;
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced dialog-spring-entrance">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {type === 'footplate' ? <Train className="h-5 w-5 text-primary" /> : <Shield className="h-5 w-5 text-amber-600" />}
-            {type === 'footplate' ? 'Foot Plate Report' : 'Ambush Report'} Details
+            {type === 'footplate' ? <Train className="h-5 w-5 text-primary" /> : type === 'ambush' ? <Shield className="h-5 w-5 text-amber-600" /> : <MessageSquare className="h-5 w-5 text-emerald-600" />}
+            {type === 'footplate' ? 'Foot Plate Report' : type === 'ambush' ? 'Ambush Report' : 'Counseling Report'} Details
           </DialogTitle>
-          <DialogDescription>Full inspection report information</DialogDescription>
+          <DialogDescription>{type === 'counseling' ? 'Staff counseling session information' : 'Full inspection report information'}</DialogDescription>
         </DialogHeader>
         {loading ? (
           <div className="space-y-3 py-4"><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-3/4" /><Skeleton className="h-6 w-5/6" /></div>
@@ -2191,6 +2466,28 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Nomination</p><p className="text-sm font-medium mt-0.5">{fp.nominatedType}</p></div>
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Signal Check</p><div className="mt-0.5"><Badge variant={fp.signalCheck === 'abnormal' ? 'destructive' : 'outline'}>{fp.signalCheck}</Badge></div></div>
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Gradation</p><p className="text-sm font-medium mt-0.5">{fp.gradation || '—'}</p></div>
+              </div>
+            ) : type === 'counseling' && cr ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium mt-0.5">{formatDate(cr.date)}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Counseling Type</p><div className="mt-0.5"><Badge variant="outline" className="capitalize">{cr.counselingType}</Badge></div></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Staff Name</p><p className="text-sm font-medium mt-0.5">{cr.staffName}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Designation</p><p className="text-sm font-medium mt-0.5">{cr.staffDesignation || '—'}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Department</p><p className="text-sm font-medium mt-0.5">{cr.staffDepartment || '—'}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Category</p><div className="mt-0.5"><Badge variant="outline" className="capitalize">{cr.category || '—'}</Badge></div></div>
+                  <div className="p-3 rounded-lg bg-muted/50 col-span-2"><p className="text-xs text-muted-foreground">Topic</p><p className="text-sm font-medium mt-0.5">{cr.topic}</p></div>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Description</p><p className="text-sm mt-0.5 whitespace-pre-wrap">{cr.description}</p></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Outcome</p><div className="mt-0.5"><Badge variant="outline" className="capitalize">{cr.outcome.replace('_', ' ')}</Badge></div></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Follow-up</p><p className="text-sm font-medium mt-0.5">{cr.followUp ? (cr.followUpDate ? formatDate(cr.followUpDate) : 'Required') : 'No'}</p></div>
+                </div>
+                {cr.actionTaken && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Action Taken</p><p className="text-sm mt-0.5 whitespace-pre-wrap">{cr.actionTaken}</p></div>}
+                {cr.location && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Location</p><p className="text-sm font-medium mt-0.5">{cr.location}</p></div>}
+                {cr.witnesses && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Witnesses</p><p className="text-sm font-medium mt-0.5">{cr.witnesses}</p></div>}
+                {cr.remarks && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Remarks</p><p className="text-sm mt-0.5 whitespace-pre-wrap">{cr.remarks}</p></div>}
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Created</p><p className="text-sm font-medium mt-0.5">{formatDateTime(cr.createdAt)}</p></div>
               </div>
             ) : am ? (
               <div className="space-y-4">
@@ -3459,6 +3756,7 @@ function CLIDashboard() {
     { id: 'overview', label: 'Overview', icon: <HomeIcon className="h-4 w-4" /> },
     { id: 'foot-plate', label: 'Foot Plate Report', icon: <ClipboardList className="h-4 w-4" /> },
     { id: 'ambush', label: 'Ambush Report', icon: <Shield className="h-4 w-4" /> },
+    { id: 'counseling', label: 'Counseling Report', icon: <MessageSquare className="h-4 w-4" /> },
     { id: 'timeline', label: 'Timeline', icon: <Clock className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
@@ -3469,6 +3767,7 @@ function CLIDashboard() {
     overview: 'View your inspection summary and recent activity',
     'foot-plate': 'Submit a new foot plate inspection report',
     ambush: 'Fill out the ambush inspection checklist',
+    counseling: 'Submit a staff counseling report',
     timeline: 'Visual chronological view of all your inspections',
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
@@ -3546,8 +3845,8 @@ function CLIDashboard() {
         setShortcutsOpen((o) => !o);
       }
       // Tab switching with 1-8
-      if (e.key >= '1' && e.key <= '8' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'timeline', '5': 'announcements', '6': 'my-reports', '7': 'reminders', '8': 'profile' };
+      if (e.key >= '1' && e.key <= '9' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'counseling', '5': 'timeline', '6': 'announcements', '7': 'my-reports', '8': 'reminders', '9': 'profile' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -3561,9 +3860,10 @@ function CLIDashboard() {
       case 'overview': return <CLIOverview userId={user?.id || ''} refreshKey={overviewRefreshKey} onNavigate={(tab) => setActiveTab(tab)} />;
       case 'foot-plate': return <FootPlateForm onSuccess={() => showSuccessThenRedirect('Foot Plate Report submitted!')} prefilledData={prefilledFP} />;
       case 'ambush': return <AmbushForm onSuccess={() => showSuccessThenRedirect('Ambush Report submitted!')} prefilledData={prefilledAm} />;
+      case 'counseling': return <CounselingForm onSuccess={() => showSuccessThenRedirect('Counseling Report submitted!')} />;
       case 'timeline': return <TimelineView userId={user?.id || ''} />;
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
-      case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
+      case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger><TabsTrigger value="counseling">Counseling</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent><TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'reminders': return <RemindersInbox />;
       case 'profile': return <ProfilePage />;
     }
@@ -4483,7 +4783,7 @@ function AdminDashboard() {
   const navItems: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'cli-performance', label: 'CLI Performance', icon: <TrendingUp className="h-4 w-4" /> },
-    { id: 'reports', label: 'Reports', icon: <FileText className="h-4 w-4" /> },
+    { id: 'reports', label: 'Reports & Counseling', icon: <FileText className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'users', label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
@@ -4492,7 +4792,7 @@ function AdminDashboard() {
   const tabDescriptions: Record<string, string> = {
     overview: 'System-wide statistics and performance metrics',
     'cli-performance': 'Track individual CLI inspection performance',
-    reports: 'View and manage all inspection reports',
+    reports: 'View and manage all inspection and counseling reports',
     announcements: 'Create and manage system announcements',
     users: 'Manage CLI user accounts and permissions',
     export: 'Export report data as CSV or PDF',
@@ -7013,7 +7313,7 @@ function ReportComparisonDialog({ open, onOpenChange }: { open: boolean; onOpenC
 
 // ==================== ADMIN REPORTS ====================
 function AdminReports() {
-  const [reportType, setReportType] = useState<'footplate' | 'ambush'>('footplate');
+  const [reportType, setReportType] = useState<'footplate' | 'ambush' | 'counseling'>('footplate');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [compareOpen, setCompareOpen] = useState(false);
@@ -7054,7 +7354,7 @@ function AdminReports() {
       };
 
       let csvContent = '';
-      csvContent += `CLI Work Monitoring System - ${reportType === 'footplate' ? 'Foot Plate' : 'Ambush'} Report\n`;
+      csvContent += `CLI Work Monitoring System - ${reportType === 'footplate' ? 'Foot Plate' : reportType === 'ambush' ? 'Ambush' : 'Counseling'} Report\n`;
       csvContent += `Generated: ${new Date().toLocaleString('en-IN')}\n\n`;
 
       if (reportType === 'footplate') {
@@ -7085,7 +7385,7 @@ function AdminReports() {
             escapeCsv(r.notes || ''),
           ].join(',') + '\n';
         });
-      } else {
+      } else if (reportType === 'ambush') {
         const reports = (data.ambushReports && Array.isArray(data.ambushReports) ? data.ambushReports : []) as Array<Record<string, unknown>>;
         if (reports.length === 0) { toast.error('No ambush reports to export'); setDownloading(false); return; }
         csvContent += `AMBUSH REPORTS (${reports.length} records)\n`;
@@ -7121,6 +7421,33 @@ function AdminReports() {
             escapeCsv(r.remarks || ''),
           ].join(',') + '\n';
         });
+      } else if (reportType === 'counseling') {
+        const counselingData = await counselingApi.getAll(`limit=1000${fromDate ? '&fromDate=' + fromDate : ''}${toDate ? '&toDate=' + toDate : ''}`) as { reports: CounselingReport[] };
+        const reports = counselingData.reports || [];
+        if (reports.length === 0) { toast.error('No counseling reports to export'); setDownloading(false); return; }
+        csvContent += `COUNSELING REPORTS (${reports.length} records)\n`;
+        csvContent += `Date,Staff Name,Designation,Department,Category,Topic,Description,Action Taken,Follow-up,Follow-up Date,Counseling Type,Location,Witnesses,Outcome,Status,Remarks,Notes\n`;
+        reports.forEach((r) => {
+          csvContent += [
+            escapeCsv(formatCsvDate(String(r.date || ''))),
+            escapeCsv(r.staffName || ''),
+            escapeCsv(r.staffDesignation || ''),
+            escapeCsv(r.staffDepartment || ''),
+            escapeCsv(r.category || ''),
+            escapeCsv(r.topic || ''),
+            escapeCsv(r.description || ''),
+            escapeCsv(r.actionTaken || ''),
+            r.followUp ? 'Yes' : 'No',
+            escapeCsv(formatCsvDate(String(r.followUpDate || ''))),
+            escapeCsv(r.counselingType || ''),
+            escapeCsv(r.location || ''),
+            escapeCsv(r.witnesses || ''),
+            escapeCsv(r.outcome || ''),
+            escapeCsv(r.status || ''),
+            escapeCsv(r.remarks || ''),
+            escapeCsv(r.notes || ''),
+          ].join(',') + '\n';
+        });
       }
 
       const BOM = '\uFEFF';
@@ -7131,7 +7458,7 @@ function AdminReports() {
       link.setAttribute('download', `${reportType}-reports-${toDateString(new Date())}.csv`);
       document.body.appendChild(link); link.click(); document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(`${reportType === 'footplate' ? 'Foot Plate' : 'Ambush'} report CSV downloaded!`);
+      toast.success(`${reportType === 'footplate' ? 'Foot Plate' : reportType === 'ambush' ? 'Ambush' : 'Counseling'} report CSV downloaded!`);
     } catch { toast.error('Failed to download report'); }
     finally { setDownloading(false); }
   };
@@ -7201,10 +7528,11 @@ function AdminReports() {
               Downloads respect date range & report type filters
             </div>
           </div>
-          <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush')}>
-            <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger></TabsList>
+          <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush' | 'counseling')}>
+            <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger><TabsTrigger value="counseling">Counseling Reports</TabsTrigger></TabsList>
             <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
             <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
+            <TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
           </Tabs>
         </CardContent>
       </Card>

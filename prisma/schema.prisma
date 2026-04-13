@@ -23,12 +23,13 @@ model User {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  footPlateReports  FootPlateReport[]
-  ambushReports     AmbushReport[]
-  sentMessages      DirectMessage[] @relation("SentMessages")
-  receivedMessages  DirectMessage[] @relation("ReceivedMessages")
-  sentReminders     Reminder[]      @relation("ReminderSender")
-  receivedReminders Reminder[]      @relation("ReminderReceiver")
+  footPlateReports   FootPlateReport[]
+  ambushReports      AmbushReport[]
+  counselingReports  CounselingReport[]
+  sentMessages       DirectMessage[] @relation("SentMessages")
+  receivedMessages   DirectMessage[] @relation("ReceivedMessages")
+  sentReminders      Reminder[]      @relation("ReminderSender")
+  receivedReminders  Reminder[]      @relation("ReminderReceiver")
 }
 
 model Reminder {
@@ -110,4 +111,30 @@ model DirectMessage {
 
   sender   User @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+}
+
+model CounselingReport {
+  id              String   @id @default(cuid())
+  userId          String
+  date            DateTime
+  staffName       String   // Name of the staff member counseled
+  staffDesignation String  // Designation of staff (Driver, Guard, LP, ALP, etc.)
+  staffDepartment  String? // Department/section
+  category        String   @default("safety") // "safety", "discipline", "punctuality", "performance", "attitude", "other"
+  topic           String   // Subject/topic of counseling
+  description     String   // Detailed counseling description
+  actionTaken     String?  // Action taken during counseling
+  followUp        Boolean  @default(false) // Whether follow-up is required
+  followUpDate    DateTime? // Scheduled follow-up date
+  counselingType  String   @default("individual") // "individual" or "group"
+  location        String?  // Where counseling took place
+  witnesses       String?  // JSON array of witness names
+  outcome         String   @default("in_progress") // "satisfactory", "unsatisfactory", "in_progress", "escalated"
+  remarks         String?
+  notes           String?
+  status          String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -1496,3 +1496,60 @@ Stage Summary:
 - Downloads filter-aware: respects report type (footplate/ambush) and date range (from/to)
 - File naming: `{type}-reports-YYYY-MM-DD.csv` for CSV downloads
 - No API changes required — reuses existing /api/reports/export and /api/reports/pdf endpoints
+
+---
+Task ID: add-counseling-feature
+Agent: Main Orchestrator
+Task: Build complete counseling functionality for CLI Work Monitoring System
+
+Work Log:
+- Investigated codebase — counseling feature did not exist at all, needed to be built from scratch
+- Added CounselingReport model to Prisma schema with 20 fields:
+  - id, userId, date, staffName, staffDesignation, staffDepartment
+  - category (safety/discipline/punctuality/performance/attitude/other)
+  - topic, description, actionTaken, followUp, followUpDate
+  - counselingType (individual/group), location, witnesses
+  - outcome (satisfactory/unsatisfactory/in_progress/escalated)
+  - remarks, notes, status, createdAt, updatedAt
+- Pushed schema to SQLite database via `bun run db:push`
+- Created 3 API route files:
+  - POST/GET /api/counseling (submit + list with filters/search/pagination)
+  - GET/DELETE /api/counseling/[id] (detail + delete with owner/admin auth)
+  - PATCH /api/counseling/[id]/status (admin-only status/outcome/notes update)
+- Added counselingApi to lib/api.ts with all CRUD methods
+- Frontend changes in page.tsx:
+  - CounselingReport TypeScript interface added
+  - CLITab type updated to include 'counseling'
+  - CLI sidebar: added Counseling Report nav item between Ambush and Timeline
+  - CLI keyboard shortcuts: counseling mapped to key '4'
+  - CounselingForm component (lines 1748-1922): comprehensive form with
+    - Staff Information section (name, designation dropdown, department)
+    - Counseling Details section (category, topic, description, individual/group type)
+    - Action & Follow-up section (action taken, follow-up checkbox + date, location, witnesses)
+    - Outcome dropdown, remarks textarea
+    - Submit/Reset buttons with counselingApi.submit()
+  - ReportsTable extended to support 'counseling' type:
+    - Counseling API integration for fetch/delete/status
+    - Desktop table columns: Date, Staff, Designation, Category, Outcome, Follow-up, Status
+    - Mobile card view with category badge, outcome indicator, follow-up badge
+    - Filter presets: "Escalated" for counseling (instead of "Abnormal")
+    - Search across staffName, topic, category, description
+  - ReportDetailDialog extended for counseling:
+    - Full counseling detail grid showing all fields
+    - Category badge, outcome badge, follow-up indicator
+    - Admin status management and notes editing
+  - Admin Reports tab extended:
+    - reportType state now includes 'counseling'
+    - Third TabsTrigger "Counseling Reports" added
+    - Counseling CSV export with 17-column layout
+    - Counseling PDF download support
+  - My Reports tab: added third Counseling tab with ReportsTable
+
+Stage Summary:
+- Complete counseling feature built from scratch across all layers
+- Database: CounselingReport model with 20 fields
+- API: 3 route files, 5 endpoints (POST, GET list, GET detail, DELETE, PATCH status)
+- Frontend: CounselingForm, ReportsTable counseling support, ReportDetailDialog counseling support, AdminReports counseling tab
+- Admin: Full view, download CSV/PDF, status management
+- CLI: Submit form, My Reports view, keyboard shortcut (key 4)
+- Lint passes cleanly, compilation successful (200)

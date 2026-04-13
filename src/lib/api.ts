@@ -70,6 +70,15 @@ export const ambushApi = {
   updateNotes: (id: string, notes: string) => apiRequest(`/api/reports/${id}/notes`, { method: 'PATCH', body: { notes, reportType: 'ambush' } }),
 };
 
+export const counselingApi = {
+  submit: (data: Record<string, unknown>) => apiRequest('/api/counseling', { method: 'POST', body: data }),
+  getAll: (params?: string) => apiRequest(`/api/counseling${params ? `?${params}` : ''}`),
+  getById: (id: string) => apiRequest(`/api/counseling/${id}`),
+  delete: (id: string) => apiRequest(`/api/counseling/${id}`, { method: 'DELETE' }),
+  updateStatus: (id: string, status: string) => apiRequest(`/api/counseling/${id}/status`, { method: 'PATCH', body: { status } }),
+  updateNotes: (id: string, notes: string) => apiRequest(`/api/reports/${id}/notes`, { method: 'PATCH', body: { notes, reportType: 'counseling' } }),
+};
+
 export const adminApi = {
   getDashboard: (period?: string) => apiRequest(`/api/admin/dashboard?period=${period || 'month'}`),
   getDailySummary: () => apiRequest<{ date: string; totalReports: number; newReports: number; reviewedReports: number; flaggedReports: number; topPerformers: Array<{ name: string; employeeId: string; count: number }>; gaps: number; summary: string }>('/api/admin/daily-summary'),
