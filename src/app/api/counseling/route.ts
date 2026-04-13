@@ -15,36 +15,22 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const {
-      date, staffName, staffDesignation, staffDepartment,
-      category, topic, description, actionTaken,
-      followUp, followUpDate, counselingType, location, witnesses,
-      outcome, remarks,
-    } = body;
+    const { date, title, place, photoUrl, description } = body;
 
-    if (!date || !staffName || !staffDesignation || !topic || !description) {
-      return NextResponse.json({ error: 'Date, staff name, designation, topic, and description are required' }, { status: 400 });
+    if (!date || !title || !description) {
+      return NextResponse.json({ error: 'Date, title, and description are required' }, { status: 400 });
     }
 
     const report = await db.counselingReport.create({
       data: {
         userId: payload.userId,
         date: new Date(date),
-        staffName: staffName.trim(),
-        staffDesignation: staffDesignation.trim(),
-        staffDepartment: staffDepartment?.trim() || null,
-        category: category || 'safety',
-        topic: topic.trim(),
+        title: title.trim(),
+        place: place?.trim() || null,
+        photoUrl: photoUrl || null,
         description: description.trim(),
-        actionTaken: actionTaken?.trim() || null,
-        followUp: followUp || false,
-        followUpDate: followUpDate ? new Date(followUpDate) : null,
-        counselingType: counselingType || 'individual',
-        location: location?.trim() || null,
-        witnesses: witnesses || null,
-        outcome: outcome || 'in_progress',
-        remarks: remarks?.trim() || null,
       },
+      include: { user: { select: { name: true, employeeId: true, hq: true } } },
     });
 
     return NextResponse.json({ report }, { status: 201 });
@@ -73,8 +59,6 @@ export async function GET(request: NextRequest) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const search = searchParams.get('search');
-    const category = searchParams.get('category');
-    const outcome = searchParams.get('outcome');
 
     const where: Record<string, unknown> = {};
     if (userId) where.userId = userId;
@@ -83,16 +67,12 @@ export async function GET(request: NextRequest) {
       if (startDate) (where.date as Record<string, unknown>).gte = new Date(startDate);
       if (endDate) (where.date as Record<string, unknown>).lte = new Date(endDate);
     }
-    if (category) where.category = category;
-    if (outcome) where.outcome = outcome;
     if (search && search.trim()) {
       const q = search.trim();
       where.OR = [
-        { staffName: { contains: q, mode: 'insensitive' } },
-        { staffDesignation: { contains: q, mode: 'insensitive' } },
-        { topic: { contains: q, mode: 'insensitive' } },
-        { description: { contains: q, mode: 'insensitive' } },
-        { remarks: { contains: q, mode: 'insensitive' } },
+        { title: { contains: q } },
+        { place: { contains: q } },
+        { description: { contains: q } },
       ];
     }
 

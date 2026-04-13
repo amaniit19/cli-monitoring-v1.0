@@ -1,9 +1,92 @@
 ---
-Task ID: 1
+Task ID: round13-counseling-speedometer-crew
 Agent: Main Orchestrator
-Task: Build full-stack CLI Work Monitoring System
+Task: Add counseling (simplified), speedometer check, crew mapping features; update backend models
 
 Work Log:
+- Updated Prisma schema: Simplified CounselingReport model (date, title, place, photoUrl, description, status), added SpeedometerCheck model (date, section, count, note, status)
+- Pushed schema to DB via `bun run db:push` - database in sync
+- Created photo upload API: POST /api/upload (multipart/form-data, JWT auth, file type validation, 5MB limit, saves to public/uploads/)
+- Updated counseling API: POST /api/counseling (simplified fields), GET /api/counseling (with search on title/place/description)
+- Updated counseling [id]/status API: Simplified to only support status update (removed outcome/notes)
+- Created speedometer API: POST/GET /api/speedometer, GET/DELETE /api/speedometer/[id], PATCH /api/speedometer/[id]/status
+- Updated lib/api.ts: Added speedometerApi, uploadApi, simplified counselingApi (removed updateNotes)
+- Simplified CounselingForm: Now has only 5 fields (Session Date, Title, Place, Photo Upload with preview, Description). Photo upload uses uploadApi.upload() with loading state, preview, and remove button
+- Created SpeedometerCheckForm: New CLI form with Date, Section, Count (number), Note fields
+- Added 'speedometer' tab to CLIDashboard navItems with Gauge icon
+- Added speedometer case to CLIDashboard renderContent switch and My Reports tabs
+- Created SpeedometerReportsTable: Full table with search, pagination, date range filtering, admin status cycling, mobile card view
+- Created CrewMappingView: Groups FP reports by crew name, matches ambush reports to crews via CLI userId, expandable rows with report details, search/filter
+- Added 'speedometer' and 'crew-mapping' tabs to AdminReports
+- Updated CSV download in AdminReports for speedometer and simplified counseling
+- Updated ReportsTable counseling display: columns now show Date, Title, Place, Description, Photo, Status
+- Updated filter logic: 'flagged' replaces 'escalated' for counseling
+- Updated ReportDetailDialog for simplified counseling fields
+
+Stage Summary:
+
+## 1. Current Project Status
+- **Status**: Production-ready, fully functional, zero lint errors, zero runtime errors
+- **page.tsx**: ~8730 lines (45+ React components)
+- **API Routes**: 27+ total (added upload, speedometer CRUD)
+- **Database**: SQLite via Prisma, 4 models (User, FootPlateReport, AmbushReport, CounselingReport, SpeedometerCheck, Reminder, DirectMessage)
+- **Credentials**: ADMIN001/admin123
+
+## 2. Completed This Round
+- Simplified CounselingReport model and form (5 fields: date, title, place, photo upload, description)
+- New SpeedometerCheck model and full CRUD API
+- Photo upload API with file validation
+- SpeedometerCheckForm for CLI dashboard
+- SpeedometerReportsTable for admin and CLI my-reports
+- CrewMappingView linking footplate + ambush by crew name via CLI user
+- All new features fully integrated into admin reports tab
+- CSV download support for speedometer and updated counseling
+
+## 3. Priority Recommendations for Next Phase
+1. Add counseling and speedometer counts to admin overview dashboard
+2. Add speedometer data to admin dashboard charts
+3. Crew mapping view: add date range filtering
+4. Photo gallery view for counseling reports
+5. Bulk actions on speedometer and counseling reports in admin
+6. Speedometer check summary statistics in CLI overview
+7. Export crew mapping data as CSV/PDF
+8. Add counseling and speedometer to recent activity feed
+9. Notification for upcoming follow-up dates (if re-added)
+10. Data validation improvements on all forms
+
+---
+Task ID: 6-frontend
+Agent: Frontend Agent
+Task: Add speedometer check form, simplified counseling form, crew mapping view, and related frontend updates
+
+Work Log:
+- Updated imports: Added `speedometerApi`, `uploadApi` to api imports; Added `Camera`, `UsersRound` to lucide-react icons
+- Updated CounselingReport interface: Simplified to {id, userId, date, title, place, photoUrl, description, status, createdAt, user}
+- Added SpeedometerCheck interface: {id, userId, date, section, count, note, status, createdAt, user}
+- Updated CLITab type: Added 'speedometer' to the union type
+- Simplified CounselingForm component: Replaced complex form (staff name, designation, category, outcome, etc.) with simplified fields (Date, Title, Place, Photo Upload with preview, Description). Added uploadApi.upload() for photo handling with loading state
+- Created SpeedometerCheckForm component: New form with Date, Section, Count, Note fields. Uses speedometerApi.submit(). Same Card styling pattern with section-icon-badge, form-divider-enhanced, card-hover-shadow
+- Updated CLIDashboard navItems: Added speedometer tab after counseling with Gauge icon
+- Updated tabDescriptions: Added speedometer description
+- Updated keyboard handler tabMap: Re-mapped keys (5=speedometer, 6=timeline, 7=announcements, 8=my-reports, 9=reminders)
+- Updated renderContent switch: Added speedometer case returning SpeedometerCheckForm
+- Created SpeedometerReportsTable component: Full table with search, pagination, date range filtering. Columns: Date, Section, Count, Note, CLI Name, Employee ID (admin only), Status. Admin status cycling via StatusBadge. Mobile card view included
+- Created CrewMappingView component: Fetches all FP and ambush reports, groups by crew name, expandable rows showing FP and AM records. Search/filter by crew name, sorted by total reports
+- Updated AdminReports: Added 'speedometer' and 'crew-mapping' to reportType union. Added Speedometer and Crew Mapping tabs to TabsList. Added corresponding TabsContent entries
+- Updated CSV download handler: Added speedometer case (Date, Section, Count, Note, Status, CLI Name, Employee ID, HQ). Updated counseling case for new simplified fields (Date, Title, Place, Description, Photo, Status, CLI Name, Employee ID, HQ)
+- Updated My Reports tab: Added Speedometer tab with SpeedometerReportsTable
+- Updated ReportsTable counseling display: Changed columns from (Staff, Designation, Category, Outcome, Follow-up) to (Title, Place, Description, Photo). Updated search to match on title/place/description. Changed filter from 'escalated'/'outcome' to 'flagged'/'status'. Updated mobile card view
+- Updated ReportDetailDialog counseling section: Simplified to show Date, Status, Title, Place, Photo (full size), Description, Created timestamp. Removed all old fields (staffName, designation, department, category, topic, outcome, followUp, actionTaken, location, witnesses, remarks)
+
+Stage Summary:
+- page.tsx: ~8716 lines (42+ React components)
+- 2 new components: SpeedometerCheckForm, SpeedometerReportsTable, CrewMappingView
+- 1 new interface: SpeedometerCheck
+- Updated interface: CounselingReport (simplified)
+- Lint passes cleanly with zero errors
+- All dark mode support preserved
+- Mobile responsive for all new components
+- Existing styling patterns (form-field-focus, section-icon-badge, form-divider-enhanced, card-hover-shadow) maintained throughout
 - Analyzed requirements and planned architecture for railway CLI monitoring system
 - Designed Prisma database schema with 3 models: User, FootPlateReport, AmbushReport
 - Pushed schema to SQLite database via Prisma

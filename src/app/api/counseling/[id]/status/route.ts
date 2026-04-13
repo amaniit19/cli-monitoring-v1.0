@@ -23,26 +23,15 @@ export async function PATCH(
 
     const { id } = await params;
     const body = await request.json();
-    const { status, notes, outcome } = body;
+    const { status } = body;
 
-    const updateData: Record<string, unknown> = {};
-    if (status && ['submitted', 'reviewed', 'flagged'].includes(status)) {
-      updateData.status = status;
-    }
-    if (outcome && ['satisfactory', 'unsatisfactory', 'in_progress', 'escalated'].includes(outcome)) {
-      updateData.outcome = outcome;
-    }
-    if (notes !== undefined) {
-      updateData.notes = notes;
-    }
-
-    if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+    if (!status || !['submitted', 'reviewed', 'flagged'].includes(status)) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
 
     const report = await db.counselingReport.update({
       where: { id },
-      data: updateData,
+      data: { status },
     });
 
     return NextResponse.json({ report });

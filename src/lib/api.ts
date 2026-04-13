@@ -76,7 +76,37 @@ export const counselingApi = {
   getById: (id: string) => apiRequest(`/api/counseling/${id}`),
   delete: (id: string) => apiRequest(`/api/counseling/${id}`, { method: 'DELETE' }),
   updateStatus: (id: string, status: string) => apiRequest(`/api/counseling/${id}/status`, { method: 'PATCH', body: { status } }),
-  updateNotes: (id: string, notes: string) => apiRequest(`/api/reports/${id}/notes`, { method: 'PATCH', body: { notes, reportType: 'counseling' } }),
+};
+
+export const speedometerApi = {
+  submit: (data: Record<string, unknown>) => apiRequest('/api/speedometer', { method: 'POST', body: data }),
+  getAll: (params?: string) => apiRequest(`/api/speedometer${params ? `?${params}` : ''}`),
+  getById: (id: string) => apiRequest(`/api/speedometer/${id}`),
+  delete: (id: string) => apiRequest(`/api/speedometer/${id}`, { method: 'DELETE' }),
+  updateStatus: (id: string, status: string) => apiRequest(`/api/speedometer/${id}/status`, { method: 'PATCH', body: { status } }),
+};
+
+export const uploadApi = {
+  upload: async (file: File, folder?: string): Promise<{ url: string; filename: string }> => {
+    let token = '';
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cli-auth-storage');
+      if (stored) {
+        try { token = JSON.parse(stored)?.state?.token || ''; } catch { /* ignore */ }
+      }
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    if (folder) formData.append('folder', folder);
+    const response = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Upload failed');
+    return data;
+  },
 };
 
 export const adminApi = {

@@ -25,7 +25,8 @@ model User {
 
   footPlateReports   FootPlateReport[]
   ambushReports      AmbushReport[]
-  counselingReports  CounselingReport[]
+  counselingReports    CounselingReport[]
+  speedometerChecks   SpeedometerCheck[]
   sentMessages       DirectMessage[] @relation("SentMessages")
   receivedMessages   DirectMessage[] @relation("ReceivedMessages")
   sentReminders      Reminder[]      @relation("ReminderSender")
@@ -117,24 +118,27 @@ model CounselingReport {
   id              String   @id @default(cuid())
   userId          String
   date            DateTime
-  staffName       String   // Name of the staff member counseled
-  staffDesignation String  // Designation of staff (Driver, Guard, LP, ALP, etc.)
-  staffDepartment  String? // Department/section
-  category        String   @default("safety") // "safety", "discipline", "punctuality", "performance", "attitude", "other"
-  topic           String   // Subject/topic of counseling
+  title           String   // Title/subject of counseling session
+  place           String?  // Where counseling took place
+  photoUrl        String?  // Uploaded photo URL
   description     String   // Detailed counseling description
-  actionTaken     String?  // Action taken during counseling
-  followUp        Boolean  @default(false) // Whether follow-up is required
-  followUpDate    DateTime? // Scheduled follow-up date
-  counselingType  String   @default("individual") // "individual" or "group"
-  location        String?  // Where counseling took place
-  witnesses       String?  // JSON array of witness names
-  outcome         String   @default("in_progress") // "satisfactory", "unsatisfactory", "in_progress", "escalated"
-  remarks         String?
-  notes           String?
   status          String   @default("submitted") // "submitted", "reviewed", "flagged"
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SpeedometerCheck {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  section   String
+  count     Int      // Number of speedometers checked
+  note      String?
+  status    String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

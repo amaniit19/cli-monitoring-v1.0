@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, counselingApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -62,12 +62,12 @@ import {
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
-  Columns3, Crosshair,
+  Columns3, Crosshair, Camera, UsersRound,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'timeline' | 'announcements' | 'my-reports' | 'profile' | 'reminders';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'profile' | 'reminders';
 type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
@@ -123,24 +123,25 @@ interface CounselingReport {
   id: string;
   userId: string;
   date: string;
-  staffName: string;
-  staffDesignation: string;
-  staffDepartment: string | null;
-  category: string;
-  topic: string;
+  title: string;
+  place: string | null;
+  photoUrl: string | null;
   description: string;
-  actionTaken: string | null;
-  followUp: boolean;
-  followUpDate: string | null;
-  counselingType: string;
-  location: string | null;
-  witnesses: string | null;
-  outcome: string;
-  remarks: string | null;
-  notes: string | null;
   status: string;
   createdAt: string;
-  updatedAt: string;
+  user?: { name: string; employeeId: string; hq: string | null };
+}
+
+interface SpeedometerCheck {
+  id: string;
+  userId: string;
+  date: string;
+  section: string;
+  count: number;
+  note: string | null;
+  status: string;
+  createdAt: string;
+  user?: { name: string; employeeId: string; hq: string | null };
 }
 
 interface DashboardData {
@@ -1748,47 +1749,60 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
 function CounselingForm({ onSuccess }: { onSuccess: () => void }) {
   const [form, setForm] = useState({
     date: toDateString(new Date()),
-    staffName: '',
-    staffDesignation: '',
-    staffDepartment: '',
-    category: '',
-    topic: '',
+    title: '',
+    place: '',
     description: '',
-    actionTaken: '',
-    followUp: false,
-    followUpDate: '',
-    counselingType: 'individual',
-    location: '',
-    witnesses: '',
-    outcome: 'in_progress',
-    remarks: '',
   });
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const firstInputRef = React.useRef<HTMLInputElement>(null);
 
   useEffect(() => { firstInputRef.current?.focus(); }, []);
 
   const resetForm = () => {
-    setForm({
-      date: toDateString(new Date()), staffName: '', staffDesignation: '', staffDepartment: '',
-      category: '', topic: '', description: '', actionTaken: '', followUp: false, followUpDate: '',
-      counselingType: 'individual', location: '', witnesses: '', outcome: 'in_progress', remarks: '',
-    });
+    setForm({ date: toDateString(new Date()), title: '', place: '', description: '' });
+    setUploadedPhotoUrl(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     toast.info('Form reset');
+  };
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Show local preview immediately
+    const reader = new FileReader();
+    reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+    // Upload
+    setUploading(true);
+    try {
+      const result = await uploadApi.upload(file, 'counseling');
+      setUploadedPhotoUrl(result.url);
+      toast.success('Photo uploaded!');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload photo');
+      setPhotoPreview(null);
+    } finally { setUploading(false); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.staffName.trim() || !form.topic.trim() || !form.description.trim()) {
-      toast.error('Please fill in all required fields (Staff Name, Topic, Description)');
+    if (!form.title.trim() || !form.description.trim()) {
+      toast.error('Please fill in all required fields (Title, Description)');
       return;
     }
     setLoading(true);
     try {
       await counselingApi.submit({
-        ...form,
         date: form.date ? new Date(form.date).toISOString() : new Date().toISOString(),
-        followUpDate: form.followUp && form.followUpDate ? new Date(form.followUpDate).toISOString() : null,
+        title: form.title,
+        place: form.place || null,
+        photoUrl: uploadedPhotoUrl,
+        description: form.description,
       });
       toast.success('Counseling report submitted successfully!');
       onSuccess();
@@ -1797,7 +1811,7 @@ function CounselingForm({ onSuccess }: { onSuccess: () => void }) {
     } finally { setLoading(false); }
   };
 
-  const updateField = (field: string, value: string | boolean) => setForm((f) => ({ ...f, [field]: value }));
+  const updateField = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 
   return (
     <motion.div {...fadeIn}>
@@ -1805,7 +1819,7 @@ function CounselingForm({ onSuccess }: { onSuccess: () => void }) {
         <CardHeader>
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg"><MessageSquare className="h-5 w-5 text-white" /></div>
-            <div><CardTitle className="text-lg">Staff Counseling Report</CardTitle><CardDescription>Record staff counseling sessions and follow-up actions</CardDescription></div>
+            <div><CardTitle className="text-lg">Staff Counseling Report</CardTitle><CardDescription>Record staff counseling sessions</CardDescription></div>
           </div>
         </CardHeader>
         <CardContent>
@@ -1816,102 +1830,122 @@ function CounselingForm({ onSuccess }: { onSuccess: () => void }) {
               <Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => updateField('date', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" />
             </div>
             <div className="form-divider-enhanced" />
-            {/* Staff Information */}
-            <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><User className="h-3.5 w-3.5" /></span>Staff Information</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label htmlFor="cStaffName">Staff Name *</Label><Input id="cStaffName" placeholder="Enter staff name" value={form.staffName} onChange={(e) => updateField('staffName', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-                <div className="space-y-2">
-                  <Label htmlFor="cStaffDesignation">Designation</Label>
-                  <Select value={form.staffDesignation} onValueChange={(v) => updateField('staffDesignation', v)}>
-                    <SelectTrigger id="cStaffDesignation" className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue placeholder="Select designation" /></SelectTrigger>
-                    <SelectContent>
-                      {['Driver', 'Guard', 'LP', 'ALP', 'Station Master', 'ASM', 'Commercial Clerk', 'Other'].map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2 sm:col-span-2"><Label htmlFor="cStaffDepartment">Department</Label><Input id="cStaffDepartment" placeholder="Enter department (optional)" value={form.staffDepartment} onChange={(e) => updateField('staffDepartment', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-              </div>
-            </div>
-            <div className="form-divider-enhanced" />
             {/* Counseling Details */}
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><ClipboardList className="h-3.5 w-3.5" /></span>Counseling Details</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="cCategory">Category</Label>
-                  <Select value={form.category} onValueChange={(v) => updateField('category', v)}>
-                    <SelectTrigger id="cCategory" className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue placeholder="Select category" /></SelectTrigger>
-                    <SelectContent>
-                      {['Safety', 'Discipline', 'Punctuality', 'Performance', 'Attitude', 'Other'].map((c) => <SelectItem key={c.toLowerCase()} value={c.toLowerCase()}>{c}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2"><Label htmlFor="cTopic">Topic *</Label><Input id="cTopic" placeholder="Enter counseling topic" value={form.topic} onChange={(e) => updateField('topic', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-              </div>
-              <div className="space-y-2 mt-4">
-                <Label htmlFor="cDescription">Description *</Label>
-                <Textarea id="cDescription" placeholder="Describe the counseling session details..." value={form.description} onChange={(e) => updateField('description', e.target.value)} required rows={4} className="active:scale-[0.99] transition-transform form-field-focus" />
-              </div>
-              <div className="space-y-2 mt-4">
-                <Label htmlFor="cCounselingType">Counseling Type</Label>
-                <div className="flex gap-4">
-                  {['individual', 'group'].map((t) => (
-                    <label key={t} className="flex items-center gap-2 cursor-pointer text-sm">
-                      <input type="radio" name="counselingType" value={t} checked={form.counselingType === t} onChange={(e) => updateField('counselingType', e.target.value)} className="accent-primary" />
-                      <span className="capitalize">{t}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <div className="space-y-2"><Label htmlFor="cTitle">Title *</Label><Input id="cTitle" placeholder="Enter counseling title" value={form.title} onChange={(e) => updateField('title', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              <div className="space-y-2 mt-4"><Label htmlFor="cPlace">Place</Label><Input id="cPlace" placeholder="Enter place (optional)" value={form.place} onChange={(e) => updateField('place', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
             </div>
             <div className="form-divider-enhanced" />
-            {/* Action & Follow-up */}
+            {/* Photo Upload */}
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Target className="h-3.5 w-3.5" /></span>Action & Follow-up</h4>
-              <div className="space-y-2"><Label htmlFor="cActionTaken">Action Taken</Label><Textarea id="cActionTaken" placeholder="Actions decided during counseling..." value={form.actionTaken} onChange={(e) => updateField('actionTaken', e.target.value)} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-              <div className="flex items-center gap-3 mt-3">
-                <div className="flex items-center gap-2">
-                  <input type="checkbox" id="cFollowUp" checked={form.followUp} onChange={(e) => updateField('followUp', e.target.checked)} className="accent-primary h-4 w-4 rounded" />
-                  <Label htmlFor="cFollowUp" className="cursor-pointer">Follow-up Required</Label>
-                </div>
-                {form.followUp && (
-                  <div className="space-y-1">
-                    <Label htmlFor="cFollowUpDate" className="text-xs text-muted-foreground">Follow-up Date</Label>
-                    <Input id="cFollowUpDate" type="date" value={form.followUpDate} onChange={(e) => updateField('followUpDate', e.target.value)} className="h-9 w-[160px] text-sm active:scale-[0.99] transition-transform form-field-focus" />
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Camera className="h-3.5 w-3.5" /></span>Photo Upload</h4>
+              <div className="flex flex-col items-center gap-3">
+                <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" id="counseling-photo" />
+                <Button type="button" variant="outline" className="gap-2 w-full sm:w-auto active:scale-[0.98] transition-transform" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                  {uploading ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
+                  {uploading ? 'Uploading...' : 'Upload Photo'}
+                </Button>
+                {(photoPreview || uploadedPhotoUrl) && (
+                  <div className="relative w-48 h-48 rounded-lg overflow-hidden border border-border">
+                    <img src={uploadedPhotoUrl || photoPreview || ''} alt="Counseling photo" className="w-full h-full object-cover" />
+                    <button type="button" onClick={() => { setUploadedPhotoUrl(null); setPhotoPreview(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 hover:bg-black/80 transition-colors">
+                      <X className="h-3 w-3" />
+                    </button>
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                <div className="space-y-2"><Label htmlFor="cLocation">Location</Label><Input id="cLocation" placeholder="Counseling location" value={form.location} onChange={(e) => updateField('location', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-                <div className="space-y-2"><Label htmlFor="cWitnesses">Witnesses</Label><Input id="cWitnesses" placeholder="Witnesses present" value={form.witnesses} onChange={(e) => updateField('witnesses', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-              </div>
             </div>
             <div className="form-divider-enhanced" />
-            {/* Outcome */}
+            {/* Description */}
             <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><CheckCircle2 className="h-3.5 w-3.5" /></span>Outcome</h4>
-              <div className="space-y-2">
-                <Label htmlFor="cOutcome">Outcome</Label>
-                <Select value={form.outcome} onValueChange={(v) => updateField('outcome', v)}>
-                  <SelectTrigger id="cOutcome" className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="in_progress">In Progress</SelectItem>
-                    <SelectItem value="satisfactory">Satisfactory</SelectItem>
-                    <SelectItem value="unsatisfactory">Unsatisfactory</SelectItem>
-                    <SelectItem value="escalated">Escalated</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="form-divider-enhanced" />
-            {/* Remarks */}
-            <div>
-              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><FileText className="h-3.5 w-3.5" /></span>Additional Notes</h4>
-              <div className="space-y-2"><Label htmlFor="cRemarks">Remarks</Label><Textarea id="cRemarks" placeholder="Additional remarks or notes..." value={form.remarks} onChange={(e) => updateField('remarks', e.target.value)} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><FileText className="h-3.5 w-3.5" /></span>Description</h4>
+              <div className="space-y-2"><Label htmlFor="cDescription">Description *</Label><Textarea id="cDescription" placeholder="Describe the counseling session details..." value={form.description} onChange={(e) => updateField('description', e.target.value)} required rows={4} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
             </div>
             <div className="flex gap-3 pt-2">
               <Button type="submit" className="w-full sm:w-auto btn-gradient btn-ripple" disabled={loading}>{loading ? 'Submitting...' : 'Submit Report'}</Button>
+              <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+// ==================== SPEEDOMETER CHECK FORM ====================
+function SpeedometerCheckForm({ onSuccess }: { onSuccess: () => void }) {
+  const [form, setForm] = useState({
+    date: toDateString(new Date()),
+    section: '',
+    count: 0,
+    note: '',
+  });
+  const [loading, setLoading] = useState(false);
+  const firstInputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => { firstInputRef.current?.focus(); }, []);
+
+  const resetForm = () => {
+    setForm({ date: toDateString(new Date()), section: '', count: 0, note: '' });
+    toast.info('Form reset');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.section.trim()) {
+      toast.error('Please fill in the Section field');
+      return;
+    }
+    setLoading(true);
+    try {
+      await speedometerApi.submit({
+        date: form.date ? new Date(form.date).toISOString() : new Date().toISOString(),
+        section: form.section,
+        count: form.count,
+        note: form.note || null,
+      });
+      toast.success('Speedometer Check submitted successfully!');
+      onSuccess();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit speedometer check');
+    } finally { setLoading(false); }
+  };
+
+  const updateField = (field: string, value: string | number) => setForm((f) => ({ ...f, [field]: value }));
+
+  return (
+    <motion.div {...fadeIn}>
+      <Card className="card-hover-shadow">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg"><Gauge className="h-5 w-5 text-white" /></div>
+            <div><CardTitle className="text-lg">Speedometer Check</CardTitle><CardDescription>Record speedometer verification checks</CardDescription></div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Date */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold text-primary flex items-center gap-2"><span className="section-icon-badge"><Calendar className="h-3.5 w-3.5" /></span>Date</h4>
+              <Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => updateField('date', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" />
+            </div>
+            <div className="form-divider-enhanced" />
+            {/* Check Details */}
+            <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Gauge className="h-3.5 w-3.5" /></span>Check Details</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label htmlFor="sSection">Section *</Label><Input id="sSection" placeholder="Enter section" value={form.section} onChange={(e) => updateField('section', e.target.value)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label htmlFor="sCount">Count *</Label><Input id="sCount" type="number" min={0} placeholder="Enter count" value={form.count} onChange={(e) => updateField('count', parseInt(e.target.value) || 0)} required className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              </div>
+              <div className="space-y-2 mt-4"><Label htmlFor="sNote">Note</Label><Textarea id="sNote" placeholder="Additional notes (optional)..." value={form.note} onChange={(e) => updateField('note', e.target.value)} rows={3} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button type="submit" className="w-full sm:w-auto btn-gradient btn-ripple" disabled={loading}>{loading ? 'Submitting...' : 'Submit Check'}</Button>
               <Button type="button" variant="outline" className="gap-1.5" onClick={resetForm}><RotateCcw className="h-3.5 w-3.5" />Reset Form</Button>
             </div>
           </form>
@@ -1928,7 +1962,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterPreset, setFilterPreset] = useState<'all' | 'today' | 'week' | 'month' | 'abnormal' | 'escalated'>('all');
+  const [filterPreset, setFilterPreset] = useState<'all' | 'today' | 'week' | 'month' | 'abnormal' | 'flagged'>('all');
   const [detailReport, setDetailReport] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [version, setVersion] = useState(0);
@@ -2024,13 +2058,13 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
       if (type === 'footplate') {
         result = result.filter((r) => (r as FootPlateReport).signalCheck === 'abnormal');
       } else if (type === 'counseling') {
-        result = result.filter((r) => (r as CounselingReport).outcome === 'escalated');
+        result = result.filter((r) => (r as CounselingReport).status === 'flagged');
       } else {
         result = result.filter((r) => (r as AmbushReport).overspeed);
       }
-    } else if (filterPreset === 'escalated') {
+    } else if (filterPreset === 'flagged') {
       if (type === 'counseling') {
-        result = result.filter((r) => (r as CounselingReport).outcome === 'escalated');
+        result = result.filter((r) => (r as CounselingReport).status === 'flagged');
       } else if (type === 'footplate') {
         result = result.filter((r) => (r as FootPlateReport).signalCheck === 'abnormal');
       } else {
@@ -2068,19 +2102,19 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
         return (fp.crewName?.toLowerCase().includes(q) || fp.trainNo?.toLowerCase().includes(q) || fp.section?.toLowerCase().includes(q) || fp.fromStation?.toLowerCase().includes(q) || fp.toStation?.toLowerCase().includes(q));
       } else if (type === 'counseling') {
         const cs = r as CounselingReport;
-        return (cs.staffName?.toLowerCase().includes(q) || cs.topic?.toLowerCase().includes(q) || cs.category?.toLowerCase().includes(q) || cs.description?.toLowerCase().includes(q));
+        return (cs.title?.toLowerCase().includes(q) || cs.place?.toLowerCase().includes(q) || cs.description?.toLowerCase().includes(q));
       }
       const am = r as AmbushReport;
       return (am.remarks?.toLowerCase().includes(q) || am.date?.toLowerCase().includes(q));
     });
   }, [reports, searchQuery, type, filterPreset, fromDate, toDate]);
 
-  const filterChips: Array<{ id: 'all' | 'today' | 'week' | 'month' | 'abnormal' | 'escalated'; label: string }> = [
+  const filterChips: Array<{ id: 'all' | 'today' | 'week' | 'month' | 'abnormal' | 'flagged'; label: string }> = [
     { id: 'all', label: 'All' },
     { id: 'today', label: 'Today' },
     { id: 'week', label: 'This Week' },
     { id: 'month', label: 'This Month' },
-    ...(type === 'counseling' ? [{ id: 'escalated' as const, label: 'Escalated' }] : [{ id: 'abnormal' as const, label: 'Abnormal' }]),
+    ...(type === 'counseling' ? [{ id: 'flagged' as const, label: 'Flagged' }] : [{ id: 'abnormal' as const, label: 'Abnormal' }]),
   ];
 
   if (loading) return (
@@ -2186,7 +2220,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
             ) : type === 'counseling' ? (
               <TableRow className="bg-muted/50 border-b-2 border-border">
                 {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Staff</TableHead><TableHead className="px-4 py-3">Designation</TableHead><TableHead className="px-4 py-3">Category</TableHead><TableHead className="px-4 py-3">Outcome</TableHead><TableHead className="px-4 py-3">Follow-up</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Title</TableHead><TableHead className="px-4 py-3">Place</TableHead><TableHead className="px-4 py-3">Description</TableHead><TableHead className="px-4 py-3">Photo</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
               </TableRow>
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
@@ -2204,11 +2238,10 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
                 <TableRow key={cr.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(cr.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(cr.id); } else { setDetailReport(cr.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(cr.id)} className="p-0.5">{selectedIds.has(cr.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDate(cr.date)}</TableCell>
-                  <TableCell className="text-sm font-medium px-4 py-3">{cr.staffName}</TableCell>
-                  <TableCell className="text-sm px-4 py-3">{cr.staffDesignation || '—'}</TableCell>
-                  <TableCell className="px-4 py-3"><Badge variant="outline" className="capitalize text-[11px]">{cr.category || '—'}</Badge></TableCell>
-                  <TableCell className="px-4 py-3">{(() => { const colors: Record<string, string> = { satisfactory: 'bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800', unsatisfactory: 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800', escalated: 'bg-orange-100 text-orange-700 border-orange-300 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-800', in_progress: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800' }; return <Badge variant="outline" className={`text-[11px] capitalize ${colors[cr.outcome] || ''}`}>{cr.outcome.replace('_', ' ')}</Badge>; })()}</TableCell>
-                  <TableCell className="px-4 py-3">{cr.followUp ? <Badge variant="secondary" className="text-[11px]"><Clock className="h-3 w-3 mr-1" />Due {cr.followUpDate ? formatDate(cr.followUpDate) : 'TBD'}</Badge> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>
+                  <TableCell className="text-sm font-medium px-4 py-3">{cr.title}</TableCell>
+                  <TableCell className="text-sm px-4 py-3">{cr.place || '—'}</TableCell>
+                  <TableCell className="text-sm px-4 py-3 max-w-[200px] truncate">{cr.description || '—'}</TableCell>
+                  <TableCell className="px-4 py-3">{cr.photoUrl ? <img src={cr.photoUrl} alt="Photo" className="w-10 h-10 rounded object-cover border border-border" /> : <span className="text-xs text-muted-foreground">—</span>}</TableCell>
                   {isAdmin && (
                     <TableCell className="px-4 py-3">
                       <StatusBadge status={cr.status || 'submitted'} onCycle={async () => {
@@ -2298,18 +2331,17 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
           return (
             <div key={cr.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border hover:shadow-sm cursor-pointer" onClick={() => { setDetailReport(cr.id); setDetailOpen(true); }}>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">{cr.staffName}</span>
-                <Badge variant="outline" className="capitalize text-[10px]">{cr.category || '—'}</Badge>
+                <span className="text-sm font-semibold">{cr.title}</span>
+                {cr.photoUrl && <img src={cr.photoUrl} alt="Photo" className="w-8 h-8 rounded object-cover border border-border" />}
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-1">
-                <div><span className="font-medium text-foreground">Designation:</span> {cr.staffDesignation || '—'}</div>
-                <div><span className="font-medium text-foreground">Outcome:</span> <span className="capitalize">{cr.outcome.replace('_', ' ')}</span></div>
-                <div className="col-span-2"><span className="font-medium text-foreground">Topic:</span> <span className="line-clamp-1">{cr.topic}</span></div>
+                <div><span className="font-medium text-foreground">Place:</span> {cr.place || '—'}</div>
+                <div><span className="font-medium text-foreground">Date:</span> {formatDate(cr.date)}</div>
+                <div className="col-span-2"><span className="font-medium text-foreground">Description:</span> <span className="line-clamp-1">{cr.description}</span></div>
               </div>
               <div className="flex items-center justify-between mt-1 pt-2 border-t border-border">
                 <span className="text-[11px] text-muted-foreground">{formatDate(cr.date)}</span>
                 <div className="flex items-center gap-1.5">
-                  {cr.followUp && <Badge variant="secondary" className="text-[10px]"><Clock className="h-2.5 w-2.5 mr-0.5" />Follow-up</Badge>}
                   <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                 </div>
               </div>
@@ -2471,22 +2503,17 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium mt-0.5">{formatDate(cr.date)}</p></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Counseling Type</p><div className="mt-0.5"><Badge variant="outline" className="capitalize">{cr.counselingType}</Badge></div></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Staff Name</p><p className="text-sm font-medium mt-0.5">{cr.staffName}</p></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Designation</p><p className="text-sm font-medium mt-0.5">{cr.staffDesignation || '—'}</p></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Department</p><p className="text-sm font-medium mt-0.5">{cr.staffDepartment || '—'}</p></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Category</p><div className="mt-0.5"><Badge variant="outline" className="capitalize">{cr.category || '—'}</Badge></div></div>
-                  <div className="p-3 rounded-lg bg-muted/50 col-span-2"><p className="text-xs text-muted-foreground">Topic</p><p className="text-sm font-medium mt-0.5">{cr.topic}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Status</p><div className="mt-0.5">{(() => { const colors: Record<string, string> = { submitted: 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-300', reviewed: 'bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-300', flagged: 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-300' }; return <Badge variant="outline" className={`text-[11px] capitalize ${colors[cr.status || 'submitted'] || ''}`}>{cr.status || 'submitted'}</Badge>; })()}</div></div>
                 </div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Title</p><p className="text-sm font-medium mt-0.5">{cr.title}</p></div>
+                {cr.place && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Place</p><p className="text-sm font-medium mt-0.5">{cr.place}</p></div>}
+                {cr.photoUrl && (
+                  <div className="p-3 rounded-lg bg-muted/50">
+                    <p className="text-xs text-muted-foreground mb-2">Photo</p>
+                    <img src={cr.photoUrl} alt="Counseling photo" className="w-full max-h-64 rounded-lg object-cover border border-border" />
+                  </div>
+                )}
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Description</p><p className="text-sm mt-0.5 whitespace-pre-wrap">{cr.description}</p></div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Outcome</p><div className="mt-0.5"><Badge variant="outline" className="capitalize">{cr.outcome.replace('_', ' ')}</Badge></div></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Follow-up</p><p className="text-sm font-medium mt-0.5">{cr.followUp ? (cr.followUpDate ? formatDate(cr.followUpDate) : 'Required') : 'No'}</p></div>
-                </div>
-                {cr.actionTaken && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Action Taken</p><p className="text-sm mt-0.5 whitespace-pre-wrap">{cr.actionTaken}</p></div>}
-                {cr.location && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Location</p><p className="text-sm font-medium mt-0.5">{cr.location}</p></div>}
-                {cr.witnesses && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Witnesses</p><p className="text-sm font-medium mt-0.5">{cr.witnesses}</p></div>}
-                {cr.remarks && <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Remarks</p><p className="text-sm mt-0.5 whitespace-pre-wrap">{cr.remarks}</p></div>}
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Created</p><p className="text-sm font-medium mt-0.5">{formatDateTime(cr.createdAt)}</p></div>
               </div>
             ) : am ? (
@@ -3757,6 +3784,7 @@ function CLIDashboard() {
     { id: 'foot-plate', label: 'Foot Plate Report', icon: <ClipboardList className="h-4 w-4" /> },
     { id: 'ambush', label: 'Ambush Report', icon: <Shield className="h-4 w-4" /> },
     { id: 'counseling', label: 'Counseling Report', icon: <MessageSquare className="h-4 w-4" /> },
+    { id: 'speedometer', label: 'Speedometer Check', icon: <Gauge className="h-4 w-4" /> },
     { id: 'timeline', label: 'Timeline', icon: <Clock className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
@@ -3768,6 +3796,7 @@ function CLIDashboard() {
     'foot-plate': 'Submit a new foot plate inspection report',
     ambush: 'Fill out the ambush inspection checklist',
     counseling: 'Submit a staff counseling report',
+    speedometer: 'Record speedometer verification checks',
     timeline: 'Visual chronological view of all your inspections',
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
@@ -3846,7 +3875,7 @@ function CLIDashboard() {
       }
       // Tab switching with 1-8
       if (e.key >= '1' && e.key <= '9' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'counseling', '5': 'timeline', '6': 'announcements', '7': 'my-reports', '8': 'reminders', '9': 'profile' };
+        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'counseling', '5': 'speedometer', '6': 'timeline', '7': 'announcements', '8': 'my-reports', '9': 'reminders' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -3861,9 +3890,10 @@ function CLIDashboard() {
       case 'foot-plate': return <FootPlateForm onSuccess={() => showSuccessThenRedirect('Foot Plate Report submitted!')} prefilledData={prefilledFP} />;
       case 'ambush': return <AmbushForm onSuccess={() => showSuccessThenRedirect('Ambush Report submitted!')} prefilledData={prefilledAm} />;
       case 'counseling': return <CounselingForm onSuccess={() => showSuccessThenRedirect('Counseling Report submitted!')} />;
+      case 'speedometer': return <SpeedometerCheckForm onSuccess={() => showSuccessThenRedirect('Speedometer Check submitted!')} />;
       case 'timeline': return <TimelineView userId={user?.id || ''} />;
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
-      case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger><TabsTrigger value="counseling">Counseling</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent><TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" userId={user?.id} /></TabsContent></Tabs></CardContent></Card></div>);
+      case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger><TabsTrigger value="counseling">Counseling</TabsTrigger><TabsTrigger value="speedometer">Speedometer</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent><TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" userId={user?.id} /></TabsContent><TabsContent value="speedometer" className="mt-4"><SpeedometerReportsTable fromDate={undefined} toDate={undefined} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'reminders': return <RemindersInbox />;
       case 'profile': return <ProfilePage />;
     }
@@ -7311,9 +7341,328 @@ function ReportComparisonDialog({ open, onOpenChange }: { open: boolean; onOpenC
   );
 }
 
+// ==================== SPEEDOMETER REPORTS TABLE ====================
+function SpeedometerReportsTable({ isAdmin, fromDate, toDate }: { isAdmin?: boolean; fromDate?: string; toDate?: string }) {
+  const [reports, setReports] = useState<SpeedometerCheck[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const fetchReports = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = [`page=${page}`, `limit=10`];
+      if (fromDate) params.push(`fromDate=${fromDate}`);
+      if (toDate) params.push(`toDate=${toDate}`);
+      const data = await speedometerApi.getAll(params.join('&')) as { reports: SpeedometerCheck[]; pagination: { totalPages: number } };
+      setReports(data.reports || []);
+      setTotalPages(data.pagination?.totalPages || 1);
+    } catch { toast.error('Failed to load speedometer checks'); }
+    finally { setLoading(false); }
+  }, [page, fromDate, toDate]);
+
+  useEffect(() => { fetchReports(); }, [fetchReports]);
+
+  const filteredReports = useMemo(() => {
+    if (!searchQuery.trim()) return reports;
+    const q = searchQuery.toLowerCase();
+    return reports.filter((r) =>
+      r.section?.toLowerCase().includes(q) ||
+      r.user?.name?.toLowerCase().includes(q) ||
+      r.user?.employeeId?.toLowerCase().includes(q) ||
+      r.note?.toLowerCase().includes(q)
+    );
+  }, [reports, searchQuery]);
+
+  if (loading) return (
+    <div className="space-y-3">
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-full" />
+    </div>
+  );
+
+  if (!reports || reports.length === 0) {
+    return (
+      <div className="text-center py-16">
+        <div className="relative w-24 h-24 mx-auto mb-4">
+          <div className="empty-state-ring animate-float absolute inset-2 rounded-full bg-primary/10 flex items-center justify-center">
+            <Gauge className="h-10 w-10 text-primary/30" />
+          </div>
+        </div>
+        <p className="font-medium text-muted-foreground">No speedometer checks found</p>
+        <p className="text-sm text-muted-foreground/70 mt-1">Submit your first speedometer verification check</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search checks..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 active:scale-[0.99] transition-transform" />
+        </div>
+      </div>
+      <div className="table-modern">
+        <Table>
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableRow className="bg-muted/50 border-b-2 border-border">
+              <TableHead className="px-4 py-3">Date</TableHead>
+              <TableHead className="px-4 py-3">Section</TableHead>
+              <TableHead className="px-4 py-3">Count</TableHead>
+              <TableHead className="px-4 py-3">Note</TableHead>
+              {isAdmin && <><TableHead className="px-4 py-3">CLI Name</TableHead><TableHead className="px-4 py-3">Employee ID</TableHead></>}
+              <TableHead className="px-4 py-3">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredReports.length === 0 ? (
+              <TableRow><TableCell colSpan={isAdmin ? 7 : 5} className="text-center py-6 text-muted-foreground">No matching checks</TableCell></TableRow>
+            ) : filteredReports.map((report) => (
+              <TableRow key={report.id} className="hover:bg-muted/30 transition-colors even:bg-muted/20 table-row-hover-green">
+                <TableCell className="text-xs px-4 py-3">{formatDate(report.date)}</TableCell>
+                <TableCell className="text-sm font-medium px-4 py-3">{report.section}</TableCell>
+                <TableCell className="text-sm px-4 py-3">{report.count}</TableCell>
+                <TableCell className="text-sm px-4 py-3 max-w-[200px] truncate">{report.note || '—'}</TableCell>
+                {isAdmin && <>
+                  <TableCell className="text-sm px-4 py-3">{report.user?.name || '—'}</TableCell>
+                  <TableCell className="text-sm px-4 py-3">{report.user?.employeeId || '—'}</TableCell>
+                </>}
+                <TableCell className="px-4 py-3">
+                  {isAdmin ? (
+                    <StatusBadge status={report.status || 'submitted'} onCycle={async () => {
+                      const statuses = ['submitted', 'reviewed', 'flagged'];
+                      const current = statuses.indexOf(report.status || 'submitted');
+                      const next = statuses[(current + 1) % statuses.length];
+                      try {
+                        await speedometerApi.updateStatus(report.id, next);
+                        setReports((prev) => prev.map((r) => r.id === report.id ? { ...r, status: next } : r));
+                        toast.success(`Status updated to ${next}`);
+                      } catch { toast.error('Failed to update status'); }
+                    }} />
+                  ) : (
+                    (() => {
+                      const colors: Record<string, string> = { submitted: 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-300', reviewed: 'bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-300', flagged: 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-300' };
+                      return <Badge variant="outline" className={`text-[11px] capitalize ${colors[report.status || 'submitted'] || ''}`}>{report.status || 'submitted'}</Badge>;
+                    })()
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {/* Mobile Card View */}
+      <div className="sm:hidden space-y-3">
+        {filteredReports.map((report) => (
+          <div key={report.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">{report.section}</span>
+              <Badge variant="outline" className="text-[10px] capitalize">{report.status || 'submitted'}</Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-1">
+              <div><span className="font-medium text-foreground">Date:</span> {formatDate(report.date)}</div>
+              <div><span className="font-medium text-foreground">Count:</span> {report.count}</div>
+              {report.note && <div className="col-span-2"><span className="font-medium text-foreground">Note:</span> <span className="line-clamp-1">{report.note}</span></div>}
+            </div>
+          </div>
+        ))}
+      </div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-1.5 mt-4">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="gap-1 active:scale-[0.98] transition-transform"><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Prev</span></Button>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+              const p = Math.max(1, Math.min(page - 2, totalPages - 4)) + i;
+              if (p > totalPages) return null;
+              return <Button key={p} variant={page === p ? 'default' : 'outline'} size="sm" className="w-8 h-8 p-0 active:scale-[0.98] transition-transform" onClick={() => setPage(p)}>{p}</Button>;
+            })}
+          </div>
+          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="gap-1 active:scale-[0.98] transition-transform"><span className="hidden sm:inline">Next</span><ChevronRight className="h-4 w-4" /></Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==================== CREW MAPPING VIEW ====================
+function CrewMappingView() {
+  const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
+  const [amReports, setAmReports] = useState<AmbushReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedCrew, setExpandedCrew] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      footPlateApi.getAll('limit=1000'),
+      ambushApi.getAll('limit=1000'),
+    ]).then(([fpData, amData]) => {
+      setFpReports((fpData as { reports: FootPlateReport[] }).reports || []);
+      setAmReports((amData as { reports: AmbushReport[] }).reports || []);
+    }).catch(() => { toast.error('Failed to load data'); })
+    .finally(() => { setLoading(false); });
+  }, []);
+
+  const crewMap = useMemo(() => {
+    const map = new Map<string, { fpReports: FootPlateReport[]; amReports: AmbushReport[] }>();
+    // First, group foot plate reports by crew name
+    fpReports.forEach((fp) => {
+      const key = fp.crewName?.trim() || 'Unknown Crew';
+      if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
+      map.get(key)!.fpReports.push(fp);
+    });
+    // Then, for each crew, match ambush reports by the CLI user who inspected that crew
+    // Build a userId -> crewNames mapping from FP reports
+    const userCrewMap = new Map<string, Set<string>>();
+    fpReports.forEach((fp) => {
+      const crewName = fp.crewName?.trim() || 'Unknown Crew';
+      if (!userCrewMap.has(fp.userId)) userCrewMap.set(fp.userId, new Set());
+      userCrewMap.get(fp.userId)!.add(crewName);
+    });
+    // For each ambush report, try to match to a crew based on the CLI user
+    amReports.forEach((am) => {
+      const crewNames = userCrewMap.get(am.userId);
+      if (crewNames && crewNames.size > 0) {
+        // Assign ambush to all crews this CLI has inspected
+        crewNames.forEach((crewName) => {
+          if (map.has(crewName)) {
+            map.get(crewName)!.amReports.push(am);
+          }
+        });
+      } else {
+        // If no matching crew found, create an entry for this CLI user
+        const key = am.user?.name || 'Unknown';
+        if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
+        map.get(key)!.amReports.push(am);
+      }
+    });
+    return map;
+  }, [fpReports, amReports]);
+
+  const crewList = useMemo(() => {
+    let entries = Array.from(crewMap.entries());
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      entries = entries.filter(([name]) => name.toLowerCase().includes(q));
+    }
+    // Sort by total reports descending
+    entries.sort((a, b) => (b[1].fpReports.length + b[1].amReports.length) - (a[1].fpReports.length + a[1].amReports.length));
+    return entries;
+  }, [crewMap, searchQuery]);
+
+  if (loading) return (
+    <div className="space-y-3">
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-full" />
+      <div className="skeleton-shimmer h-10 w-full" />
+    </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search crew names..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 active:scale-[0.99] transition-transform" />
+        </div>
+        <div className="text-xs text-muted-foreground">
+          {crewList.length} crew{crewList.length !== 1 ? 's' : ''} found
+        </div>
+      </div>
+      <div className="space-y-2">
+        {crewList.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="empty-state-ring animate-float w-16 h-16 mx-auto mb-3 rounded-full bg-primary/10 flex items-center justify-center">
+              <UsersRound className="h-7 w-7 text-primary/30" />
+            </div>
+            <p className="font-medium text-muted-foreground">No crew mapping data found</p>
+          </div>
+        ) : crewList.map(([crewName, data]) => {
+          const isExpanded = expandedCrew === crewName;
+          const totalReports = data.fpReports.length + data.amReports.length;
+          return (
+            <div key={crewName} className="border border-border rounded-lg overflow-hidden">
+              <button
+                onClick={() => setExpandedCrew(isExpanded ? null : crewName)}
+                className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors active:bg-muted/40"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <UsersRound className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-sm font-medium">{crewName}</p>
+                    <p className="text-xs text-muted-foreground">{totalReports} total report{totalReports !== 1 ? 's' : ''}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
+                      <Train className="h-3 w-3 mr-1" />FP: {data.fpReports.length}
+                    </Badge>
+                    <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800">
+                      <Shield className="h-3 w-3 mr-1" />AM: {data.amReports.length}
+                    </Badge>
+                  </div>
+                  <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                </div>
+              </button>
+              {isExpanded && (
+                <div className="border-t border-border bg-muted/20 p-3 space-y-3">
+                  {data.fpReports.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5"><Train className="h-3 w-3" />Foot Plate Reports ({data.fpReports.length})</p>
+                      <div className="space-y-1">
+                        {data.fpReports.slice(0, 10).map((fp) => (
+                          <div key={fp.id} className="flex items-center justify-between px-2 py-1.5 rounded bg-card border border-border text-xs">
+                            <div className="flex items-center gap-2">
+                              <span>{formatDate(fp.reportingTime)}</span>
+                              <span className="text-muted-foreground">|</span>
+                              <span>{fp.section}</span>
+                              <span className="text-muted-foreground">|</span>
+                              <span>{fp.trainNo}</span>
+                            </div>
+                            <Badge variant={fp.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{fp.signalCheck}</Badge>
+                          </div>
+                        ))}
+                        {data.fpReports.length > 10 && <p className="text-xs text-muted-foreground text-center">...and {data.fpReports.length - 10} more</p>}
+                      </div>
+                    </div>
+                  )}
+                  {data.amReports.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5"><Shield className="h-3 w-3" />Ambush Reports ({data.amReports.length})</p>
+                      <div className="space-y-1">
+                        {data.amReports.slice(0, 10).map((am) => (
+                          <div key={am.id} className="flex items-center justify-between px-2 py-1.5 rounded bg-card border border-border text-xs">
+                            <div className="flex items-center gap-2">
+                              <span>{formatDate(am.date)}</span>
+                              <span className="text-muted-foreground">|</span>
+                              <span>{am.overspeed ? '⚠️ Overspeed' : '✅ OK'}</span>
+                            </div>
+                            <Badge variant={am.overspeed ? 'destructive' : 'outline'} className="text-[10px]">{am.overspeed ? 'Flag' : 'OK'}</Badge>
+                          </div>
+                        ))}
+                        {data.amReports.length > 10 && <p className="text-xs text-muted-foreground text-center">...and {data.amReports.length - 10} more</p>}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ==================== ADMIN REPORTS ====================
 function AdminReports() {
-  const [reportType, setReportType] = useState<'footplate' | 'ambush' | 'counseling'>('footplate');
+  const [reportType, setReportType] = useState<'footplate' | 'ambush' | 'counseling' | 'speedometer' | 'crew-mapping'>('footplate');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [compareOpen, setCompareOpen] = useState(false);
@@ -7354,7 +7703,7 @@ function AdminReports() {
       };
 
       let csvContent = '';
-      csvContent += `CLI Work Monitoring System - ${reportType === 'footplate' ? 'Foot Plate' : reportType === 'ambush' ? 'Ambush' : 'Counseling'} Report\n`;
+      csvContent += `CLI Work Monitoring System - ${reportType === 'footplate' ? 'Foot Plate' : reportType === 'ambush' ? 'Ambush' : reportType === 'speedometer' ? 'Speedometer' : 'Counseling'} Report\n`;
       csvContent += `Generated: ${new Date().toLocaleString('en-IN')}\n\n`;
 
       if (reportType === 'footplate') {
@@ -7426,26 +7775,36 @@ function AdminReports() {
         const reports = counselingData.reports || [];
         if (reports.length === 0) { toast.error('No counseling reports to export'); setDownloading(false); return; }
         csvContent += `COUNSELING REPORTS (${reports.length} records)\n`;
-        csvContent += `Date,Staff Name,Designation,Department,Category,Topic,Description,Action Taken,Follow-up,Follow-up Date,Counseling Type,Location,Witnesses,Outcome,Status,Remarks,Notes\n`;
+        csvContent += `Date,Title,Place,Description,Photo,Status,CLI Name,Employee ID,HQ\n`;
         reports.forEach((r) => {
           csvContent += [
             escapeCsv(formatCsvDate(String(r.date || ''))),
-            escapeCsv(r.staffName || ''),
-            escapeCsv(r.staffDesignation || ''),
-            escapeCsv(r.staffDepartment || ''),
-            escapeCsv(r.category || ''),
-            escapeCsv(r.topic || ''),
+            escapeCsv(r.title || ''),
+            escapeCsv(r.place || ''),
             escapeCsv(r.description || ''),
-            escapeCsv(r.actionTaken || ''),
-            r.followUp ? 'Yes' : 'No',
-            escapeCsv(formatCsvDate(String(r.followUpDate || ''))),
-            escapeCsv(r.counselingType || ''),
-            escapeCsv(r.location || ''),
-            escapeCsv(r.witnesses || ''),
-            escapeCsv(r.outcome || ''),
+            escapeCsv(r.photoUrl || ''),
             escapeCsv(r.status || ''),
-            escapeCsv(r.remarks || ''),
-            escapeCsv(r.notes || ''),
+            escapeCsv(r.user?.name || ''),
+            escapeCsv(r.user?.employeeId || ''),
+            escapeCsv(r.user?.hq || ''),
+          ].join(',') + '\n';
+        });
+      } else if (reportType === 'speedometer') {
+        const speedData = await speedometerApi.getAll(`limit=1000${fromDate ? '&fromDate=' + fromDate : ''}${toDate ? '&toDate=' + toDate : ''}`) as { reports: SpeedometerCheck[] };
+        const reports = speedData.reports || [];
+        if (reports.length === 0) { toast.error('No speedometer checks to export'); setDownloading(false); return; }
+        csvContent += `SPEEDOMETER CHECKS (${reports.length} records)\n`;
+        csvContent += `Date,Section,Count,Note,Status,CLI Name,Employee ID,HQ\n`;
+        reports.forEach((r) => {
+          csvContent += [
+            escapeCsv(formatCsvDate(String(r.date || ''))),
+            escapeCsv(r.section || ''),
+            escapeCsv(String(r.count || 0)),
+            escapeCsv(r.note || ''),
+            escapeCsv(r.status || ''),
+            escapeCsv(r.user?.name || ''),
+            escapeCsv(r.user?.employeeId || ''),
+            escapeCsv(r.user?.hq || ''),
           ].join(',') + '\n';
         });
       }
@@ -7458,7 +7817,7 @@ function AdminReports() {
       link.setAttribute('download', `${reportType}-reports-${toDateString(new Date())}.csv`);
       document.body.appendChild(link); link.click(); document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(`${reportType === 'footplate' ? 'Foot Plate' : reportType === 'ambush' ? 'Ambush' : 'Counseling'} report CSV downloaded!`);
+      toast.success(`${reportType === 'footplate' ? 'Foot Plate' : reportType === 'ambush' ? 'Ambush' : reportType === 'speedometer' ? 'Speedometer' : 'Counseling'} report CSV downloaded!`);
     } catch { toast.error('Failed to download report'); }
     finally { setDownloading(false); }
   };
@@ -7528,11 +7887,13 @@ function AdminReports() {
               Downloads respect date range & report type filters
             </div>
           </div>
-          <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush' | 'counseling')}>
-            <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger><TabsTrigger value="counseling">Counseling Reports</TabsTrigger></TabsList>
+          <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush' | 'counseling' | 'speedometer' | 'crew-mapping')}>
+            <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger><TabsTrigger value="counseling">Counseling Reports</TabsTrigger><TabsTrigger value="speedometer">Speedometer</TabsTrigger><TabsTrigger value="crew-mapping">Crew Mapping</TabsTrigger></TabsList>
             <TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
             <TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
             <TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" isAdmin enableBulk fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
+            <TabsContent value="speedometer" className="mt-4"><SpeedometerReportsTable isAdmin fromDate={fromDate || undefined} toDate={toDate || undefined} /></TabsContent>
+            <TabsContent value="crew-mapping" className="mt-4"><CrewMappingView /></TabsContent>
           </Tabs>
         </CardContent>
       </Card>
