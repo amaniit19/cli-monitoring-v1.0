@@ -159,7 +159,7 @@ interface RecentActivity {
 interface Announcement {
   id: string;
   title: string;
-  content: string;
+  message: string;
   priority: 'high' | 'medium' | 'low';
   createdAt: string;
   createdBy?: string;
@@ -5981,7 +5981,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({ title: '', content: '', priority: 'medium' as 'high' | 'medium' | 'low' });
+  const [createForm, setCreateForm] = useState({ title: '', message: '', priority: 'medium' as 'high' | 'medium' | 'low' });
   const [creating, setCreating] = useState(false);
 
   const fetchAnnouncements = useCallback(async () => {
@@ -6004,7 +6004,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
   useEffect(() => { fetchAnnouncements(); }, [fetchAnnouncements]);
 
   const handleCreate = async () => {
-    if (!createForm.title || !createForm.content) { toast.error('Title and content are required'); return; }
+    if (!createForm.title || !createForm.message) { toast.error('Title and message are required'); return; }
     setCreating(true);
     try {
       const token = (() => { const s = localStorage.getItem('cli-auth-storage'); if (s) { try { return JSON.parse(s)?.state?.token || ''; } catch { return ''; } } return ''; })();
@@ -6016,7 +6016,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
       if (res.ok) {
         toast.success('Announcement created successfully!');
         setCreateOpen(false);
-        setCreateForm({ title: '', content: '', priority: 'medium' });
+        setCreateForm({ title: '', message: '', priority: 'medium' });
         fetchAnnouncements();
       } else {
         const data = await res.json() as { error?: string };
@@ -6081,7 +6081,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
                     </div>
                     <div className="space-y-2">
                       <Label>Content</Label>
-                      <Textarea placeholder="Write your announcement here..." value={createForm.content} onChange={(e) => setCreateForm((f) => ({ ...f, content: e.target.value }))} rows={4} />
+                      <Textarea placeholder="Write your announcement here..." value={createForm.message} onChange={(e) => setCreateForm((f) => ({ ...f, message: e.target.value }))} rows={4} />
                     </div>
                     <div className="space-y-2">
                       <Label>Priority</Label>
@@ -6138,7 +6138,7 @@ function AnnouncementsPanel({ isAdmin }: { isAdmin: boolean }) {
                         <h4 className="text-sm font-semibold truncate">{a.title}</h4>
                         {priorityBadge(a.priority)}
                       </div>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{a.content}</p>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{a.message}</p>
                     </div>
                     {isAdmin && (
                       <button

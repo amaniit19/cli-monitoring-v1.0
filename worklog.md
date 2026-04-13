@@ -1384,3 +1384,29 @@ Stage Summary:
 1. Fix weekly activity heat map day/date display (reported in previous session, not yet addressed)
 2. Continue styling improvements and feature additions
 3. Extract page.tsx (~7900 lines) into separate component files for maintainability
+
+---
+Task ID: bugfix-announcement-create
+Agent: Main Orchestrator
+Task: Fix announcement creation failing with "Title and message are required" error
+
+Work Log:
+- Investigated announcement creation failure reported by user
+- Root cause: Field name mismatch between frontend and API
+  - Frontend form state used `content` field: `{ title, content, priority }`
+  - API expected `message` field: `{ title, message, priority }`
+  - Display template also read `a.content` but API returns `a.message`
+- Fixed 6 locations in page.tsx:
+  1. Announcement interface: `content` → `message`
+  2. createForm state: `content` → `message`
+  3. Validation check: `createForm.content` → `createForm.message`
+  4. Textarea value/onChange: `content` → `message`
+  5. Form reset after create: `content` → `message`
+  6. Display template: `a.content` → `a.message`
+- Verified end-to-end: create (201) → list (200, found) → delete (200)
+- Lint passes cleanly with zero errors
+
+Stage Summary:
+- Announcement creation now works correctly for admin users
+- All field names aligned with API: `message` used consistently
+- Both create and display of announcements verified working
