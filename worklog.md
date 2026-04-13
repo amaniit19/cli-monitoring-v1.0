@@ -1449,3 +1449,26 @@ Stage Summary:
 - All branding elements (sidebar, buttons, charts, login page, focus rings, gradients) updated
 - Semantic colors preserved (green=success, red=danger, amber=accent/warning)
 - Credentials unchanged: ADMIN001/admin123, CLI2024*/cli123
+
+---
+Task ID: bugfix-report-detail-blank
+Agent: Main Orchestrator
+Task: Fix Foot Plate Report Details dialog showing blank fields
+
+Work Log:
+- Analyzed screenshot showing all report detail fields blank with "Invalid Date" for dates
+- Root cause: API endpoints return nested `{ report: {...} }` but frontend read at root level
+  - GET /api/foot-plate/[id] returns `{ report: { reportingTime, crewName, ... } }`
+  - GET /api/ambush/[id] returns `{ report: { date, cug, ... } }`
+  - Frontend did: `const r = data as FootPlateReport` → `r.reportingTime` was undefined
+- Fixed in ReportDetailDialog (page.tsx line 2116):
+  - Before: `const r = data as FootPlateReport | AmbushReport;`
+  - After: `const r = ((data as Record<string, unknown>).report || data) as FootPlateReport | AmbushReport;`
+- Same unwrapping pattern applied to notes field access
+- Verified via agent-browser: all 14 footplate fields populated ✅, all ambush fields populated ✅
+- Lint passes cleanly with zero errors
+
+Stage Summary:
+- Report detail dialogs now correctly display all data for both foot plate and ambush reports
+- Dates show as properly formatted strings instead of "Invalid Date"
+- All fields (crew, train, section, stations, times, shift, nomination, signal check) populated correctly

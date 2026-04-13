@@ -2113,9 +2113,9 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
       setLoading(true);
       const api = type === 'footplate' ? footPlateApi : ambushApi;
       api.getById(reportId).then((data) => {
-        const r = data as FootPlateReport | AmbushReport;
+        const r = ((data as Record<string, unknown>).report || data) as FootPlateReport | AmbushReport;
         setReport(r);
-        setAdminNotes(r.notes || '');
+        setAdminNotes((r as Record<string, unknown>).notes as string || '');
       }).catch(() => { toast.error('Failed to load report'); setReport(null); })
       .finally(() => { setLoading(false); });
     } else { setReport(null); setAdminNotes(''); }
