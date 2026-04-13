@@ -1,4 +1,22 @@
 ---
+Task ID: round15-fix-user-detail-blank
+Agent: Main Orchestrator
+Task: Fix User Details dialog showing blank data in CLI Users Management
+
+Work Log:
+- Identified root cause: API returns nested response `{ user: {...}, stats: {...} }` but frontend accessed fields at top level
+- Fixed `openUserDetail` function in UsersManagement component to flatten the API response
+- Now spreads `data.user` fields (name, phone, createdAt, etc.) and merges `data.stats` fields (footPlateCount, ambushCount, lastActivity) into a single flat object
+- Added fallback with `?? data` in case API response format changes
+- Verified fix via API test: confirmed nested response structure, confirmed fix resolves access
+- ESLint passes with zero errors
+- Dev server compiles and runs correctly
+
+Stage Summary:
+- User Details dialog now correctly displays Phone, Member Since, Foot Plate Reports count, Ambush Reports count, and Last Activity
+- Root cause: data structure mismatch between API response and frontend access pattern
+
+---
 Task ID: round15-remove-compare
 Agent: Main Orchestrator
 Task: Remove the Compare Ambush Reports feature

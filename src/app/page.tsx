@@ -8097,7 +8097,14 @@ function UsersManagement() {
     setDetailLoading(true);
     try {
       const data = await adminUserApi.getUserDetail(userId) as Record<string, unknown>;
-      setUserDetail(data);
+      const user = (data.user ?? data) as Record<string, unknown>;
+      const stats = (data.stats ?? {}) as Record<string, unknown>;
+      setUserDetail({
+        ...user,
+        footPlateCount: (stats.footPlateCount as number) ?? 0,
+        ambushCount: (stats.ambushCount as number) ?? 0,
+        lastActivity: (stats.lastActivity as string) ?? null,
+      });
     } catch { toast.error('Failed to load user details'); }
     finally { setDetailLoading(false); }
   };
