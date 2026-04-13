@@ -547,11 +547,11 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
       {/* Railway-themed background pattern */}
-      <div className="absolute inset-0 bg-gradient-to-br from-green-50 via-white to-amber-50 dark:from-green-950 dark:via-gray-950 dark:to-amber-950" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#EBF0F7] via-white to-[#FFF8EB] dark:from-[#0a1628] dark:via-gray-950 dark:to-[#1a1505]" />
       <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]"
         style={{
-          backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 48px, oklch(0.27 0.065 155) 48px, oklch(0.27 0.065 155) 50px),
-            repeating-linear-gradient(0deg, transparent, transparent 48px, oklch(0.27 0.065 155) 48px, oklch(0.27 0.065 155) 50px)`,
+          backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 48px, #0B3D91 48px, #0B3D91 50px),
+            repeating-linear-gradient(0deg, transparent, transparent 48px, #0B3D91 48px, #0B3D91 50px)`,
           backgroundSize: '50px 50px',
         }}
       />
@@ -559,7 +559,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
       <div
         className="absolute top-0 left-0 right-0 h-2"
         style={{
-          background: 'linear-gradient(90deg, oklch(0.27 0.065 155), oklch(0.77 0.15 75), oklch(0.27 0.065 155), oklch(0.77 0.15 75))',
+          background: 'linear-gradient(90deg, #0B3D91, #2563EB, #F59E0B, #0B3D91, #2563EB)',
           backgroundSize: '300% 100%',
           animation: 'loginGradient 8s ease infinite',
         }}
@@ -586,7 +586,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           <p className="text-xs text-muted-foreground mt-0.5">Indian Railways</p>
         </div>
 
-        <Card className="shadow-xl border-green-100 dark:border-green-900 overflow-hidden login-card-glow login-card-enhanced">
+        <Card className="shadow-xl border-[#c7d2e0] dark:border-[#1e2d4a] overflow-hidden login-card-glow login-card-enhanced">
           <CardHeader>
             <CardTitle className="text-xl">Sign In</CardTitle>
             <CardDescription>Enter your credentials to access the system</CardDescription>
@@ -799,11 +799,11 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-green-50 via-white to-amber-50 dark:from-green-950 dark:via-gray-950 dark:to-amber-950" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#EBF0F7] via-white to-[#FFF8EB] dark:from-[#0a1628] dark:via-gray-950 dark:to-[#1a1505]" />
       <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]"
         style={{
-          backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 48px, oklch(0.27 0.065 155) 48px, oklch(0.27 0.065 155) 50px),
-            repeating-linear-gradient(0deg, transparent, transparent 48px, oklch(0.27 0.065 155) 48px, oklch(0.27 0.065 155) 50px)`,
+          backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 48px, #0B3D91 48px, #0B3D91 50px),
+            repeating-linear-gradient(0deg, transparent, transparent 48px, #0B3D91 48px, #0B3D91 50px)`,
           backgroundSize: '50px 50px',
         }}
       />
@@ -1411,15 +1411,16 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
   };
   const bgGradientMap: Record<string, string> = {
     green: 'from-green-500/10 to-green-500/5',
+    blue: 'from-blue-500/10 to-blue-500/5',
     amber: 'from-amber-500/10 to-amber-500/5',
-    primary: 'from-primary/10 to-primary/5',
     purple: 'from-purple-500/10 to-purple-500/5',
     red: 'from-red-500/10 to-red-500/5',
+    primary: 'from-primary/10 to-primary/5',
   };
   const iconBgMap: Record<string, string> = {
     green: 'bg-gradient-to-br from-green-500/20 to-green-600/10 dark:from-green-400/20 dark:to-green-500/10',
     amber: 'bg-gradient-to-br from-amber-500/20 to-amber-600/10 dark:from-amber-400/20 dark:to-amber-500/10',
-    primary: 'bg-gradient-to-br from-primary/20 to-green-700/10 dark:from-primary/20 dark:to-green-600/10',
+    primary: 'bg-gradient-to-br from-primary/20 to-secondary/10 dark:from-primary/20 dark:to-secondary/10',
     purple: 'bg-gradient-to-br from-purple-500/20 to-purple-600/10 dark:from-purple-400/20 dark:to-purple-500/10',
     red: 'bg-gradient-to-br from-red-500/20 to-red-600/10 dark:from-red-400/20 dark:to-red-500/10',
   };
@@ -2806,9 +2807,9 @@ function InspectionProgressRing({ userId }: { userId: string }) {
               <circle
                 cx="60" cy="60" r={radius}
                 fill="none"
-                stroke="oklch(0.90 0.02 155)"
+                stroke="oklch(0.90 0.02 260)"
                 strokeWidth="10"
-                className="dark:stroke-[oklch(0.25,0.04,155)]"
+                className="dark:stroke-[oklch(0.22,0.04,260)]"
               />
               <motion.circle
                 cx="60" cy="60" r={radius}
@@ -3572,7 +3573,7 @@ function CLIDashboard() {
       <OfflineBanner />
       <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'User'} userRole={user?.role || 'CLI'} dividerAfter={1} onShowShortcuts={() => setShortcutsOpen(true)} inboxSlot={inboxSlot} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
-        <div className="p-4 md:p-6 max-w-5xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
+        <div className="p-4 md:p-6 max-w-5xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 260 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
               <span>Dashboard</span>
@@ -3841,10 +3842,10 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
 
   const bannerGradient = useMemo(() => {
     const h = new Date().getHours();
-    if (h >= 6 && h < 12) return 'from-green-600 via-green-500 to-amber-500 dark:from-green-800 dark:via-green-700 dark:to-amber-600';
-    if (h >= 12 && h < 17) return 'from-green-600 via-green-500 to-cyan-500 dark:from-green-800 dark:via-green-700 dark:to-cyan-600';
-    if (h >= 17 && h < 21) return 'from-green-600 via-green-500 to-amber-600 dark:from-green-800 dark:via-green-700 dark:to-amber-700';
-    return 'from-green-700 via-green-600 to-purple-600 dark:from-green-900 dark:via-green-800 dark:to-purple-800';
+    if (h >= 6 && h < 12) return 'from-[#0B3D91] via-[#2563EB] to-[#F59E0B] dark:from-[#1a5bbd] dark:via-[#3b7dff] dark:to-[#fbbf24]';
+    if (h >= 12 && h < 17) return 'from-[#0B3D91] via-[#2563EB] to-[#16A34A] dark:from-[#1a5bbd] dark:via-[#3b7dff] dark:to-[#22c55e]';
+    if (h >= 17 && h < 21) return 'from-[#0B3D91] via-[#1e3a5f] to-[#F59E0B] dark:from-[#1a5bbd] dark:via-[#1e3a5f] dark:to-[#fbbf24]';
+    return 'from-[#0B3D91] via-[#1e3a5f] to-[#6366f1] dark:from-[#1a5bbd] dark:via-[#1e2d4a] dark:to-[#818cf8]';
   }, []);
 
   if (loading) return <DashboardSkeleton />;
@@ -3877,7 +3878,7 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
     <div className="space-y-6">
       {/* Welcome Banner with gradient, pattern overlay, greeting */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <Card className={`bg-gradient-to-r ${bannerGradient} text-primary-foreground border-0 relative overflow-hidden glass-card`}>
+        <Card className={`bg-gradient-to-r ${bannerGradient} text-white border-0 relative overflow-hidden shadow-lg`}>
           <div className="absolute inset-0 opacity-10"
             style={{
               backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.1) 10px, rgba(255,255,255,0.1) 20px)`,
@@ -3912,11 +3913,11 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
       {/* Quick Actions Panel */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.15 }}>
-          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-green-300 dark:border-green-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-green-50/50 to-transparent dark:from-green-950/20 dark:to-transparent" onClick={() => onNavigate?.('foot-plate')}>
+          <Card className="cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group border-2 border-dashed border-blue-300 dark:border-blue-700 hover:border-primary dark:hover:border-primary bg-gradient-to-br from-blue-50/50 to-transparent dark:from-blue-950/20 dark:to-transparent" onClick={() => onNavigate?.('foot-plate')}>
             <CardContent className="pt-6 pb-6">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                  <ClipboardList className="h-6 w-6 text-green-600 dark:text-green-400 group-hover:text-primary-foreground" />
+                <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                  <ClipboardList className="h-6 w-6 text-blue-600 dark:text-blue-400 group-hover:text-primary-foreground" />
                 </div>
                 <div className="flex-1">
                   <p className="font-semibold text-sm">New Foot Plate Report</p>
@@ -4315,7 +4316,7 @@ function ProfilePage() {
             <div className="flex flex-col sm:flex-row items-center gap-6">
               {/* Larger avatar with rotating gradient border */}
               <div className="avatar-rotating-border w-24 h-24">
-                <div className="w-full h-full rounded-full bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-3xl font-bold shadow-lg shadow-primary/20">
+                <div className="w-full h-full rounded-full bg-gradient-to-br from-primary to-secondary text-primary-foreground flex items-center justify-center text-3xl font-bold shadow-lg shadow-primary/20">
                   {initials}
                 </div>
               </div>
@@ -4564,7 +4565,7 @@ function AdminDashboard() {
       <OfflineBanner />
       <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} badgeCounts={sidebarBadgeCounts} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
-        <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 155 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
+        <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 260 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
               <span>Dashboard</span>
@@ -5030,12 +5031,12 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
 
   const { summary, dailyStats, sectionStats, abnormalities } = data;
   const hasData = summary.totalReports > 0;
-  const dailyChartConfig = { footPlate: { label: 'Foot Plate', color: 'oklch(0.27 0.065 155)' }, ambush: { label: 'Ambush', color: 'oklch(0.77 0.15 75)' } };
-  const COLORS = ['#1a5c33', '#d97706', '#059669', '#dc2626', '#7c3aed', '#0284c7'];
+  const dailyChartConfig = { footPlate: { label: 'Foot Plate', color: '#0B3D91' }, ambush: { label: 'Ambush', color: '#F59E0B' } };
+  const COLORS = ['#0B3D91', '#F59E0B', '#2563EB', '#DC2626', '#7c3aed', '#0284c7'];
 
   const complianceConfig = {
-    pass: { label: 'Pass', color: 'oklch(0.55 0.17 145)' },
-    fail: { label: 'Fail', color: 'oklch(0.55 0.02 260)' },
+    pass: { label: 'Pass', color: '#16A34A' },
+    fail: { label: 'Fail', color: '#DC2626' },
   };
 
   // TASK 2: Monthly summary data
@@ -6292,7 +6293,7 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
             <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 border-b">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-2xl font-bold shadow-lg shadow-primary/20">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-secondary text-primary-foreground flex items-center justify-center text-2xl font-bold shadow-lg shadow-primary/20">
                     {user.name.charAt(0).toUpperCase()}
                   </div>
                   <div>
@@ -6489,14 +6490,14 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
                     <Card>
                       <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">30-Day Activity</CardTitle></CardHeader>
                       <CardContent>
-                        <ChartContainer config={{ 'Foot Plate': { color: 'oklch(0.55 0.15 155)' }, 'Ambush': { color: 'oklch(0.65 0.15 75)' } }} className="h-48 w-full">
+                        <ChartContainer config={{ 'Foot Plate': { color: 'oklch(0.28 0.08 260)' }, 'Ambush': { color: 'oklch(0.79 0.16 80)' } }} className="h-48 w-full">
                           <BarChart data={dailyChartData}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
                             <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
                             <ChartTooltip content={<ChartTooltipContent />} />
-                            <Bar dataKey="Foot Plate" fill="oklch(0.55 0.15 155)" radius={[2, 2, 0, 0]} />
-                            <Bar dataKey="Ambush" fill="oklch(0.65 0.15 75)" radius={[2, 2, 0, 0]} />
+                            <Bar dataKey="Foot Plate" fill="oklch(0.28 0.08 260)" radius={[2, 2, 0, 0]} />
+                            <Bar dataKey="Ambush" fill="oklch(0.79 0.16 80)" radius={[2, 2, 0, 0]} />
                           </BarChart>
                         </ChartContainer>
                       </CardContent>
@@ -6593,14 +6594,14 @@ function CLIStatusDetailDialog({ cliId, cliName, open, onClose }: { cliId: strin
                     <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">30-Day Inspection Timeline</CardTitle></CardHeader>
                     <CardContent>
                       {dailyChartData.length > 0 ? (
-                        <ChartContainer config={{ 'Foot Plate': { color: 'oklch(0.55 0.15 155)' }, 'Ambush': { color: 'oklch(0.65 0.15 75)' } }} className="h-56 w-full">
+                        <ChartContainer config={{ 'Foot Plate': { color: 'oklch(0.28 0.08 260)' }, 'Ambush': { color: 'oklch(0.79 0.16 80)' } }} className="h-56 w-full">
                           <BarChart data={dailyChartData}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} />
                             <XAxis dataKey="date" tick={{ fontSize: 10 }} interval={4} />
                             <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
                             <ChartTooltip content={<ChartTooltipContent />} />
-                            <Bar dataKey="Foot Plate" fill="oklch(0.55 0.15 155)" radius={[2, 2, 0, 0]} stackId="a" />
-                            <Bar dataKey="Ambush" fill="oklch(0.65 0.15 75)" radius={[2, 2, 0, 0]} stackId="a" />
+                            <Bar dataKey="Foot Plate" fill="oklch(0.28 0.08 260)" radius={[2, 2, 0, 0]} stackId="a" />
+                            <Bar dataKey="Ambush" fill="oklch(0.79 0.16 80)" radius={[2, 2, 0, 0]} stackId="a" />
                           </BarChart>
                         </ChartContainer>
                       ) : (
@@ -7476,7 +7477,7 @@ function UsersManagement() {
           ) : userDetail ? (
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-4 p-4 rounded-lg bg-primary/5 border border-primary/20">
-                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-green-700 text-primary-foreground flex items-center justify-center text-xl font-bold">
+                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-secondary text-primary-foreground flex items-center justify-center text-xl font-bold">
                   {(userDetail.name as string)?.charAt(0)?.toUpperCase() || 'U'}
                 </div>
                 <div>

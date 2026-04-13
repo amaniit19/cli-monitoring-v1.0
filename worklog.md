@@ -1410,3 +1410,42 @@ Stage Summary:
 - Announcement creation now works correctly for admin users
 - All field names aligned with API: `message` used consistently
 - Both create and display of announcements verified working
+
+---
+Task ID: color-palette-greeting-fix
+Agent: Main Orchestrator
+Task: Fix CLI overview greeting visibility and apply professional blue color palette
+
+Work Log:
+- Diagnosed greeting banner visibility issue: used `text-primary-foreground` CSS variable which could be low contrast on gradient backgrounds
+- Fixed greeting banner: changed to explicit `text-white` class for guaranteed visibility on dark gradient
+- Updated banner gradient to use new palette colors (#0B3D91 → #2563EB → accent) with time-of-day variants
+- Applied new professional color palette across entire application:
+  - globals.css `:root` — Updated all 28 CSS custom properties (oklch hue 260 blue)
+  - globals.css `.dark` — Updated all 28 dark mode properties
+  - Bulk-replaced ~100+ oklch green references (hue 155) to blue (hue 260) in globals.css
+  - Updated chart colors in page.tsx (daily charts, pie charts, compliance charts)
+  - Updated login page background, grid pattern, gradient bar, card border
+  - Updated Quick Actions panel border colors (green → blue)
+  - Updated all avatar gradients (primary → secondary blue)
+  - Updated heading-gradient and text-gradient CSS classes
+  - Updated form field focus glow, sidebar glow, toast borders
+  - Kept semantic green for success status indicators (pass, verified, available)
+  - Preserved amber accent color (#F59E0B) throughout
+- Color palette mapping:
+  - Primary: #0B3D91 (deep navy blue) — sidebar, buttons, primary actions
+  - Secondary: #2563EB (bright blue) — hover states, gradients
+  - Accent: #F59E0B (amber) — highlights, ambush charts, accents
+  - Background: #F4F6F9 (light gray-blue) — page background
+  - Success: #16A34A (green) — status indicators only
+  - Danger: #DC2626 (red) — destructive actions, alerts
+- Restarted dev server (Turbopack cache corruption from earlier session)
+- Verified via agent-browser: greeting banner visible ✅, blue palette applied ✅
+- Lint passes cleanly with zero errors
+
+Stage Summary:
+- CLI overview greeting banner now clearly visible with white text on blue gradient
+- Entire application restyled with professional blue color palette
+- All branding elements (sidebar, buttons, charts, login page, focus rings, gradients) updated
+- Semantic colors preserved (green=success, red=danger, amber=accent/warning)
+- Credentials unchanged: ADMIN001/admin123, CLI2024*/cli123

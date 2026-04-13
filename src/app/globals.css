@@ -45,71 +45,72 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.985 0.002 120);
-  --foreground: oklch(0.15 0.02 155);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.02 155);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.02 155);
-  --primary: oklch(0.27 0.065 155);
-  --primary-foreground: oklch(0.98 0.005 120);
-  --secondary: oklch(0.94 0.015 130);
-  --secondary-foreground: oklch(0.25 0.04 155);
-  --muted: oklch(0.95 0.01 130);
-  --muted-foreground: oklch(0.50 0.02 155);
-  --accent: oklch(0.77 0.15 75);
-  --accent-foreground: oklch(0.20 0.04 75);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.89 0.02 140);
-  --input: oklch(0.89 0.02 140);
-  --ring: oklch(0.27 0.065 155);
-  --chart-1: oklch(0.27 0.065 155);
-  --chart-2: oklch(0.77 0.15 75);
-  --chart-3: oklch(0.55 0.12 160);
-  --chart-4: oklch(0.65 0.18 55);
-  --chart-5: oklch(0.45 0.10 200);
-  --sidebar: oklch(0.27 0.065 155);
-  --sidebar-foreground: oklch(0.95 0.01 120);
-  --sidebar-primary: oklch(0.77 0.15 75);
-  --sidebar-primary-foreground: oklch(0.20 0.04 75);
-  --sidebar-accent: oklch(0.35 0.07 155);
-  --sidebar-accent-foreground: oklch(0.95 0.01 120);
-  --sidebar-border: oklch(0.40 0.06 155);
-  --sidebar-ring: oklch(0.77 0.15 75);
+  /* Professional Blue Palette: Primary #0B3D91, Secondary #2563EB, Accent #F59E0B, BG #F4F6F9, Success #16A34A, Danger #DC2626 */
+  --background: oklch(0.97 0.005 260);
+  --foreground: oklch(0.15 0.02 260);
+  --card: oklch(0.99 0.002 260);
+  --card-foreground: oklch(0.15 0.02 260);
+  --popover: oklch(0.99 0.002 260);
+  --popover-foreground: oklch(0.15 0.02 260);
+  --primary: oklch(0.28 0.08 260);
+  --primary-foreground: oklch(0.98 0.005 260);
+  --secondary: oklch(0.55 0.18 264);
+  --secondary-foreground: oklch(0.98 0.005 264);
+  --muted: oklch(0.94 0.008 260);
+  --muted-foreground: oklch(0.50 0.02 260);
+  --accent: oklch(0.79 0.16 80);
+  --accent-foreground: oklch(0.15 0.02 260);
+  --destructive: oklch(0.58 0.22 25);
+  --border: oklch(0.89 0.01 260);
+  --input: oklch(0.89 0.01 260);
+  --ring: oklch(0.28 0.08 260);
+  --chart-1: oklch(0.28 0.08 260);
+  --chart-2: oklch(0.55 0.18 264);
+  --chart-3: oklch(0.79 0.16 80);
+  --chart-4: oklch(0.55 0.17 145);
+  --chart-5: oklch(0.58 0.22 25);
+  --sidebar: oklch(0.18 0.06 260);
+  --sidebar-foreground: oklch(0.95 0.01 260);
+  --sidebar-primary: oklch(0.79 0.16 80);
+  --sidebar-primary-foreground: oklch(0.15 0.02 260);
+  --sidebar-accent: oklch(0.28 0.08 260);
+  --sidebar-accent-foreground: oklch(0.95 0.01 260);
+  --sidebar-border: oklch(0.30 0.06 260);
+  --sidebar-ring: oklch(0.55 0.18 264);
 }
 
 .dark {
-  --background: oklch(0.13 0.02 155);
-  --foreground: oklch(0.95 0.01 120);
-  --card: oklch(0.18 0.03 155);
-  --card-foreground: oklch(0.95 0.01 120);
-  --popover: oklch(0.18 0.03 155);
-  --popover-foreground: oklch(0.95 0.01 120);
-  --primary: oklch(0.60 0.10 155);
-  --primary-foreground: oklch(0.98 0.005 120);
-  --secondary: oklch(0.25 0.04 155);
-  --secondary-foreground: oklch(0.95 0.01 120);
-  --muted: oklch(0.22 0.03 155);
-  --muted-foreground: oklch(0.65 0.03 130);
-  --accent: oklch(0.77 0.15 75);
-  --accent-foreground: oklch(0.20 0.04 75);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.30 0.04 155);
-  --input: oklch(0.30 0.04 155);
-  --ring: oklch(0.60 0.10 155);
-  --chart-1: oklch(0.60 0.10 155);
-  --chart-2: oklch(0.77 0.15 75);
-  --chart-3: oklch(0.50 0.08 160);
-  --chart-4: oklch(0.65 0.18 55);
-  --chart-5: oklch(0.55 0.10 200);
-  --sidebar: oklch(0.16 0.03 155);
-  --sidebar-foreground: oklch(0.95 0.01 120);
-  --sidebar-primary: oklch(0.77 0.15 75);
-  --sidebar-primary-foreground: oklch(0.20 0.04 75);
-  --sidebar-accent: oklch(0.25 0.04 155);
-  --sidebar-accent-foreground: oklch(0.95 0.01 120);
-  --sidebar-border: oklch(0.35 0.05 155);
-  --sidebar-ring: oklch(0.77 0.15 75);
+  --background: oklch(0.13 0.02 260);
+  --foreground: oklch(0.95 0.01 260);
+  --card: oklch(0.18 0.03 260);
+  --card-foreground: oklch(0.95 0.01 260);
+  --popover: oklch(0.18 0.03 260);
+  --popover-foreground: oklch(0.95 0.01 260);
+  --primary: oklch(0.60 0.14 264);
+  --primary-foreground: oklch(0.98 0.005 264);
+  --secondary: oklch(0.35 0.10 264);
+  --secondary-foreground: oklch(0.95 0.01 264);
+  --muted: oklch(0.22 0.03 260);
+  --muted-foreground: oklch(0.65 0.03 260);
+  --accent: oklch(0.79 0.16 80);
+  --accent-foreground: oklch(0.15 0.02 260);
+  --destructive: oklch(0.70 0.19 25);
+  --border: oklch(0.30 0.04 260);
+  --input: oklch(0.30 0.04 260);
+  --ring: oklch(0.60 0.14 264);
+  --chart-1: oklch(0.60 0.14 264);
+  --chart-2: oklch(0.79 0.16 80);
+  --chart-3: oklch(0.55 0.17 145);
+  --chart-4: oklch(0.65 0.12 200);
+  --chart-5: oklch(0.70 0.19 25);
+  --sidebar: oklch(0.14 0.04 260);
+  --sidebar-foreground: oklch(0.95 0.01 260);
+  --sidebar-primary: oklch(0.79 0.16 80);
+  --sidebar-primary-foreground: oklch(0.15 0.02 260);
+  --sidebar-accent: oklch(0.28 0.08 260);
+  --sidebar-accent-foreground: oklch(0.95 0.01 260);
+  --sidebar-border: oklch(0.30 0.05 260);
+  --sidebar-ring: oklch(0.60 0.14 264);
 }
 
 @layer base {
@@ -222,7 +223,7 @@
 }
 
 /* ========================================
-   FOCUS-VISIBLE STYLES — Green Ring
+   FOCUS-VISIBLE STYLES — Blue Ring
    ======================================== */
 
 input:focus-visible,
@@ -230,7 +231,7 @@ textarea:focus-visible,
 select:focus-visible,
 [role="combobox"]:focus-visible,
 [role="switch"]:focus-visible {
-  outline: 2px solid oklch(0.45 0.10 155);
+  outline: 2px solid oklch(0.45 0.10 260);
   outline-offset: 2px;
   transition: outline-color 0.2s ease, outline-offset 0.2s ease;
 }
@@ -241,7 +242,7 @@ a:focus-visible,
 [role="tab"]:focus-visible,
 [role="menuitem"]:focus-visible,
 [role="option"]:focus-visible {
-  outline: 2px solid oklch(0.45 0.10 155);
+  outline: 2px solid oklch(0.45 0.10 260);
   outline-offset: 2px;
   transition: outline-color 0.2s ease, outline-offset 0.2s ease;
 }
@@ -251,7 +252,7 @@ a:focus-visible,
 .dark select:focus-visible,
 .dark button:focus-visible,
 .dark a:focus-visible {
-  outline-color: oklch(0.65 0.10 155);
+  outline-color: oklch(0.65 0.10 260);
 }
 
 /* ========================================
@@ -327,14 +328,14 @@ a:focus-visible,
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, transparent 25%, oklch(0.7 0.02 155 / 0.08) 50%, transparent 75%);
+  background: linear-gradient(90deg, transparent 25%, oklch(0.7 0.02 260 / 0.08) 50%, transparent 75%);
   background-size: 200% 100%;
   animation: shimmer-loading 1.5s ease-in-out infinite;
   border-radius: 0.375rem;
 }
 
 .dark .skeleton-shimmer {
-  background: linear-gradient(90deg, transparent 25%, oklch(0.5 0.03 155 / 0.12) 50%, transparent 75%);
+  background: linear-gradient(90deg, transparent 25%, oklch(0.5 0.03 260 / 0.12) 50%, transparent 75%);
   background-size: 200% 100%;
 }
 
@@ -343,7 +344,7 @@ a:focus-visible,
    ======================================== */
 
 .text-gradient {
-  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.77 0.15 75));
+  background: linear-gradient(135deg, oklch(0.28 0.08 260), oklch(0.55 0.18 264));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -387,7 +388,7 @@ a:focus-visible,
   inset: -2px;
   border-radius: inherit;
   z-index: -1;
-  background: linear-gradient(90deg, oklch(0.27 0.065 155), oklch(0.77 0.15 75), oklch(0.45 0.12 160), oklch(0.27 0.065 155));
+  background: linear-gradient(90deg, oklch(0.28 0.08 260), oklch(0.55 0.18 264), oklch(0.28 0.08 260), oklch(0.28 0.08 260));
   background-size: 300% 100%;
   animation: shimmerBorder 4s ease infinite;
 }
@@ -460,13 +461,13 @@ a:focus-visible,
   border-radius: 8px;
   background: oklch(0.55 0.17 145 / 0.1);
   border: 1px solid oklch(0.55 0.17 145 / 0.2);
-  color: oklch(0.45 0.12 155);
+  color: oklch(0.28 0.08 260);
   flex-shrink: 0;
 }
 
 .dark .section-icon-badge {
-  background: oklch(0.65 0.15 145 / 0.12);
-  border-color: oklch(0.65 0.15 145 / 0.2);
+  background: oklch(0.55 0.16 264 / 0.12);
+  border-color: oklch(0.55 0.16 264 / 0.2);
   color: oklch(0.70 0.15 145);
 }
 
@@ -494,8 +495,8 @@ a:focus-visible,
 }
 
 .mobile-report-card-dark {
-  background: oklch(0.22 0.03 155);
-  border-color: oklch(0.35 0.04 155);
+  background: oklch(0.18 0.03 260);
+  border-color: oklch(0.28 0.04 260);
 }
 
 /* ========================================
@@ -558,11 +559,11 @@ a:focus-visible,
 [data-sonner-toaster] [data-sonner-toast] {
   border-radius: 0.75rem;
   box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.06);
-  border: 1px solid oklch(0.89 0.02 140);
+  border: 1px solid oklch(0.89 0.01 260);
 }
 
 .dark [data-sonner-toaster] [data-sonner-toast] {
-  border: 1px solid oklch(0.35 0.04 155);
+  border: 1px solid oklch(0.28 0.04 260);
   box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.35), 0 8px 10px -6px rgb(0 0 0 / 0.25);
 }
 
@@ -584,13 +585,13 @@ a:focus-visible,
   position: absolute;
   inset: -4px;
   border-radius: 9999px;
-  border: 2px dashed oklch(0.55 0.08 155 / 0.35);
+  border: 2px dashed oklch(0.45 0.10 260 / 0.35);
   animation: dashRotate 8s linear infinite;
   pointer-events: none;
 }
 
 .dark .empty-state-ring::before {
-  border-color: oklch(0.45 0.08 155 / 0.4);
+  border-color: oklch(0.35 0.08 260 / 0.4);
 }
 
 /* ========================================
@@ -607,7 +608,7 @@ textarea:focus-within {
 
 .dark input:focus,
 .dark textarea:focus {
-  border-left-color: oklch(0.65 0.15 145);
+  border-left-color: oklch(0.55 0.16 264);
 }
 
 /* ========================================
@@ -666,14 +667,14 @@ textarea:focus-within {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(90deg, transparent 20%, oklch(0.95 0.02 155 / 0.3) 50%, transparent 80%);
+  background: linear-gradient(90deg, transparent 20%, oklch(0.95 0.02 260 / 0.3) 50%, transparent 80%);
   animation: successShimmer 1.5s ease-in-out 0.3s both;
   pointer-events: none;
   border-radius: inherit;
 }
 
 .dark .success-shimmer::after {
-  background: linear-gradient(90deg, transparent 20%, oklch(0.40 0.06 155 / 0.2) 50%, transparent 80%);
+  background: linear-gradient(90deg, transparent 20%, oklch(0.30 0.06 260 / 0.2) 50%, transparent 80%);
 }
 
 /* ========================================
@@ -695,12 +696,12 @@ textarea:focus-within {
   position: relative;
   padding: 3px;
   border-radius: 9999px;
-  background: conic-gradient(from var(--gradient-angle), oklch(0.55 0.17 145), oklch(0.77 0.15 75), oklch(0.55 0.10 200), oklch(0.65 0.18 55), oklch(0.55 0.17 145));
+  background: conic-gradient(from var(--gradient-angle), oklch(0.55 0.17 145), oklch(0.55 0.18 264), oklch(0.55 0.10 200), oklch(0.65 0.18 55), oklch(0.55 0.17 145));
   animation: rotateGradient 4s linear infinite;
 }
 
 .dark .avatar-rotating-border {
-  background: conic-gradient(from var(--gradient-angle), oklch(0.65 0.15 145), oklch(0.77 0.15 75), oklch(0.55 0.10 200), oklch(0.65 0.18 55), oklch(0.65 0.15 145));
+  background: conic-gradient(from var(--gradient-angle), oklch(0.55 0.16 264), oklch(0.55 0.18 264), oklch(0.55 0.10 200), oklch(0.65 0.18 55), oklch(0.55 0.16 264));
 }
 
 .avatar-rotating-border > * {
@@ -744,15 +745,15 @@ textarea:focus-within {
 }
 
 .table-row-hover-amber:hover {
-  border-left-color: oklch(0.77 0.15 75);
+  border-left-color: oklch(0.55 0.18 264);
 }
 
 .dark .table-row-hover-green:hover {
-  border-left-color: oklch(0.65 0.15 145);
+  border-left-color: oklch(0.55 0.16 264);
 }
 
 .dark .table-row-hover-amber:hover {
-  border-left-color: oklch(0.80 0.15 75);
+  border-left-color: oklch(0.65 0.18 264);
 }
 
 /* ========================================
@@ -778,8 +779,8 @@ textarea:focus-within {
 }
 
 @keyframes dotPulseDark {
-  0%, 100% { box-shadow: 0 0 0 0 oklch(0.65 0.15 145 / 0.4); }
-  50% { box-shadow: 0 0 0 4px oklch(0.65 0.15 145 / 0); }
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.55 0.16 264 / 0.4); }
+  50% { box-shadow: 0 0 0 4px oklch(0.55 0.16 264 / 0); }
 }
 
 .checklist-dot-checked {
@@ -792,7 +793,7 @@ textarea:focus-within {
 }
 
 .dark .checklist-dot-checked {
-  background: oklch(0.65 0.15 145);
+  background: oklch(0.55 0.16 264);
   animation-name: dotPulseDark;
 }
 
@@ -800,12 +801,12 @@ textarea:focus-within {
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: oklch(0.70 0.02 155);
+  background: oklch(0.70 0.02 260);
   flex-shrink: 0;
 }
 
 .dark .checklist-dot-unchecked {
-  background: oklch(0.45 0.03 155);
+  background: oklch(0.35 0.04 260);
 }
 
 /* ========================================
@@ -829,7 +830,7 @@ textarea:focus-within {
 }
 
 .dark .chart-fade-overlay::after {
-  background: linear-gradient(to bottom, transparent, oklch(0.18 0.03 155 / 0.6));
+  background: linear-gradient(to bottom, transparent, oklch(0.15 0.03 260 / 0.6));
 }
 
 /* ========================================
@@ -877,21 +878,21 @@ textarea:focus-within {
    ======================================== */
 
 .heading-gradient {
-  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.50 0.12 180));
+  background: linear-gradient(135deg, oklch(0.28 0.08 260), oklch(0.35 0.10 264));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .dark .heading-gradient {
-  background: linear-gradient(135deg, oklch(0.65 0.15 145), oklch(0.65 0.12 195));
+  background: linear-gradient(135deg, oklch(0.55 0.16 264), oklch(0.65 0.12 195));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 /* ========================================
-   TASK 3: FORM FIELD FOCUS — Glowing green border
+   TASK 3: FORM FIELD FOCUS — Glowing blue border
    ======================================== */
 
 .form-field-focus {
@@ -905,8 +906,8 @@ textarea:focus-within {
 }
 
 .dark .form-field-focus:focus {
-  border-color: oklch(0.65 0.15 145);
-  box-shadow: 0 0 0 3px oklch(0.65 0.15 145 / 0.15), 0 0 12px oklch(0.65 0.15 145 / 0.1);
+  border-color: oklch(0.55 0.16 264);
+  box-shadow: 0 0 0 3px oklch(0.55 0.16 264 / 0.15), 0 0 12px oklch(0.55 0.16 264 / 0.1);
 }
 
 /* Form select trigger variant */
@@ -924,8 +925,8 @@ textarea:focus-within {
 
 .dark .form-field-focus [role="combobox"]:focus,
 .dark .form-field-select-focus:focus-within {
-  border-color: oklch(0.65 0.15 145) !important;
-  box-shadow: 0 0 0 3px oklch(0.65 0.15 145 / 0.15), 0 0 12px oklch(0.65 0.15 145 / 0.1) !important;
+  border-color: oklch(0.55 0.16 264) !important;
+  box-shadow: 0 0 0 3px oklch(0.55 0.16 264 / 0.15), 0 0 12px oklch(0.55 0.16 264 / 0.1) !important;
 }
 
 /* ========================================
@@ -934,12 +935,12 @@ textarea:focus-within {
 
 .form-divider-enhanced {
   height: 1px;
-  background: linear-gradient(90deg, transparent, oklch(0.55 0.08 155 / 0.2) 20%, oklch(0.55 0.08 155 / 0.2) 80%, transparent);
+  background: linear-gradient(90deg, transparent, oklch(0.45 0.10 260 / 0.2) 20%, oklch(0.45 0.10 260 / 0.2) 80%, transparent);
   margin: 0.75rem 0;
 }
 
 .dark .form-divider-enhanced {
-  background: linear-gradient(90deg, transparent, oklch(0.45 0.08 155 / 0.25) 20%, oklch(0.45 0.08 155 / 0.25) 80%, transparent);
+  background: linear-gradient(90deg, transparent, oklch(0.35 0.08 260 / 0.25) 20%, oklch(0.35 0.08 260 / 0.25) 80%, transparent);
 }
 
 /* ========================================
@@ -950,7 +951,7 @@ textarea:focus-within {
   border-radius: 0.75rem;
   overflow: hidden;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
-  border: 1px solid oklch(0.89 0.02 140);
+  border: 1px solid oklch(0.89 0.01 260);
   max-height: 480px;
   overflow-y: auto;
   scroll-behavior: smooth;
@@ -958,7 +959,7 @@ textarea:focus-within {
 
 .dark .table-modern {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
-  border-color: oklch(0.35 0.04 155);
+  border-color: oklch(0.28 0.04 260);
 }
 
 .table-modern thead {
@@ -972,7 +973,7 @@ textarea:focus-within {
 }
 
 .dark .table-modern thead tr {
-  background: oklch(0.45 0.10 155 / 0.15);
+  background: oklch(0.45 0.10 260 / 0.15);
 }
 
 .table-modern thead th {
@@ -980,14 +981,14 @@ textarea:focus-within {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: oklch(0.35 0.06 155);
+  color: oklch(0.28 0.06 260);
   padding: 0.75rem 1rem;
-  border-bottom: 2px solid oklch(0.55 0.08 155 / 0.15);
+  border-bottom: 2px solid oklch(0.45 0.10 260 / 0.15);
 }
 
 .dark .table-modern thead th {
-  color: oklch(0.75 0.08 155);
-  border-bottom-color: oklch(0.45 0.08 155 / 0.2);
+  color: oklch(0.65 0.10 264);
+  border-bottom-color: oklch(0.35 0.08 260 / 0.2);
 }
 
 .table-modern tbody td {
@@ -996,7 +997,7 @@ textarea:focus-within {
 }
 
 .dark .table-modern tbody td {
-  border-bottom-color: oklch(0.30 0.04 155 / 0.6);
+  border-bottom-color: oklch(0.22 0.04 260 / 0.6);
 }
 
 .table-modern tbody tr:last-child td {
@@ -1015,25 +1016,25 @@ textarea:focus-within {
 }
 
 .dark .table-modern::-webkit-scrollbar-track {
-  border-left-color: oklch(0.30 0.04 155 / 0.4);
+  border-left-color: oklch(0.22 0.04 260 / 0.4);
 }
 
 .table-modern::-webkit-scrollbar-thumb {
-  background: oklch(0.55 0.08 155 / 0.4);
+  background: oklch(0.45 0.10 260 / 0.4);
   border-radius: 9999px;
   transition: background 0.2s ease, width 0.2s ease;
 }
 
 .table-modern::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.45 0.10 155 / 0.7);
+  background: oklch(0.45 0.10 260 / 0.7);
 }
 
 .dark .table-modern::-webkit-scrollbar-thumb {
-  background: oklch(0.45 0.08 155 / 0.5);
+  background: oklch(0.35 0.08 260 / 0.5);
 }
 
 .dark .table-modern::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.55 0.10 155 / 0.8);
+  background: oklch(0.45 0.10 260 / 0.8);
 }
 
 /* ========================================
@@ -1041,7 +1042,7 @@ textarea:focus-within {
    ======================================== */
 
 .btn-gradient {
-  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.50 0.12 180));
+  background: linear-gradient(135deg, oklch(0.28 0.08 260), oklch(0.35 0.10 264));
   color: oklch(0.98 0.005 120);
   border: none;
   transition: all 0.3s ease-out;
@@ -1050,14 +1051,14 @@ textarea:focus-within {
 }
 
 .btn-gradient:hover {
-  background: linear-gradient(135deg, oklch(0.40 0.12 155), oklch(0.45 0.12 180));
-  box-shadow: 0 4px 14px oklch(0.45 0.12 155 / 0.35);
+  background: linear-gradient(135deg, oklch(0.30 0.10 264), oklch(0.45 0.12 180));
+  box-shadow: 0 4px 14px oklch(0.28 0.08 260 / 0.35);
   transform: translateY(-1px);
 }
 
 .btn-gradient:active {
   transform: translateY(0) scale(0.98);
-  box-shadow: 0 2px 8px oklch(0.45 0.12 155 / 0.25);
+  box-shadow: 0 2px 8px oklch(0.28 0.08 260 / 0.25);
 }
 
 .btn-gradient:disabled {
@@ -1078,22 +1079,22 @@ textarea:focus-within {
 }
 
 .btn-icon-hover:hover {
-  background: oklch(0.55 0.08 155 / 0.1);
-  box-shadow: 0 0 0 4px oklch(0.55 0.08 155 / 0.06);
+  background: oklch(0.45 0.10 260 / 0.1);
+  box-shadow: 0 0 0 4px oklch(0.45 0.10 260 / 0.06);
 }
 
 .btn-icon-hover:active {
   transform: scale(0.92);
-  background: oklch(0.55 0.08 155 / 0.15);
+  background: oklch(0.45 0.10 260 / 0.15);
 }
 
 .dark .btn-icon-hover:hover {
-  background: oklch(0.65 0.10 155 / 0.12);
-  box-shadow: 0 0 0 4px oklch(0.65 0.10 155 / 0.08);
+  background: oklch(0.65 0.10 260 / 0.12);
+  box-shadow: 0 0 0 4px oklch(0.65 0.10 260 / 0.08);
 }
 
 .dark .btn-icon-hover:active {
-  background: oklch(0.65 0.10 155 / 0.18);
+  background: oklch(0.65 0.10 260 / 0.18);
 }
 
 /* ========================================
@@ -1114,7 +1115,7 @@ textarea:focus-within {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: oklch(0.55 0.08 155 / 0.35);
+  background: oklch(0.45 0.10 260 / 0.35);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
@@ -1122,8 +1123,8 @@ textarea:focus-within {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.45 0.10 155 / 0.6);
-  border-color: oklch(0.45 0.10 155 / 0.08);
+  background: oklch(0.45 0.10 260 / 0.6);
+  border-color: oklch(0.45 0.10 260 / 0.08);
   border-width: 1px;
   background-clip: border-box;
 }
@@ -1134,18 +1135,18 @@ textarea:focus-within {
 
 /* Dark mode scrollbars */
 .dark ::-webkit-scrollbar-track {
-  border-color: oklch(0.30 0.04 155 / 0.3);
+  border-color: oklch(0.22 0.04 260 / 0.3);
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: oklch(0.45 0.08 155 / 0.4);
+  background: oklch(0.35 0.08 260 / 0.4);
   border-color: transparent;
   background-clip: content-box;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.55 0.10 155 / 0.7);
-  border-color: oklch(0.55 0.10 155 / 0.08);
+  background: oklch(0.45 0.10 260 / 0.7);
+  border-color: oklch(0.45 0.10 260 / 0.08);
   border-width: 1px;
   background-clip: border-box;
 }
@@ -1153,11 +1154,11 @@ textarea:focus-within {
 /* Firefox */
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.55 0.08 155 / 0.35) transparent;
+  scrollbar-color: oklch(0.45 0.10 260 / 0.35) transparent;
 }
 
 .dark * {
-  scrollbar-color: oklch(0.45 0.08 155 / 0.4) transparent;
+  scrollbar-color: oklch(0.35 0.08 260 / 0.4) transparent;
 }
 
 /* ========================================
@@ -1176,9 +1177,9 @@ textarea:focus-within {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    oklch(0.95 0.01 155 / 0.4) 40%,
-    oklch(0.95 0.01 155 / 0.6) 50%,
-    oklch(0.95 0.01 155 / 0.4) 60%,
+    oklch(0.95 0.01 260 / 0.4) 40%,
+    oklch(0.95 0.01 260 / 0.6) 50%,
+    oklch(0.95 0.01 260 / 0.4) 60%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -1190,9 +1191,9 @@ textarea:focus-within {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    oklch(0.45 0.05 155 / 0.2) 40%,
-    oklch(0.45 0.05 155 / 0.35) 50%,
-    oklch(0.45 0.05 155 / 0.2) 60%,
+    oklch(0.35 0.06 260 / 0.2) 40%,
+    oklch(0.35 0.06 260 / 0.35) 50%,
+    oklch(0.35 0.06 260 / 0.2) 60%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -1304,8 +1305,8 @@ textarea:focus-within {
   background: conic-gradient(
     from var(--border-angle),
     oklch(0.55 0.17 145),
-    oklch(0.77 0.15 75),
-    oklch(0.50 0.12 180),
+    oklch(0.55 0.18 264),
+    oklch(0.35 0.10 264),
     oklch(0.55 0.17 145)
   );
   opacity: 0;
@@ -1320,22 +1321,22 @@ textarea:focus-within {
 
 .card-animated-border:focus-within,
 .card-animated-border:hover {
-  box-shadow: 0 8px 24px oklch(0.45 0.12 155 / 0.15);
+  box-shadow: 0 8px 24px oklch(0.28 0.08 260 / 0.15);
 }
 
 .dark .card-animated-border::before {
   background: conic-gradient(
     from var(--border-angle),
-    oklch(0.65 0.15 145),
-    oklch(0.80 0.15 75),
-    oklch(0.55 0.12 180),
-    oklch(0.65 0.15 145)
+    oklch(0.55 0.16 264),
+    oklch(0.65 0.18 264),
+    oklch(0.45 0.14 264),
+    oklch(0.55 0.16 264)
   );
 }
 
 .dark .card-animated-border:focus-within,
 .dark .card-animated-border:hover {
-  box-shadow: 0 8px 24px oklch(0.55 0.12 155 / 0.2);
+  box-shadow: 0 8px 24px oklch(0.45 0.14 260 / 0.2);
 }
 
 /* ========================================
@@ -1371,9 +1372,9 @@ textarea:focus-within {
    ======================================== */
 
 .tooltip-modern {
-  --tooltip-bg: oklch(0.15 0.02 155);
+  --tooltip-bg: oklch(0.15 0.02 260);
   --tooltip-fg: oklch(0.95 0.01 120);
-  --tooltip-border: oklch(0.35 0.04 155);
+  --tooltip-border: oklch(0.28 0.04 260);
 }
 
 .tooltip-modern [data-radix-tooltip-content] {
@@ -1398,9 +1399,9 @@ textarea:focus-within {
 }
 
 .dark .tooltip-modern {
-  --tooltip-bg: oklch(0.22 0.03 155 / 0.92);
+  --tooltip-bg: oklch(0.18 0.03 260 / 0.92);
   --tooltip-fg: oklch(0.95 0.01 120);
-  --tooltip-border: oklch(0.40 0.05 155);
+  --tooltip-border: oklch(0.30 0.05 260);
 }
 
 .dark .tooltip-modern [data-radix-tooltip-content] {
@@ -1513,21 +1514,21 @@ textarea:focus-within {
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 9999px;
-  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.50 0.12 180));
+  background: linear-gradient(135deg, oklch(0.28 0.08 260), oklch(0.35 0.10 264));
   color: oklch(0.98 0.005 120);
   border: none;
   cursor: pointer;
   box-shadow:
-    0 10px 25px -5px oklch(0.45 0.12 155 / 0.35),
-    0 8px 10px -6px oklch(0.45 0.12 155 / 0.2);
+    0 10px 25px -5px oklch(0.28 0.08 260 / 0.35),
+    0 8px 10px -6px oklch(0.28 0.08 260 / 0.2);
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
 }
 
 .fab-primary:hover {
   transform: scale(1.12);
   box-shadow:
-    0 14px 32px -4px oklch(0.45 0.12 155 / 0.45),
-    0 10px 14px -6px oklch(0.45 0.12 155 / 0.3);
+    0 14px 32px -4px oklch(0.28 0.08 260 / 0.45),
+    0 10px 14px -6px oklch(0.28 0.08 260 / 0.3);
 }
 
 .fab-primary:active {
@@ -1543,15 +1544,15 @@ textarea:focus-within {
 }
 
 .dark .fab-primary {
-  background: linear-gradient(135deg, oklch(0.55 0.14 155), oklch(0.55 0.12 180));
+  background: linear-gradient(135deg, oklch(0.45 0.14 260), oklch(0.45 0.14 264));
   box-shadow:
-    0 10px 25px -5px oklch(0.55 0.12 155 / 0.3),
+    0 10px 25px -5px oklch(0.45 0.14 260 / 0.3),
     0 8px 10px -6px rgb(0 0 0 / 0.3);
 }
 
 .dark .fab-primary:hover {
   box-shadow:
-    0 14px 32px -4px oklch(0.55 0.12 155 / 0.4),
+    0 14px 32px -4px oklch(0.45 0.14 260 / 0.4),
     0 10px 14px -6px rgb(0 0 0 / 0.4);
 }
 
@@ -1577,9 +1578,9 @@ textarea:focus-within {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    oklch(0.65 0.15 145 / 0.08) 30%,
-    oklch(0.65 0.15 145 / 0.16) 50%,
-    oklch(0.65 0.15 145 / 0.08) 70%,
+    oklch(0.55 0.16 264 / 0.08) 30%,
+    oklch(0.55 0.16 264 / 0.16) 50%,
+    oklch(0.55 0.16 264 / 0.08) 70%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -1606,7 +1607,7 @@ textarea:focus-within {
 }
 
 .dark .card-header-accent::after {
-  background: linear-gradient(90deg, oklch(0.65 0.15 145), oklch(0.65 0.15 145 / 0));
+  background: linear-gradient(90deg, oklch(0.55 0.16 264), oklch(0.55 0.16 264 / 0));
 }
 
 /* ========================================
@@ -1641,7 +1642,7 @@ textarea:focus-within {
   background: conic-gradient(
     from var(--login-glow-angle),
     oklch(0.55 0.17 145),
-    oklch(0.77 0.15 75),
+    oklch(0.55 0.18 264),
     oklch(0.45 0.12 180),
     oklch(0.55 0.10 200),
     oklch(0.55 0.17 145)
@@ -1654,11 +1655,11 @@ textarea:focus-within {
 .dark .login-card-glow::before {
   background: conic-gradient(
     from var(--login-glow-angle),
-    oklch(0.65 0.15 145),
-    oklch(0.80 0.15 75),
-    oklch(0.55 0.12 180),
+    oklch(0.55 0.16 264),
+    oklch(0.65 0.18 264),
+    oklch(0.45 0.14 264),
     oklch(0.60 0.10 200),
-    oklch(0.65 0.15 145)
+    oklch(0.55 0.16 264)
   );
   opacity: 0.5;
 }
@@ -1706,9 +1707,9 @@ textarea:focus-within {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    oklch(0.80 0.05 155 / 0.08) 40%,
-    oklch(0.80 0.05 155 / 0.2) 50%,
-    oklch(0.80 0.05 155 / 0.08) 60%,
+    oklch(0.75 0.05 260 / 0.08) 40%,
+    oklch(0.75 0.05 260 / 0.2) 50%,
+    oklch(0.75 0.05 260 / 0.08) 60%,
     transparent 100%
   );
 }
@@ -1728,7 +1729,7 @@ textarea:focus-within {
 }
 
 .dark .sidebar-nav-hover:hover {
-  background: linear-gradient(90deg, oklch(0.65 0.15 145 / 0.1), transparent);
+  background: linear-gradient(90deg, oklch(0.55 0.16 264 / 0.1), transparent);
 }
 
 /* ========================================
@@ -1818,20 +1819,20 @@ textarea:focus-within {
 
 /* ========================================
    ROUND 13 — TASK 8: ENHANCED FOCUS RING
-   Smooth 2px oklch green ring at 20% opacity,
+   Smooth 2px oklch blue ring at 20% opacity,
    200ms transition on all interactive elements
    ======================================== */
 
 *:focus-visible {
-  outline: 2px solid oklch(0.45 0.10 155 / 0.2);
+  outline: 2px solid oklch(0.45 0.10 260 / 0.2);
   outline-offset: 2px;
   transition: outline-color 200ms ease, outline-offset 200ms ease, box-shadow 200ms ease;
-  box-shadow: 0 0 0 2px oklch(0.45 0.10 155 / 0.08);
+  box-shadow: 0 0 0 2px oklch(0.45 0.10 260 / 0.08);
 }
 
 .dark *:focus-visible {
-  outline-color: oklch(0.65 0.10 155 / 0.3);
-  box-shadow: 0 0 0 2px oklch(0.65 0.10 155 / 0.1);
+  outline-color: oklch(0.65 0.10 260 / 0.3);
+  box-shadow: 0 0 0 2px oklch(0.65 0.10 260 / 0.1);
 }
 
 /* ========================================
@@ -1850,11 +1851,11 @@ textarea:focus-within {
   right: 0;
   height: 3px;
   border-radius: 0.625rem 0.625rem 0 0;
-  background: linear-gradient(90deg, oklch(0.45 0.12 155), oklch(0.77 0.15 75), oklch(0.50 0.12 180));
+  background: linear-gradient(90deg, oklch(0.28 0.08 260), oklch(0.55 0.18 264), oklch(0.35 0.10 264));
 }
 
 .dark .dialog-header-gradient::before {
-  background: linear-gradient(90deg, oklch(0.55 0.12 155), oklch(0.77 0.15 75), oklch(0.55 0.12 180));
+  background: linear-gradient(90deg, oklch(0.45 0.14 260), oklch(0.55 0.18 264), oklch(0.45 0.14 264));
 }
 
 /* ========================================
@@ -1900,18 +1901,18 @@ textarea:focus-within {
 }
 
 .dark .step-connector-line {
-  background: oklch(0.30 0.04 155);
+  background: oklch(0.22 0.04 260);
 }
 
 .step-connector-fill {
   height: 100%;
-  background: linear-gradient(90deg, oklch(0.45 0.12 155), oklch(0.60 0.12 180));
+  background: linear-gradient(90deg, oklch(0.28 0.08 260), oklch(0.50 0.16 264));
   border-radius: 9999px;
   transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .dark .step-connector-fill {
-  background: linear-gradient(90deg, oklch(0.55 0.12 155), oklch(0.65 0.12 180));
+  background: linear-gradient(90deg, oklch(0.45 0.14 260), oklch(0.65 0.12 180));
 }
 
 /* ========================================
@@ -1928,14 +1929,14 @@ textarea:focus-within {
   font-size: 0.6875rem;
   font-weight: 700;
   flex-shrink: 0;
-  background: linear-gradient(135deg, oklch(0.45 0.12 155), oklch(0.55 0.14 165));
+  background: linear-gradient(135deg, oklch(0.28 0.08 260), oklch(0.45 0.14 264));
   color: oklch(0.98 0.005 120);
-  border: 1.5px solid oklch(0.55 0.12 155 / 0.2);
+  border: 1.5px solid oklch(0.45 0.14 260 / 0.2);
 }
 
 .dark .avatar-initials-sm {
-  background: linear-gradient(135deg, oklch(0.50 0.12 155), oklch(0.60 0.12 165));
-  border-color: oklch(0.60 0.12 155 / 0.3);
+  background: linear-gradient(135deg, oklch(0.40 0.12 264), oklch(0.50 0.14 264));
+  border-color: oklch(0.50 0.14 264 / 0.3);
 }
 
 /* ========================================
@@ -1947,15 +1948,15 @@ textarea:focus-within {
 }
 
 .dark .stat-card-value-good {
-  background: linear-gradient(135deg, oklch(0.65 0.15 145 / 0.1), oklch(0.65 0.15 145 / 0.03));
+  background: linear-gradient(135deg, oklch(0.55 0.16 264 / 0.1), oklch(0.55 0.16 264 / 0.03));
 }
 
 .stat-card-value-concern {
-  background: linear-gradient(135deg, oklch(0.77 0.15 75 / 0.08), oklch(0.77 0.15 75 / 0.02));
+  background: linear-gradient(135deg, oklch(0.55 0.18 264 / 0.08), oklch(0.55 0.18 264 / 0.02));
 }
 
 .dark .stat-card-value-concern {
-  background: linear-gradient(135deg, oklch(0.77 0.15 75 / 0.12), oklch(0.77 0.15 75 / 0.04));
+  background: linear-gradient(135deg, oklch(0.55 0.18 264 / 0.12), oklch(0.55 0.18 264 / 0.04));
 }
 
 /* ========================================
@@ -2035,10 +2036,10 @@ textarea:focus-within {
   height: 2px;
   background: linear-gradient(90deg,
     transparent 0%,
-    oklch(0.45 0.12 155 / 0.3) 15%,
-    oklch(0.55 0.15 145 / 0.5) 40%,
-    oklch(0.77 0.15 75 / 0.4) 60%,
-    oklch(0.45 0.12 155 / 0.3) 85%,
+    oklch(0.28 0.08 260 / 0.3) 15%,
+    oklch(0.45 0.14 260 / 0.5) 40%,
+    oklch(0.55 0.18 264 / 0.4) 60%,
+    oklch(0.28 0.08 260 / 0.3) 85%,
     transparent 100%
   );
 }
@@ -2046,10 +2047,10 @@ textarea:focus-within {
 .dark .footer-gradient-border::before {
   background: linear-gradient(90deg,
     transparent 0%,
-    oklch(0.55 0.12 155 / 0.4) 15%,
-    oklch(0.65 0.15 145 / 0.5) 40%,
-    oklch(0.77 0.15 75 / 0.4) 60%,
-    oklch(0.55 0.12 155 / 0.4) 85%,
+    oklch(0.45 0.14 260 / 0.4) 15%,
+    oklch(0.55 0.16 264 / 0.5) 40%,
+    oklch(0.55 0.18 264 / 0.4) 60%,
+    oklch(0.45 0.14 260 / 0.4) 85%,
     transparent 100%
   );
 }
@@ -2101,10 +2102,10 @@ textarea:focus-within {
 
 @keyframes badgeGlowPulseWarning {
   0%, 100% {
-    box-shadow: 0 0 4px oklch(0.77 0.15 75 / 0.3);
+    box-shadow: 0 0 4px oklch(0.55 0.18 264 / 0.3);
   }
   50% {
-    box-shadow: 0 0 10px oklch(0.77 0.15 75 / 0.5);
+    box-shadow: 0 0 10px oklch(0.55 0.18 264 / 0.5);
   }
 }
 
@@ -2129,7 +2130,7 @@ textarea:focus-within {
 }
 
 .dark .section-divider-gradient {
-  background: linear-gradient(90deg, oklch(0.65 0.15 145 / 0.5), oklch(0.65 0.15 145 / 0.1), transparent);
+  background: linear-gradient(90deg, oklch(0.55 0.16 264 / 0.5), oklch(0.55 0.16 264 / 0.1), transparent);
 }
 
 /* ========================================
@@ -2160,11 +2161,11 @@ textarea:focus-within {
 }
 
 .dark .nav-item-active-indicator::before {
-  background: oklch(0.65 0.15 145);
+  background: oklch(0.55 0.16 264);
 }
 
 /* ========================================
-   STYLING: Login card glass + green border-top
+   STYLING: Login card glass + blue border-top
    ======================================== */
 
 .login-card-enhanced {
@@ -2181,12 +2182,12 @@ textarea:focus-within {
   right: 0;
   height: 4px;
   border-radius: 0.625rem 0.625rem 0 0;
-  background: linear-gradient(90deg, oklch(0.45 0.12 155), oklch(0.55 0.15 145), oklch(0.77 0.15 75));
+  background: linear-gradient(90deg, oklch(0.28 0.08 260), oklch(0.45 0.14 260), oklch(0.55 0.18 264));
   z-index: 2;
 }
 
 .dark .login-card-enhanced::after {
-  background: linear-gradient(90deg, oklch(0.55 0.14 155), oklch(0.65 0.15 145), oklch(0.80 0.15 75));
+  background: linear-gradient(90deg, oklch(0.45 0.14 260), oklch(0.55 0.16 264), oklch(0.65 0.18 264));
 }
 
 /* ========================================
@@ -2231,13 +2232,13 @@ textarea:focus-within {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 0%, oklch(0.95 0.01 155 / 0.4) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, oklch(0.95 0.01 260 / 0.4) 50%, transparent 100%);
   transform: translateX(-100%);
   animation: shimmerSlide 1.5s ease-in-out infinite;
 }
 
 .dark .skeleton-shimmer-enhanced::after {
-  background: linear-gradient(90deg, transparent 0%, oklch(0.45 0.05 155 / 0.25) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, oklch(0.35 0.06 260 / 0.25) 50%, transparent 100%);
 }
 
 /* ========================================
@@ -2252,12 +2253,12 @@ textarea:focus-within {
 
 .table-row-accent:hover {
   border-left-color: #16a34a;
-  background: oklch(0.98 0.005 155 / 0.5);
+  background: oklch(0.98 0.005 260 / 0.5);
 }
 
 .dark .table-row-accent:hover {
-  border-left-color: oklch(0.65 0.15 145);
-  background: oklch(0.22 0.03 155 / 0.5);
+  border-left-color: oklch(0.55 0.16 264);
+  background: oklch(0.18 0.03 260 / 0.5);
 }
 
 /* ========================================
@@ -2315,7 +2316,7 @@ textarea:focus-within {
 
 /* ========================================
    ROUND 18 — STYLE 6: FOCUS RING GREEN
-   Consistent green focus ring for interactive elements
+   Consistent blue focus ring for interactive elements
    ======================================== */
 
 .focus-ring-green:focus-visible {
@@ -2325,5 +2326,5 @@ textarea:focus-within {
 }
 
 .dark .focus-ring-green:focus-visible {
-  outline-color: oklch(0.65 0.15 145);
+  outline-color: oklch(0.55 0.16 264);
 }
