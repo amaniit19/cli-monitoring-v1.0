@@ -67,7 +67,7 @@ import {
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'profile' | 'reminders';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'profile' | 'reminders';
 type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
@@ -3814,6 +3814,7 @@ function CLIDashboard() {
     { id: 'timeline', label: 'Timeline', icon: <Clock className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
+    { id: 'crew-mapping', label: 'Crew Mapping', icon: <UsersRound className="h-4 w-4" /> },
     { id: 'reminders', label: 'Reminders', icon: <Bell className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
   ];
@@ -3826,6 +3827,7 @@ function CLIDashboard() {
     timeline: 'Visual chronological view of all your inspections',
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
+    'crew-mapping': 'View crew mapping across foot plate and ambush reports',
     reminders: 'View reminders received from admin',
     profile: 'Manage your profile information and settings',
   };
@@ -3901,7 +3903,7 @@ function CLIDashboard() {
       }
       // Tab switching with 1-8
       if (e.key >= '1' && e.key <= '9' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'counseling', '5': 'speedometer', '6': 'timeline', '7': 'announcements', '8': 'my-reports', '9': 'reminders' };
+        const tabMap: Record<string, CLITab> = { '1': 'overview', '2': 'foot-plate', '3': 'ambush', '4': 'counseling', '5': 'speedometer', '6': 'timeline', '7': 'announcements', '8': 'my-reports', '9': 'crew-mapping' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -3920,6 +3922,7 @@ function CLIDashboard() {
       case 'timeline': return <TimelineView userId={user?.id || ''} />;
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger><TabsTrigger value="counseling">Counseling</TabsTrigger><TabsTrigger value="speedometer">Speedometer</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent><TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" userId={user?.id} /></TabsContent><TabsContent value="speedometer" className="mt-4"><SpeedometerReportsTable fromDate={undefined} toDate={undefined} /></TabsContent></Tabs></CardContent></Card></div>);
+      case 'crew-mapping': return <CLICrewMappingView userId={user?.id || ''} />;
       case 'reminders': return <RemindersInbox />;
       case 'profile': return <ProfilePage />;
     }
@@ -7368,7 +7371,202 @@ function SpeedometerReportsTable({ isAdmin, fromDate, toDate }: { isAdmin?: bool
   );
 }
 
-// ==================== CREW MAPPING VIEW ====================
+// ==================== CLI CREW MAPPING VIEW ====================
+function CLICrewMappingView({ userId }: { userId: string }) {
+  const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
+  const [amReports, setAmReports] = useState<AmbushReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedCrew, setExpandedCrew] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      footPlateApi.getAll(`userId=${userId}&limit=1000`),
+      ambushApi.getAll(`userId=${userId}&limit=1000`),
+    ]).then(([fpData, amData]) => {
+      setFpReports((fpData as { reports: FootPlateReport[] }).reports || []);
+      setAmReports((amData as { reports: AmbushReport[] }).reports || []);
+    }).catch(() => { toast.error('Failed to load crew data'); })
+    .finally(() => { setLoading(false); });
+  }, [userId]);
+
+  const crewMap = useMemo(() => {
+    const map = new Map<string, { fpReports: FootPlateReport[]; amReports: AmbushReport[] }>();
+    fpReports.forEach((fp) => {
+      const key = fp.crewName?.trim() || 'Unknown Crew';
+      if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
+      map.get(key)!.fpReports.push(fp);
+    });
+    amReports.forEach((am) => {
+      const key = am.crewName?.trim() || 'Unknown Crew';
+      if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
+      map.get(key)!.amReports.push(am);
+    });
+    return map;
+  }, [fpReports, amReports]);
+
+  const crewList = useMemo(() => {
+    let entries = Array.from(crewMap.entries());
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      entries = entries.filter(([name]) => name.toLowerCase().includes(q));
+    }
+    entries.sort((a, b) => (b[1].fpReports.length + b[1].amReports.length) - (a[1].fpReports.length + a[1].amReports.length));
+    return entries;
+  }, [crewMap, searchQuery]);
+
+  const totalCrews = crewList.length;
+  const totalFP = fpReports.length;
+  const totalAM = amReports.length;
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <Card className="card-hover-shadow">
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-primary/10 text-primary"><UsersRound className="h-5 w-5" /></div>
+                Crew Mapping
+              </CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">View how your foot plate and ambush reports are mapped across crews</p>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20"><UsersRound className="h-3 w-3 mr-1" />{totalCrews} Crew{totalCrews !== 1 ? 's' : ''}</Badge>
+              <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"><Train className="h-3 w-3 mr-1" />{totalFP} FP</Badge>
+              <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"><Shield className="h-3 w-3 mr-1" />{totalAM} AM</Badge>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="space-y-3 py-4">
+              <div className="skeleton-shimmer h-10 w-full" />
+              <div className="skeleton-shimmer h-10 w-full" />
+              <div className="skeleton-shimmer h-10 w-full" />
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Search */}
+              <div className="flex items-center gap-3">
+                <div className="relative flex-1 max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Search crew names..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 active:scale-[0.99] transition-transform" />
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {crewList.length} crew{crewList.length !== 1 ? 's' : ''} found
+                </div>
+              </div>
+
+              {/* Crew List */}
+              <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1 custom-scrollbar">
+                {crewList.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="empty-state-ring animate-float w-16 h-16 mx-auto mb-3 rounded-full bg-primary/10 flex items-center justify-center">
+                      <UsersRound className="h-7 w-7 text-primary/30" />
+                    </div>
+                    <p className="font-medium text-muted-foreground">No crew mapping data found</p>
+                    <p className="text-xs text-muted-foreground mt-1">Submit foot plate or ambush reports to see crew mappings here</p>
+                  </div>
+                ) : crewList.map(([crewName, data]) => {
+                  const isExpanded = expandedCrew === crewName;
+                  const totalReports = data.fpReports.length + data.amReports.length;
+                  return (
+                    <div key={crewName} className="border border-border rounded-lg overflow-hidden">
+                      <button
+                        onClick={() => setExpandedCrew(isExpanded ? null : crewName)}
+                        className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors active:bg-muted/40"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                            {crewName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="text-left">
+                            <p className="text-sm font-medium">{crewName}</p>
+                            <p className="text-xs text-muted-foreground">{totalReports} report{totalReports !== 1 ? 's' : ''} combined</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2 text-xs">
+                            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
+                              <Train className="h-3 w-3 mr-1" />FP: {data.fpReports.length}
+                            </Badge>
+                            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800">
+                              <Shield className="h-3 w-3 mr-1" />AM: {data.amReports.length}
+                            </Badge>
+                          </div>
+                          <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                        </div>
+                      </button>
+                      {isExpanded && (
+                        <div className="border-t border-border bg-muted/20 p-3 space-y-3">
+                          {/* Foot Plate Reports */}
+                          {data.fpReports.length > 0 && (
+                            <div>
+                              <p className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5"><Train className="h-3 w-3" />Foot Plate Reports ({data.fpReports.length})</p>
+                              <div className="space-y-1">
+                                {data.fpReports.slice(0, 10).map((fp) => (
+                                  <div key={fp.id} className="flex items-center justify-between px-2 py-1.5 rounded bg-card border border-border text-xs">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="font-medium">{formatDate(fp.reportingTime)}</span>
+                                      <span className="text-muted-foreground">|</span>
+                                      <span>{fp.section}</span>
+                                      <span className="text-muted-foreground">|</span>
+                                      <span>{fp.trainNo}</span>
+                                      <span className="text-muted-foreground">|</span>
+                                      <span>{fp.fromStation} → {fp.toStation}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                                      <Badge variant={fp.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{fp.signalCheck}</Badge>
+                                      <Badge variant="outline" className="text-[10px]">
+                                        <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${fp.dayNight === 'day' ? 'bg-emerald-500' : fp.dayNight === 'night' ? 'bg-sky-500' : 'bg-violet-500'}`} />
+                                        {fp.dayNight}
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                ))}
+                                {data.fpReports.length > 10 && <p className="text-xs text-muted-foreground text-center pt-1">...and {data.fpReports.length - 10} more foot plate reports</p>}
+                              </div>
+                            </div>
+                          )}
+                          {/* Ambush Reports */}
+                          {data.amReports.length > 0 && (
+                            <div>
+                              <p className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5"><Shield className="h-3 w-3" />Ambush Reports ({data.amReports.length})</p>
+                              <div className="space-y-1">
+                                {data.amReports.slice(0, 10).map((am) => {
+                                  const checksDone = [am.cug, am.ba, am.callOut, am.whistlingCheck, am.speedCheck, am.securingLoad, am.shunting, am.automaticSignal, am.unauthorizedPerson, am.rsValveHandling, am.bagPacking, am.runningRoomInspection, am.cvvrs, am.whitelistingCurvature, am.whitelistingLCGate, am.spmAnalysis, am.lobbyInspection].filter(Boolean).length;
+                                  return (
+                                    <div key={am.id} className="flex items-center justify-between px-2 py-1.5 rounded bg-card border border-border text-xs">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="font-medium">{formatDate(am.date)}</span>
+                                        <span className="text-muted-foreground">|</span>
+                                        <span>{checksDone} checks</span>
+                                        {am.overspeed && <span className="text-red-600 font-medium">⚠️ Overspeed</span>}
+                                      </div>
+                                      <Badge variant={am.overspeed ? 'destructive' : 'outline'} className="text-[10px] shrink-0 ml-2">{am.overspeed ? 'Flag' : 'OK'}</Badge>
+                                    </div>
+                                  );
+                                })}
+                                {data.amReports.length > 10 && <p className="text-xs text-muted-foreground text-center pt-1">...and {data.amReports.length - 10} more ambush reports</p>}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+// ==================== CREW MAPPING VIEW (Admin) ====================
 function CrewMappingView() {
   const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
   const [amReports, setAmReports] = useState<AmbushReport[]>([]);

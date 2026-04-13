@@ -1,4 +1,34 @@
 ---
+Task ID: round15-add-cli-crew-mapping
+Agent: Main Orchestrator
+Task: Add Crew Mapping feature to CLI portal
+
+Work Log:
+- Added 'crew-mapping' to CLITab type union
+- Added Crew Mapping nav item with UsersRound icon to CLI sidebar navigation (after My Reports, before Reminders)
+- Added tab description for crew-mapping
+- Updated keyboard shortcut map (key 9 now maps to crew-mapping)
+- Created CLICrewMappingView component scoped to logged-in CLI user's own reports (userId filter)
+- CLICrewMappingView features:
+  - Card with header showing total crew count, FP count, AM count badges
+  - Search bar to filter crew names
+  - Expandable crew rows showing crew initial avatar, name, combined report count
+  - FP/AM badge counts per crew
+  - Expanded view shows up to 10 FP reports (date, section, train no, from→to station, signal check badge, day/night badge)
+  - Expanded view shows up to 10 AM reports (date, checks done count, overspeed flag)
+  - Max-height scrollable list with custom scrollbar
+  - Empty state with helpful message
+  - Motion animation on mount
+- Added crew-mapping case in CLIDashboard renderContent switch
+- ESLint passes with zero errors
+- Dev server compiles and runs correctly
+
+Stage Summary:
+- CLI users can now view Crew Mapping in their portal (shows only their own reports)
+- Admin CrewMappingView remains unchanged (shows all reports across all CLIs)
+- Crew mapping matches FP and AM reports by crewName field
+
+---
 Task ID: round15-fix-user-detail-blank
 Agent: Main Orchestrator
 Task: Fix User Details dialog showing blank data in CLI Users Management
