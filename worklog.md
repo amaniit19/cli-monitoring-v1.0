@@ -1845,3 +1845,32 @@ Stage Summary:
 - Full CRUD API available at /api/crew with JWT authentication and authorization
 - crewApi client utility ready for frontend integration
 - All changes pass lint with zero errors
+---
+Task ID: fix-blank-page-broken-imports
+Agent: Main Orchestrator
+Task: Fix page not rendering (blank) due to broken lucide-react icon imports
+
+Work Log:
+- Investigated "still not visible" issue reported by user for crew member management in CLI portal
+- Verified all code was implemented: CrewMember Prisma model, /api/crew API route, CLICrewMappingView component with Add/Edit/Delete, sidebar navigation entry
+- Verified DB schema in sync with `bun run db:push`
+- Verified API endpoints working (GET returns 200, POST creates crew member)
+- Discovered root cause: `Railway` and `Confetti` icons imported from lucide-react but NOT available in the installed version
+  - These broken imports caused the ENTIRE page.tsx module to fail at load time → completely blank page
+  - Neither icon was actually used in any JSX (dead imports)
+- Fixed by removing broken imports:
+  - Removed `Railway` from line 62 (already had `Train` on line 57)
+  - Removed `Confetti` from line 64 (already had `Sparkles` on line 66)
+- Fixed additional issues:
+  - `successCount` undefined variable in handleBulkStatusUpdate → added `let successCount = 0` declaration
+  - `hq` type mismatch: User interface had `hq: string` but API returns `string | null` → fixed to `hq: string | null`
+  - `theme` possibly undefined in DarkModeToggle → added nullish coalescing `theme ?? 'light'`
+- Verified: lint passes with zero errors
+- Verified: page compiles successfully (GET / 200)
+- Verified: Crew API works (POST creates crew member, GET returns list)
+
+Stage Summary:
+- **Root cause**: Broken `Railway` and `Confetti` imports from lucide-react caused the entire page module to fail at load time, making the entire application blank
+- **Fix**: Removed unused broken imports, fixed 3 additional TypeScript/variable issues
+- **Impact**: The entire application was broken (blank page), not just the crew management feature
+- All crew management features (Add/Edit/Delete crew members, Crew Mapping view) are now accessible in CLI portal

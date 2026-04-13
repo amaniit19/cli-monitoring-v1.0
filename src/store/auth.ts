@@ -7,7 +7,7 @@ interface User {
   employeeId: string;
   phone: string;
   role: string;
-  hq: string;
+  hq: string | null;
   lpList?: string | null;
   alpList?: string | null;
   createdAt?: string;

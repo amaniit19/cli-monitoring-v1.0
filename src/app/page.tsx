@@ -59,9 +59,9 @@ import {
   AlertTriangle, CheckCircle2, XCircle, Eye, EyeOff, ChevronLeft, ChevronRight,
   Activity, Gauge, MapPin, Calendar, Phone, Building2, TrendingUp,
   Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
-  Bell, Edit, Railway, Timer, Trash2 as TrashIcon,
+  Bell, Edit, Timer, Trash2 as TrashIcon,
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
-  Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, Confetti,
+  Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame,
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
@@ -1073,7 +1073,7 @@ function DarkModeToggle() {
   const { theme, setTheme } = useTheme();
   const [resolvedTheme, setResolvedTheme] = useState<string | null>(null);
   useEffect(() => {
-    const tm = setTimeout(() => setResolvedTheme(theme), 0);
+    const tm = setTimeout(() => setResolvedTheme(theme ?? 'light'), 0);
     return () => clearTimeout(tm);
   }, [theme]);
   if (!resolvedTheme) return <div className="w-8 h-8" />;
@@ -2079,6 +2079,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
     if (selectedIds.size === 0) { toast.error('No reports selected'); return; }
     setBulkUpdating(true);
     const api = type === 'footplate' ? footPlateApi : type === 'ambush' ? ambushApi : counselingApi;
+    let successCount = 0;
     for (const id of Array.from(selectedIds)) {
       try {
         await api.updateStatus(id, newStatus);
