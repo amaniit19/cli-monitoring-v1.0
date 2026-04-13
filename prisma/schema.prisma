@@ -27,6 +27,7 @@ model User {
   ambushReports      AmbushReport[]
   counselingReports    CounselingReport[]
   speedometerChecks   SpeedometerCheck[]
+  crewMembers        CrewMember[]
   sentMessages       DirectMessage[] @relation("SentMessages")
   receivedMessages   DirectMessage[] @relation("ReceivedMessages")
   sentReminders      Reminder[]      @relation("ReminderSender")
@@ -130,6 +131,18 @@ model CounselingReport {
   status          String   @default("submitted") // "submitted", "reviewed", "flagged"
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CrewMember {
+  id        String   @id @default(cuid())
+  userId    String   // The CLI user who added this crew member
+  name      String   // Crew member name (e.g., "LP Sharma + ALP Kumar")
+  phone     String?  // Phone number
+  crewId    String   // Crew ID / Employee ID (e.g., railway ID)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

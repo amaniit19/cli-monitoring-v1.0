@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -36,6 +36,10 @@ import {
   Tooltip, TooltipTrigger, TooltipContent,
 } from '@/components/ui/tooltip';
 import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from '@/components/ui/alert-dialog';
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command';
+import {
   Popover, PopoverTrigger, PopoverContent,
 } from '@/components/ui/popover';
 import {
@@ -62,7 +66,7 @@ import {
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
-  Crosshair, Camera, UsersRound,
+  Crosshair, Camera, UsersRound, LinkIcon, Pencil,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -1531,6 +1535,69 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
   return cardContent;
 }
 
+// ==================== CREW NAME COMBOBOX ====================
+function CrewNameCombobox({ value, onChange }: { value: string; onChange: (val: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [crewOptions, setCrewOptions] = useState<Array<{ name: string; crewId: string }>>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    crewApi.getAll().then((data) => {
+      const res = data as { crewMembers: CrewMember[] };
+      setCrewOptions((res.crewMembers || []).map((m) => ({ name: m.name, crewId: m.crewId })));
+    }).catch(() => {});
+  }, []);
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return crewOptions;
+    const q = search.toLowerCase();
+    return crewOptions.filter((c) => c.name.toLowerCase().includes(q) || c.crewId.toLowerCase().includes(q));
+  }, [crewOptions, search]);
+
+  const handleSelect = (name: string) => {
+    onChange(name);
+    setOpen(false);
+    setSearch('');
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between font-normal active:scale-[0.99] transition-transform h-9 text-sm">
+          {value ? value : <span className="text-muted-foreground">Select or type crew name...</span>}
+          <ChevronRight className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        <Command shouldFilter={false}>
+          <CommandInput ref={inputRef} placeholder="Search crew members..." value={search} onValueChange={setSearch} />
+          <CommandList>
+            <CommandEmpty>No crew members found.</CommandEmpty>
+            <CommandGroup>
+              {filtered.map((crew) => (
+                <CommandItem key={crew.crewId} value={crew.name} onSelect={() => handleSelect(crew.name)} className="flex items-center gap-2">
+                  <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary shrink-0">{crew.name.charAt(0).toUpperCase()}</div>
+                  <span className="flex-1 truncate">{crew.name}</span>
+                  <Badge variant="outline" className="font-mono text-[10px] shrink-0">{crew.crewId}</Badge>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            {/* Option to enter custom name */}
+            <CommandSeparator />
+            <CommandGroup>
+              <CommandItem onSelect={() => { onChange(search || value); setOpen(false); setSearch(''); }} className="text-primary">
+                <Plus className="h-4 w-4 mr-2" />
+                Use &ldquo;{search || value || 'custom'}&rdquo;
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ==================== FOOT PLATE FORM ====================
 function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefilledData?: Record<string, unknown> }) {
   const [form, setForm] = useState({
@@ -1591,7 +1658,7 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Clock className="h-3.5 w-3.5" /></span>Inspection Details</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2"><Label className="flex items-center gap-1">Reporting Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input placeholder="Crew name" value={form.crewName} onChange={(e) => updateField('crewName', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.crewName} onChange={(val) => updateField('crewName', val)} /></div>
                 <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
                 <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
               </div>
@@ -1711,7 +1778,7 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Users className="h-3.5 w-3.5" /></span>Crew Information</h4>
-              <div className="space-y-2"><Label htmlFor="amCrewName" className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input id="amCrewName" ref={firstInputRef} placeholder="Enter crew name (LP + ALP)" value={form.crewName} onChange={(e) => setForm((f) => ({ ...f, crewName: e.target.value }))} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+              <div className="space-y-2"><Label htmlFor="amCrewName" className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.crewName} onChange={(val) => setForm((f) => ({ ...f, crewName: val }))} /></div>
             </div>
             <div className="form-divider-enhanced" />
             <div>
@@ -7372,24 +7439,108 @@ function SpeedometerReportsTable({ isAdmin, fromDate, toDate }: { isAdmin?: bool
 }
 
 // ==================== CLI CREW MAPPING VIEW ====================
+interface CrewMember {
+  id: string; name: string; phone?: string | null; crewId: string; createdAt: string;
+}
+
 function CLICrewMappingView({ userId }: { userId: string }) {
+  const [activeSubTab, setActiveSubTab] = useState<'manage' | 'mapping'>('manage');
   const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
   const [amReports, setAmReports] = useState<AmbushReport[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [crewMembers, setCrewMembers] = useState<CrewMember[]>([]);
+  const [loadingCrew, setLoadingCrew] = useState(true);
+  const [loadingReports, setLoadingReports] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCrew, setExpandedCrew] = useState<string | null>(null);
 
-  useEffect(() => {
-    Promise.all([
-      footPlateApi.getAll(`userId=${userId}&limit=1000`),
-      ambushApi.getAll(`userId=${userId}&limit=1000`),
-    ]).then(([fpData, amData]) => {
+  // Add/Edit crew member dialog
+  const [crewDialogOpen, setCrewDialogOpen] = useState(false);
+  const [editingCrew, setEditingCrew] = useState<CrewMember | null>(null);
+  const [crewName, setCrewName] = useState('');
+  const [crewPhone, setCrewPhone] = useState('');
+  const [crewId, setCrewId] = useState('');
+  const [crewSaving, setCrewSaving] = useState(false);
+
+  // Delete confirmation
+  const [deleteCrewId, setDeleteCrewId] = useState<string | null>(null);
+  const [deleteCrewName, setDeleteCrewName] = useState('');
+
+  const loadCrewMembers = useCallback(async () => {
+    setLoadingCrew(true);
+    try {
+      const data = await crewApi.getAll() as { crewMembers: CrewMember[] };
+      setCrewMembers(data.crewMembers || []);
+    } catch { toast.error('Failed to load crew members'); }
+    finally { setLoadingCrew(false); }
+  }, []);
+
+  const loadReports = useCallback(async () => {
+    setLoadingReports(true);
+    try {
+      const [fpData, amData] = await Promise.all([
+        footPlateApi.getAll(`userId=${userId}&limit=1000`),
+        ambushApi.getAll(`userId=${userId}&limit=1000`),
+      ]);
       setFpReports((fpData as { reports: FootPlateReport[] }).reports || []);
       setAmReports((amData as { reports: AmbushReport[] }).reports || []);
-    }).catch(() => { toast.error('Failed to load crew data'); })
-    .finally(() => { setLoading(false); });
+    } catch { toast.error('Failed to load crew data'); }
+    finally { setLoadingReports(false); }
   }, [userId]);
 
+  useEffect(() => { loadCrewMembers(); }, [loadCrewMembers]);
+  useEffect(() => {
+    if (activeSubTab === 'mapping') loadReports();
+  }, [activeSubTab, loadReports]);
+
+  const openAddCrew = () => {
+    setEditingCrew(null);
+    setCrewName(''); setCrewPhone(''); setCrewId('');
+    setCrewDialogOpen(true);
+  };
+
+  const openEditCrew = (member: CrewMember) => {
+    setEditingCrew(member);
+    setCrewName(member.name); setCrewPhone(member.phone || ''); setCrewId(member.crewId);
+    setCrewDialogOpen(true);
+  };
+
+  const handleSaveCrew = async () => {
+    if (!crewName.trim() || !crewId.trim()) { toast.error('Name and Crew ID are required'); return; }
+    setCrewSaving(true);
+    try {
+      if (editingCrew) {
+        await crewApi.update({ id: editingCrew.id, name: crewName, phone: crewPhone || undefined, crewId: crewId });
+        toast.success('Crew member updated');
+      } else {
+        await crewApi.add({ name: crewName, phone: crewPhone || undefined, crewId: crewId });
+        toast.success('Crew member added');
+      }
+      setCrewDialogOpen(false);
+      loadCrewMembers();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save crew member';
+      toast.error(msg);
+    }
+    finally { setCrewSaving(false); }
+  };
+
+  const handleDeleteCrew = async () => {
+    if (!deleteCrewId) return;
+    try {
+      await crewApi.delete(deleteCrewId);
+      toast.success('Crew member deleted');
+      setDeleteCrewId(null);
+      loadCrewMembers();
+    } catch { toast.error('Failed to delete crew member'); }
+  };
+
+  const filteredCrewMembers = useMemo(() => {
+    if (!searchQuery.trim()) return crewMembers;
+    const q = searchQuery.toLowerCase();
+    return crewMembers.filter((m) => m.name.toLowerCase().includes(q) || m.crewId.toLowerCase().includes(q));
+  }, [crewMembers, searchQuery]);
+
+  // --- Crew mapping logic ---
   const crewMap = useMemo(() => {
     const map = new Map<string, { fpReports: FootPlateReport[]; amReports: AmbushReport[] }>();
     fpReports.forEach((fp) => {
@@ -7407,13 +7558,9 @@ function CLICrewMappingView({ userId }: { userId: string }) {
 
   const crewList = useMemo(() => {
     let entries = Array.from(crewMap.entries());
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      entries = entries.filter(([name]) => name.toLowerCase().includes(q));
-    }
     entries.sort((a, b) => (b[1].fpReports.length + b[1].amReports.length) - (a[1].fpReports.length + a[1].amReports.length));
     return entries;
-  }, [crewMap, searchQuery]);
+  }, [crewMap]);
 
   const totalCrews = crewList.length;
   const totalFP = fpReports.length;
@@ -7427,60 +7574,143 @@ function CLICrewMappingView({ userId }: { userId: string }) {
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
                 <div className="p-2 rounded-lg bg-primary/10 text-primary"><UsersRound className="h-5 w-5" /></div>
-                Crew Mapping
+                Crew Management
               </CardTitle>
-              <p className="text-sm text-muted-foreground mt-1">View how your foot plate and ambush reports are mapped across crews</p>
+              <p className="text-sm text-muted-foreground mt-1">Add crew members and view crew mapping across your reports</p>
             </div>
-            <div className="flex items-center gap-3 text-xs">
-              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20"><UsersRound className="h-3 w-3 mr-1" />{totalCrews} Crew{totalCrews !== 1 ? 's' : ''}</Badge>
-              <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"><Train className="h-3 w-3 mr-1" />{totalFP} FP</Badge>
-              <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"><Shield className="h-3 w-3 mr-1" />{totalAM} AM</Badge>
-            </div>
+            {activeSubTab === 'manage' && (
+              <Button size="sm" onClick={openAddCrew} className="gap-1.5 active:scale-[0.98] transition-transform">
+                <UserPlus className="h-4 w-4" />Add Crew Member
+              </Button>
+            )}
           </div>
+          {/* Sub-tabs */}
+          <Tabs value={activeSubTab} onValueChange={(v) => { setActiveSubTab(v as 'manage' | 'mapping'); setSearchQuery(''); }} className="mt-4">
+            <TabsList>
+              <TabsTrigger value="manage" className="gap-1.5"><Users className="h-3.5 w-3.5" />Crew Members</TabsTrigger>
+              <TabsTrigger value="mapping" className="gap-1.5"><LinkIcon className="h-3.5 w-3.5" />Crew Mapping</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <div className="space-y-3 py-4">
-              <div className="skeleton-shimmer h-10 w-full" />
-              <div className="skeleton-shimmer h-10 w-full" />
-              <div className="skeleton-shimmer h-10 w-full" />
+          {/* ===================== MANAGE CREW MEMBERS ===================== */}
+          {activeSubTab === 'manage' && (
+            <div className="space-y-4">
+              {/* Search */}
+              <div className="flex items-center gap-3">
+                <div className="relative flex-1 max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input placeholder="Search by name or crew ID..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 active:scale-[0.99] transition-transform" />
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {filteredCrewMembers.length} member{filteredCrewMembers.length !== 1 ? 's' : ''}
+                </div>
+              </div>
+
+              {/* Crew Members Table */}
+              {loadingCrew ? (
+                <div className="space-y-3 py-4">
+                  <div className="skeleton-shimmer h-12 w-full" />
+                  <div className="skeleton-shimmer h-12 w-full" />
+                  <div className="skeleton-shimmer h-12 w-full" />
+                </div>
+              ) : filteredCrewMembers.length === 0 ? (
+                <div className="text-center py-12">
+                  <div className="empty-state-ring animate-float w-16 h-16 mx-auto mb-3 rounded-full bg-primary/10 flex items-center justify-center">
+                    <UsersRound className="h-7 w-7 text-primary/30" />
+                  </div>
+                  <p className="font-medium text-muted-foreground">{searchQuery ? 'No crew members match your search' : 'No crew members added yet'}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{searchQuery ? 'Try a different search term' : 'Click "Add Crew Member" to get started'}</p>
+                </div>
+              ) : (
+                <div className="border rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 border-b-2 border-border">
+                        <TableHead className="px-4 py-3 text-xs font-semibold">Name</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold hidden sm:table-cell">Crew ID</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold hidden md:table-cell">Phone</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCrewMembers.map((member) => (
+                        <TableRow key={member.id} className="even:bg-muted/20 hover:bg-muted/30 transition-colors">
+                          <TableCell className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                                {member.name.charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium">{member.name}</p>
+                                <p className="text-xs text-muted-foreground sm:hidden">{member.crewId}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4 py-3 hidden sm:table-cell">
+                            <Badge variant="outline" className="font-mono text-xs">{member.crewId}</Badge>
+                          </TableCell>
+                          <TableCell className="px-4 py-3 hidden md:table-cell text-sm text-muted-foreground">
+                            {member.phone || <span className="text-muted-foreground/50">—</span>}
+                          </TableCell>
+                          <TableCell className="px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button variant="outline" size="sm" onClick={() => openEditCrew(member)} className="gap-1 h-8 px-2 text-xs active:scale-[0.98] transition-transform"><Pencil className="h-3 w-3" /><span className="hidden lg:inline">Edit</span></Button>
+                              <Button variant="outline" size="sm" onClick={() => { setDeleteCrewId(member.id); setDeleteCrewName(member.name); }} className="gap-1 h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-[0.98] transition-transform"><Trash2 className="h-3 w-3" /><span className="hidden lg:inline">Delete</span></Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </div>
-          ) : (
+          )}
+
+          {/* ===================== CREW MAPPING ===================== */}
+          {activeSubTab === 'mapping' && (
             <div className="space-y-3">
+              {/* Summary badges */}
+              <div className="flex items-center gap-3 text-xs mb-2">
+                <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20"><UsersRound className="h-3 w-3 mr-1" />{totalCrews} Crew{totalCrews !== 1 ? 's' : ''}</Badge>
+                <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"><Train className="h-3 w-3 mr-1" />{totalFP} FP</Badge>
+                <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"><Shield className="h-3 w-3 mr-1" />{totalAM} AM</Badge>
+              </div>
+
               {/* Search */}
               <div className="flex items-center gap-3">
                 <div className="relative flex-1 max-w-xs">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input placeholder="Search crew names..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 active:scale-[0.99] transition-transform" />
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {crewList.length} crew{crewList.length !== 1 ? 's' : ''} found
-                </div>
+                <div className="text-xs text-muted-foreground">{crewList.length} crew{crewList.length !== 1 ? 's' : ''} found</div>
               </div>
 
               {/* Crew List */}
               <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1 custom-scrollbar">
-                {crewList.length === 0 ? (
+                {loadingReports ? (
+                  <div className="space-y-3 py-4">
+                    <div className="skeleton-shimmer h-10 w-full" />
+                    <div className="skeleton-shimmer h-10 w-full" />
+                    <div className="skeleton-shimmer h-10 w-full" />
+                  </div>
+                ) : crewList.length === 0 ? (
                   <div className="text-center py-12">
                     <div className="empty-state-ring animate-float w-16 h-16 mx-auto mb-3 rounded-full bg-primary/10 flex items-center justify-center">
-                      <UsersRound className="h-7 w-7 text-primary/30" />
+                      <LinkIcon className="h-7 w-7 text-primary/30" />
                     </div>
                     <p className="font-medium text-muted-foreground">No crew mapping data found</p>
                     <p className="text-xs text-muted-foreground mt-1">Submit foot plate or ambush reports to see crew mappings here</p>
                   </div>
-                ) : crewList.map(([crewName, data]) => {
+                ) : crewList.filter(([name]) => !searchQuery.trim() || name.toLowerCase().includes(searchQuery.toLowerCase())).map(([crewName, data]) => {
                   const isExpanded = expandedCrew === crewName;
                   const totalReports = data.fpReports.length + data.amReports.length;
                   return (
                     <div key={crewName} className="border border-border rounded-lg overflow-hidden">
-                      <button
-                        onClick={() => setExpandedCrew(isExpanded ? null : crewName)}
-                        className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors active:bg-muted/40"
-                      >
+                      <button onClick={() => setExpandedCrew(isExpanded ? null : crewName)} className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors active:bg-muted/40">
                         <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
-                            {crewName.charAt(0).toUpperCase()}
-                          </div>
+                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">{crewName.charAt(0).toUpperCase()}</div>
                           <div className="text-left">
                             <p className="text-sm font-medium">{crewName}</p>
                             <p className="text-xs text-muted-foreground">{totalReports} report{totalReports !== 1 ? 's' : ''} combined</p>
@@ -7488,19 +7718,14 @@ function CLICrewMappingView({ userId }: { userId: string }) {
                         </div>
                         <div className="flex items-center gap-3">
                           <div className="flex items-center gap-2 text-xs">
-                            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800">
-                              <Train className="h-3 w-3 mr-1" />FP: {data.fpReports.length}
-                            </Badge>
-                            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800">
-                              <Shield className="h-3 w-3 mr-1" />AM: {data.amReports.length}
-                            </Badge>
+                            <Badge variant="outline" className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"><Train className="h-3 w-3 mr-1" />FP: {data.fpReports.length}</Badge>
+                            <Badge variant="outline" className="bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"><Shield className="h-3 w-3 mr-1" />AM: {data.amReports.length}</Badge>
                           </div>
                           <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
                         </div>
                       </button>
                       {isExpanded && (
                         <div className="border-t border-border bg-muted/20 p-3 space-y-3">
-                          {/* Foot Plate Reports */}
                           {data.fpReports.length > 0 && (
                             <div>
                               <p className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5"><Train className="h-3 w-3" />Foot Plate Reports ({data.fpReports.length})</p>
@@ -7508,28 +7733,18 @@ function CLICrewMappingView({ userId }: { userId: string }) {
                                 {data.fpReports.slice(0, 10).map((fp) => (
                                   <div key={fp.id} className="flex items-center justify-between px-2 py-1.5 rounded bg-card border border-border text-xs">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="font-medium">{formatDate(fp.reportingTime)}</span>
-                                      <span className="text-muted-foreground">|</span>
-                                      <span>{fp.section}</span>
-                                      <span className="text-muted-foreground">|</span>
-                                      <span>{fp.trainNo}</span>
-                                      <span className="text-muted-foreground">|</span>
-                                      <span>{fp.fromStation} → {fp.toStation}</span>
+                                      <span className="font-medium">{formatDate(fp.reportingTime)}</span><span className="text-muted-foreground">|</span><span>{fp.section}</span><span className="text-muted-foreground">|</span><span>{fp.trainNo}</span><span className="text-muted-foreground">|</span><span>{fp.fromStation} → {fp.toStation}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 shrink-0 ml-2">
                                       <Badge variant={fp.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{fp.signalCheck}</Badge>
-                                      <Badge variant="outline" className="text-[10px]">
-                                        <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${fp.dayNight === 'day' ? 'bg-emerald-500' : fp.dayNight === 'night' ? 'bg-sky-500' : 'bg-violet-500'}`} />
-                                        {fp.dayNight}
-                                      </Badge>
+                                      <Badge variant="outline" className="text-[10px]"><span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${fp.dayNight === 'day' ? 'bg-emerald-500' : fp.dayNight === 'night' ? 'bg-sky-500' : 'bg-violet-500'}`} />{fp.dayNight}</Badge>
                                     </div>
                                   </div>
                                 ))}
-                                {data.fpReports.length > 10 && <p className="text-xs text-muted-foreground text-center pt-1">...and {data.fpReports.length - 10} more foot plate reports</p>}
+                                {data.fpReports.length > 10 && <p className="text-xs text-muted-foreground text-center pt-1">...and {data.fpReports.length - 10} more</p>}
                               </div>
                             </div>
                           )}
-                          {/* Ambush Reports */}
                           {data.amReports.length > 0 && (
                             <div>
                               <p className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5"><Shield className="h-3 w-3" />Ambush Reports ({data.amReports.length})</p>
@@ -7539,16 +7754,14 @@ function CLICrewMappingView({ userId }: { userId: string }) {
                                   return (
                                     <div key={am.id} className="flex items-center justify-between px-2 py-1.5 rounded bg-card border border-border text-xs">
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-medium">{formatDate(am.date)}</span>
-                                        <span className="text-muted-foreground">|</span>
-                                        <span>{checksDone} checks</span>
+                                        <span className="font-medium">{formatDate(am.date)}</span><span className="text-muted-foreground">|</span><span>{checksDone} checks</span>
                                         {am.overspeed && <span className="text-red-600 font-medium">⚠️ Overspeed</span>}
                                       </div>
                                       <Badge variant={am.overspeed ? 'destructive' : 'outline'} className="text-[10px] shrink-0 ml-2">{am.overspeed ? 'Flag' : 'OK'}</Badge>
                                     </div>
                                   );
                                 })}
-                                {data.amReports.length > 10 && <p className="text-xs text-muted-foreground text-center pt-1">...and {data.amReports.length - 10} more ambush reports</p>}
+                                {data.amReports.length > 10 && <p className="text-xs text-muted-foreground text-center pt-1">...and {data.amReports.length - 10} more</p>}
                               </div>
                             </div>
                           )}
@@ -7562,6 +7775,57 @@ function CLICrewMappingView({ userId }: { userId: string }) {
           )}
         </CardContent>
       </Card>
+
+      {/* Add/Edit Crew Member Dialog */}
+      <Dialog open={crewDialogOpen} onOpenChange={setCrewDialogOpen}>
+        <DialogContent className="max-w-md dialog-backdrop-enhanced dialog-spring-entrance">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="p-2 rounded-lg bg-primary/10 text-primary"><UserPlus className="h-5 w-5" /></div>
+              {editingCrew ? 'Edit Crew Member' : 'Add Crew Member'}
+            </DialogTitle>
+            <DialogDescription>{editingCrew ? 'Update crew member details' : 'Add a new crew member with their details'}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1">Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" /></Label>
+              <Input placeholder="e.g., LP Sharma + ALP Kumar" value={crewName} onChange={(e) => setCrewName(e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" />
+            </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1">Crew ID <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" /></Label>
+              <Input placeholder="e.g., EMP-12345" value={crewId} onChange={(e) => setCrewId(e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus font-mono" />
+              <p className="text-xs text-muted-foreground">Unique crew/employee identification number</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Phone Number</Label>
+              <Input type="tel" placeholder="e.g., 9876543210" value={crewPhone} onChange={(e) => setCrewPhone(e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setCrewDialogOpen(false)} className="active:scale-[0.98] transition-transform">Cancel</Button>
+            <Button onClick={handleSaveCrew} disabled={crewSaving || !crewName.trim() || !crewId.trim()} className="active:scale-[0.98] transition-transform gap-1.5">
+              {crewSaving && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+              {editingCrew ? 'Update' : 'Add'} Crew Member
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteCrewId} onOpenChange={(open) => { if (!open) setDeleteCrewId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Crew Member</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{deleteCrewName}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteCrew} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

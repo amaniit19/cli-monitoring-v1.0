@@ -86,6 +86,13 @@ export const speedometerApi = {
   updateStatus: (id: string, status: string) => apiRequest(`/api/speedometer/${id}/status`, { method: 'PATCH', body: { status } }),
 };
 
+export const crewApi = {
+  getAll: (params?: string) => apiRequest(`/api/crew${params ? `?${params}` : ''}`),
+  add: (data: { name: string; phone?: string; crewId: string }) => apiRequest('/api/crew', { method: 'POST', body: data }),
+  update: (data: { id: string; name?: string; phone?: string; crewId?: string }) => apiRequest('/api/crew', { method: 'PATCH', body: data }),
+  delete: (id: string) => apiRequest(`/api/crew?id=${id}`, { method: 'DELETE' }),
+};
+
 export const uploadApi = {
   upload: async (file: File, folder?: string): Promise<{ url: string; filename: string }> => {
     let token = '';

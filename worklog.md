@@ -1,4 +1,37 @@
 ---
+Task ID: round15-crew-member-crud
+Agent: Main Orchestrator
+Task: Add crew member management to CLI portal (Name, Phone, Crew ID)
+
+Work Log:
+- Added CrewMember model to Prisma schema (id, userId, name, phone, crewId, createdAt, updatedAt)
+- Added crewMembers relation to User model
+- Pushed schema to database with `bun run db:push`
+- Created /api/crew route with POST (add), GET (list with search), PATCH (update), DELETE (delete)
+- Added crewApi (getAll, add, update, delete) to lib/api.ts
+- Added crewApi import to page.tsx
+- Created CrewNameCombobox reusable component: searchable dropdown using Popover + Command from shadcn/ui
+  - Fetches crew members from API on mount
+  - Shows crew name + crew ID badge for each option
+  - "Use custom" option to enter a name not in the database
+- Replaced plain Input with CrewNameCombobox in FootPlateForm and AmbushForm crewName fields
+- Enhanced CLICrewMappingView with two sub-tabs:
+  - **Crew Members tab**: Table with Name, Crew ID, Phone columns; Add/Edit/Delete buttons; search filter; empty state; skeleton loading
+  - **Crew Mapping tab**: Expandable crew list grouped by crew name across FP+AM reports
+- Added Crew Management card with Add Crew Member button, Add/Edit dialog, Delete confirmation dialog (AlertDialog)
+- Added imports: Command/CommandInput/CommandList/CommandEmpty/CommandGroup/CommandItem/CommandSeparator, AlertDialog components, LinkIcon, Pencil icons
+- ESLint passes with zero errors
+- Dev server compiles successfully (intermittent turbopack cache issues resolved with clean restart)
+
+Stage Summary:
+- CLI users can now add/edit/delete crew members with Name, Phone, and Crew ID
+- Crew members are displayed in a searchable, sortable table
+- Foot Plate and Ambush report forms now have searchable crew name dropdowns populated from the crew database
+- Crew names can still be entered manually (custom option in combobox)
+- Each CLI user manages their own crew members (scoped by userId)
+- Admin can view any user's crew members via userId param
+
+---
 Task ID: round15-add-cli-crew-mapping
 Agent: Main Orchestrator
 Task: Add Crew Mapping feature to CLI portal
@@ -1789,3 +1822,26 @@ Stage Summary:
 - CSV export: crewName column + 4 new check columns added
 - All dark mode support preserved
 - Lint passes cleanly with zero errors
+---
+Task ID: round15-crew-member-model-api
+Agent: Backend Agent
+Task: Add CrewMember database model and CRUD API endpoints
+
+Work Log:
+- Added CrewMember model to prisma/schema.prisma with fields: id, userId, name, phone (optional), crewId, createdAt, updatedAt
+- Added crewMembers CrewMember[] relation to User model (after speedometerChecks)
+- Pushed schema to database via bun run db:push — database in sync
+- Created /api/crew/route.ts with 4 HTTP handlers:
+  - POST: Add crew member (auth required, validates name+crewId, checks uniqueness of crewId per userId, returns 201)
+  - GET: List crew members (auth required, optional search filter on name/crewId, optional userId param for admin, ordered by createdAt desc)
+  - PATCH: Update crew member (auth required, verifies owner or ADMIN role, validates crewId uniqueness on update)
+  - DELETE: Delete crew member (auth required, id via query param, verifies owner or ADMIN role)
+- Added crewApi to lib/api.ts with getAll, add, update, delete methods
+- Added crewApi to page.tsx import line
+- ESLint passes with zero errors
+
+Stage Summary:
+- CrewMember model added to database with User relation and cascade delete
+- Full CRUD API available at /api/crew with JWT authentication and authorization
+- crewApi client utility ready for frontend integration
+- All changes pass lint with zero errors
