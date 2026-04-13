@@ -62,7 +62,7 @@ import {
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
-  Columns3, Crosshair, Camera, UsersRound,
+  Crosshair, Camera, UsersRound,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -7222,253 +7222,6 @@ function CLIPerformance() {
   );
 }
 
-// ==================== REPORT COMPARISON DIALOG ====================
-const AMBUSH_CHECK_ITEMS = [
-  { key: 'cug', label: 'CUG' }, { key: 'ba', label: 'BA' },
-  { key: 'callOut', label: 'Call Out' }, { key: 'whistlingCheck', label: 'Whistling' },
-  { key: 'speedCheck', label: 'Speed Check' }, { key: 'securingLoad', label: 'Securing Load' },
-  { key: 'shunting', label: 'Shunting' }, { key: 'automaticSignal', label: 'Auto Signal' },
-  { key: 'unauthorizedPerson', label: 'Unauthorized' }, { key: 'rsValveHandling', label: 'RS Valve' },
-  { key: 'bagPacking', label: 'Bag Packing' }, { key: 'runningRoomInspection', label: 'Running Room' },
-  { key: 'cvvrs', label: 'CVVRS' }, { key: 'overspeed', label: 'No Overspeed' },
-];
-
-function ReportComparisonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [allReports, setAllReports] = useState<Array<{ id: string; date: string; userName?: string; remarks?: string | null }>>([]);
-  const [loading, setLoading] = useState(false);
-  const [report1Id, setReport1Id] = useState('');
-  const [report2Id, setReport2Id] = useState('');
-  const [report1, setReport1] = useState<AmbushReport | null>(null);
-  const [report2, setReport2] = useState<AmbushReport | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      const tm = setTimeout(() => {
-        setLoading(true);
-        ambushApi.getAll('limit=50')
-          .then((data) => {
-            const res = data as { reports: AmbushReport[] };
-            const list = (res.reports || []).map((r) => ({
-              id: r.id,
-              date: r.date,
-              userName: r.user?.name,
-              remarks: r.remarks,
-            }));
-            setAllReports(list);
-          })
-          .catch(() => { toast.error('Failed to load reports'); })
-          .finally(() => { setLoading(false); });
-      }, 0);
-      return () => clearTimeout(tm);
-    } else {
-      const tm = setTimeout(() => {
-        setAllReports([]);
-        setReport1Id('');
-        setReport2Id('');
-        setReport1(null);
-        setReport2(null);
-      }, 0);
-      return () => clearTimeout(tm);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!report1Id) { const tm = setTimeout(() => setReport1(null), 0); return () => clearTimeout(tm); }
-    ambushApi.getById(report1Id).then((data) => { setReport1(data as AmbushReport); }).catch(() => { setReport1(null); });
-  }, [report1Id]);
-
-  useEffect(() => {
-    if (!report2Id) { const tm = setTimeout(() => setReport2(null), 0); return () => clearTimeout(tm); }
-    ambushApi.getById(report2Id).then((data) => { setReport2(data as AmbushReport); }).catch(() => { setReport2(null); });
-  }, [report2Id]);
-
-  const r1 = report1 as Record<string, unknown> | null;
-  const r2 = report2 as Record<string, unknown> | null;
-
-  const getComparisonStatus = (key: string) => {
-    if (!r1 && !r2) return 'none';
-    const v1 = r1 ? (r1[key] as boolean) : null;
-    const v2 = r2 ? (r2[key] as boolean) : null;
-    if (v1 === null && v2 === null) return 'none';
-    if (v1 === true && v2 === true) return 'both-pass';
-    if (v1 === false && v2 === false) return 'both-fail';
-    if (v1 === true || v2 === true) return 'partial';
-    return 'none';
-  };
-
-  const getStatusColors = (status: string) => {
-    switch (status) {
-      case 'both-pass': return 'bg-green-100 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-700 dark:text-green-300';
-      case 'both-fail': return 'bg-red-100 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300';
-      case 'partial': return 'bg-amber-100 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300';
-      default: return 'bg-muted border-border text-muted-foreground';
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'both-pass': return '✓ Both Pass';
-      case 'both-fail': return '✗ Both Fail';
-      case 'partial': return '~ Mixed';
-      default: return '— N/A';
-    }
-  };
-
-  const getScore1 = report1 ? calculateAmbushScore(report1) : null;
-  const getScore2 = report2 ? calculateAmbushScore(report2) : null;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto dialog-backdrop-enhanced dialog-spring-entrance">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary">
-              <Columns3 className="h-5 w-5" />
-            </div>
-            Compare Ambush Reports
-          </DialogTitle>
-          <DialogDescription>Select two ambush reports to compare their inspection checklists side-by-side</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 py-2">
-          {/* Report Selectors */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label className="text-sm font-medium flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-primary" />Report A
-              </Label>
-              <Select value={report1Id} onValueChange={setReport1Id}>
-                <SelectTrigger className="form-field-select-focus"><SelectValue placeholder="Select first report..." /></SelectTrigger>
-                <SelectContent>
-                  {allReports.map((r) => (
-                    <SelectItem key={r.id} value={r.id} disabled={r.id === report2Id}>
-                      {formatDate(r.date)}{r.userName ? ` — ${r.userName}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {getScore1 && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Score: <span className="font-bold text-primary">{getScore1.score}/100</span> (Grade: {getScore1.grade})</span>
-                </div>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label className="text-sm font-medium flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-amber-500" />Report B
-              </Label>
-              <Select value={report2Id} onValueChange={setReport2Id}>
-                <SelectTrigger className="form-field-select-focus"><SelectValue placeholder="Select second report..." /></SelectTrigger>
-                <SelectContent>
-                  {allReports.map((r) => (
-                    <SelectItem key={r.id} value={r.id} disabled={r.id === report1Id}>
-                      {formatDate(r.date)}{r.userName ? ` — ${r.userName}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {getScore2 && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Score: <span className="font-bold text-amber-600">{getScore2.score}/100</span> (Grade: {getScore2.grade})</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Comparison Table */}
-          {report1 || report2 ? (
-            <div className="border rounded-lg overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/50 border-b-2 border-border">
-                    <TableHead className="px-3 py-2.5 text-xs font-semibold w-[140px]">Check Item</TableHead>
-                    <TableHead className="px-3 py-2.5 text-xs font-semibold text-center">
-                      <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" />Report A</span>
-                    </TableHead>
-                    <TableHead className="px-3 py-2.5 text-xs font-semibold text-center">
-                      <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Report B</span>
-                    </TableHead>
-                    <TableHead className="px-3 py-2.5 text-xs font-semibold text-center w-[100px]">Match</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {AMBUSH_CHECK_ITEMS.map((item) => {
-                    const status = getComparisonStatus(item.key);
-                    return (
-                      <TableRow key={item.key} className="even:bg-muted/20">
-                        <TableCell className="px-3 py-2.5 text-xs font-medium">{item.label}</TableCell>
-                        <TableCell className="px-3 py-2.5 text-center">
-                          {r1 ? (
-                            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
-                              (r1[item.key] as boolean)
-                                ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                                : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                            }`}>
-                              {(r1[item.key] as boolean) ? '✓' : '✗'}
-                            </span>
-                          ) : <span className="text-muted-foreground text-xs">—</span>}
-                        </TableCell>
-                        <TableCell className="px-3 py-2.5 text-center">
-                          {r2 ? (
-                            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
-                              (r2[item.key] as boolean)
-                                ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                                : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-                            }`}>
-                              {(r2[item.key] as boolean) ? '✓' : '✗'}
-                            </span>
-                          ) : <span className="text-muted-foreground text-xs">—</span>}
-                        </TableCell>
-                        <TableCell className="px-3 py-2.5 text-center">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${getStatusColors(status)}`}>
-                            {getStatusLabel(status)}
-                          </span>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              <div className="w-14 h-14 mx-auto mb-3 empty-state-ring animate-float rounded-full bg-muted/50 flex items-center justify-center">
-                <Columns3 className="h-7 w-7 opacity-40" />
-              </div>
-              <p className="font-medium">Select two reports to compare</p>
-              <p className="text-sm mt-1">Use the dropdowns above to pick ambush reports</p>
-            </div>
-          )}
-
-          {/* Summary */}
-          {report1 && report2 && (() => {
-            const matches = AMBUSH_CHECK_ITEMS.filter((item) => getComparisonStatus(item.key) === 'both-pass').length;
-            const total = AMBUSH_CHECK_ITEMS.length;
-            const similarity = Math.round((matches / total) * 100);
-            return (
-              <div className="p-3 rounded-lg bg-muted/50 border border-border">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">{matches}/{total}</span> checks match &bull;
-                    Similarity: <span className="font-bold text-primary">{similarity}%</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px]">
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500" />Both Pass</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />Both Fail</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Mixed</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ==================== SPEEDOMETER REPORTS TABLE ====================
 function SpeedometerReportsTable({ isAdmin, fromDate, toDate }: { isAdmin?: boolean; fromDate?: string; toDate?: string }) {
   const [reports, setReports] = useState<SpeedometerCheck[]>([]);
@@ -7774,7 +7527,6 @@ function AdminReports() {
   const [reportType, setReportType] = useState<'footplate' | 'ambush' | 'counseling' | 'speedometer' | 'crew-mapping'>('footplate');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
-  const [compareOpen, setCompareOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   // === Full Report Download: CSV ===
@@ -7968,11 +7720,6 @@ function AdminReports() {
                 <FileDown className="h-4 w-4" />
                 <span className="hidden sm:inline">Download</span> PDF
               </Button>
-              {/* Compare */}
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCompareOpen(true)}>
-                <Columns3 className="h-4 w-4" />
-                <span className="hidden sm:inline">Compare</span> Ambush
-              </Button>
             </div>
           </div>
         </CardHeader>
@@ -8011,7 +7758,6 @@ function AdminReports() {
           </Tabs>
         </CardContent>
       </Card>
-      <ReportComparisonDialog open={compareOpen} onOpenChange={setCompareOpen} />
     </motion.div>
   );
 }

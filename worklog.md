@@ -1,4 +1,25 @@
 ---
+Task ID: round15-remove-compare
+Agent: Main Orchestrator
+Task: Remove the Compare Ambush Reports feature
+
+Work Log:
+- Removed `AMBUSH_CHECK_ITEMS` constant (14 check items array)
+- Removed `ReportComparisonDialog` component (~235 lines of code)
+- Removed `compareOpen` state from AdminReports
+- Removed "Compare Ambush" button from admin reports toolbar
+- Removed `<ReportComparisonDialog>` usage from AdminReports render
+- Removed `Columns3` from lucide-react import (no longer used)
+- ESLint passes with zero errors
+- Dev server compiles and runs correctly, all API endpoints returning 200
+
+Stage Summary:
+- Compare Ambush Reports feature completely removed from the application
+- Admin Reports page now has only CSV Download and PDF Download buttons
+- No orphaned code, imports, or state variables remaining
+- ~235 lines of code removed from page.tsx
+
+---
 Task ID: round14-crewname-monthly-targets
 Agent: Main Orchestrator
 Task: Add crewName to AmbushReport, add monthly check targets tracker, crew mapping by crewName
