@@ -1,4 +1,33 @@
 ---
+Task ID: round14-crewname-monthly-targets
+Agent: Main Orchestrator
+Task: Add crewName to AmbushReport, add monthly check targets tracker, crew mapping by crewName
+
+Work Log:
+- Updated Prisma schema: Added crewName field to AmbushReport (default ""), added 4 new boolean check fields (whitelistingCurvature, whitelistingLCGate, spmAnalysis, lobbyInspection)
+- Pushed schema to DB with `bun run db:push` - database in sync
+- Updated ambush API POST to require crewName and accept 4 new boolean fields
+- Updated ambush API GET search to include crewName in search
+- Updated AmbushReport interface with crewName + 4 new fields
+- Updated AmbushForm: Added required crewName input at top (Crew Information section), added 4 new checkboxes to checklist (18 total checks), updated progress bar to show X/18
+- Updated CrewMappingView: Simplified to directly match FP and Ambush reports by crewName (removed complex userId intermediary mapping)
+- Created MONTHLY_TARGETS constant with 15 check types and minimum monthly targets from user specification
+- Created MonthlyCheckTargets component: Shows current month's check counts vs targets with color-coded progress bars (green=met, amber=50%+, red=below 50%), responsive grid, summary badge showing X/15 targets met
+- Added MonthlyCheckTargets to CLIOverview (after Inspection Target Tracker)
+- Updated calculateAmbushScore to include 4 new check types (16 total for scoring)
+- Updated ReportsTable ambush view: Added Crew column
+- Updated ReportDetailDialog for ambush: Added crewName field, added 4 new check items to checklist display
+- Updated AdminReports CSV download: Added crewName column, added 4 new check columns
+
+Stage Summary:
+- AmbushReport now has crewName field linking it to the same crew as FootPlateReport
+- 15 monthly check targets displayed in CLI dashboard with progress tracking
+- Crew mapping view simplified to direct crewName matching
+- All 18 ambush check types tracked
+- Lint passes cleanly with zero errors
+- Dev server compiles and runs correctly
+
+---
 Task ID: round13-counseling-speedometer-crew
 Agent: Main Orchestrator
 Task: Add counseling (simplified), speedometer check, crew mapping features; update backend models
@@ -1636,3 +1665,58 @@ Stage Summary:
 - Admin: Full view, download CSV/PDF, status management
 - CLI: Submit form, My Reports view, keyboard shortcut (key 4)
 - Lint passes cleanly, compilation successful (200)
+
+---
+Task ID: 6b-frontend
+Agent: Frontend Agent
+Task: Update frontend for ambush report crewName, 4 new check types, crew mapping simplification, and monthly check targets
+
+Work Log:
+- Updated AmbushReport interface: Added crewName (string), whitelistingCurvature, whitelistingLCGate, spmAnalysis, lobbyInspection (boolean) fields
+- Updated AmbushForm component:
+  - Added crewName text input as first field with Crew Information section header (required, red dot indicator)
+  - Added 4 new checkboxes: Whitelisting at Curvature, Whitelisting at L/C Gate, SPM Analysis, Lobby Inspection
+  - Updated form default state to include all new fields as false
+  - Updated resetForm to clear all new fields
+  - Updated checklist progress bar count from 14 to 18 checks
+  - Added crewName validation in handleSubmit
+  - Submit handler sends crewName in form data
+- Updated CrewMappingView:
+  - Simplified crewMap useMemo to match directly by crewName for both FP and AM reports
+  - Removed complex userId-based crew matching logic
+  - Both FP and AM reports now group by their own crewName field
+- Created MonthlyCheckTargets component:
+  - MONTHLY_TARGETS constant with 15 check types and their minimum monthly targets
+  - Filters reports to current month, counts each check type's true occurrences
+  - Shows card with Target icon, current month/year, summary badge (X of 15 targets met)
+  - Responsive grid (1 col mobile, 2 cols tablet, 3 cols desktop) with max-h-96 scroll
+  - Color-coded progress bars: green (>= target), amber (50-99%), red (< 50%)
+  - Count/Target format with percentage for each check type
+- Updated calculateAmbushScore:
+  - Added whitelistingCurvature, whitelistingLCGate, spmAnalysis, lobbyInspection to checks array
+  - Score now calculated out of 16 checks instead of 12
+- Updated ReportsTable:
+  - Added Crew column to ambush desktop table header
+  - Added crewName cell in ambush table rows with truncation
+- Updated ReportDetailDialog:
+  - Added Crew Name field to ambush detail grid
+  - Added 4 new check types (Whitelist. Curve, Whitelist. L/C Gate, SPM Analysis, Lobby Insp.) to checklist display
+- Updated AdminReports CSV download:
+  - Added Crew Name column header
+  - Added crewName data field in CSV row output
+  - Updated checkKeys to include all 16 check types
+  - Score calculation now uses 16 check keys
+- Updated recent inspections passCount calculation in CLIOverview to include 4 new fields (16 total)
+- Updated ambush detail in admin overview report list to use 16 check keys
+
+Stage Summary:
+- AmbushReport interface updated with 5 new fields (crewName + 4 booleans)
+- AmbushForm: crew name required field + 4 new checklist items (18 total)
+- CrewMappingView: simplified to direct crewName matching
+- New MonthlyCheckTargets component showing monthly progress vs targets (15 categories)
+- calculateAmbushScore: now uses 16 checks for scoring
+- ReportsTable: Crew Name column added to ambush table
+- ReportDetailDialog: crewName + 4 new checks in detail view
+- CSV export: crewName column + 4 new check columns added
+- All dark mode support preserved
+- Lint passes cleanly with zero errors

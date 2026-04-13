@@ -98,6 +98,7 @@ interface AmbushReport {
   id: string;
   userId: string;
   date: string;
+  crewName: string;
   cug: boolean;
   ba: boolean;
   callOut: boolean;
@@ -111,6 +112,10 @@ interface AmbushReport {
   bagPacking: boolean;
   runningRoomInspection: boolean;
   cvvrs: boolean;
+  whitelistingCurvature: boolean;
+  whitelistingLCGate: boolean;
+  spmAnalysis: boolean;
+  lobbyInspection: boolean;
   overspeed: boolean;
   remarks: string | null;
   status: string;
@@ -324,7 +329,7 @@ function calculateInspectionStreak(fpReports: FootPlateReport[], amReports: Ambu
 
 // ==================== AMBUSH COMPLIANCE SCORE UTILITY ====================
 function calculateAmbushScore(report: AmbushReport): { score: number; grade: 'A' | 'B' | 'C' | 'D' | 'F'; checkedCount: number; totalChecks: number } {
-  const checks = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'] as const;
+  const checks = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs', 'whitelistingCurvature', 'whitelistingLCGate', 'spmAnalysis', 'lobbyInspection'] as const;
   const criticalChecks = ['cug', 'ba', 'speedCheck'] as const;
   let checkedCount = 0;
   let penalty = 0;
@@ -1637,6 +1642,7 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
 // ==================== AMBUSH FORM ====================
 function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefilledData?: Record<string, unknown> }) {
   const [form, setForm] = useState({
+    crewName: (prefilledData?.crewName as string) || '',
     date: (prefilledData?.date as string) || toDateString(new Date()),
     cug: (prefilledData?.cug as boolean) || false,
     ba: (prefilledData?.ba as boolean) || false,
@@ -1651,6 +1657,10 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
     bagPacking: (prefilledData?.bagPacking as boolean) || false,
     runningRoomInspection: (prefilledData?.runningRoomInspection as boolean) || false,
     cvvrs: (prefilledData?.cvvrs as boolean) || false,
+    whitelistingCurvature: (prefilledData?.whitelistingCurvature as boolean) || false,
+    whitelistingLCGate: (prefilledData?.whitelistingLCGate as boolean) || false,
+    spmAnalysis: (prefilledData?.spmAnalysis as boolean) || false,
+    lobbyInspection: (prefilledData?.lobbyInspection as boolean) || false,
     overspeed: (prefilledData?.overspeed as boolean) || false,
     remarks: (prefilledData?.remarks as string) || '',
   });
@@ -1660,11 +1670,14 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
   const toggleCheck = (field: string) => setForm((f) => ({ ...f, [field]: !f[field as keyof typeof f] }));
   const resetForm = () => {
     setForm({
+      crewName: '',
       date: toDateString(new Date()),
       cug: false, ba: false, callOut: false, whistlingCheck: false, speedCheck: false,
       securingLoad: false, shunting: false, automaticSignal: false,
       unauthorizedPerson: false, rsValveHandling: false, bagPacking: false,
-      runningRoomInspection: false, cvvrs: false, overspeed: false, remarks: '',
+      runningRoomInspection: false, cvvrs: false, whitelistingCurvature: false,
+      whitelistingLCGate: false, spmAnalysis: false, lobbyInspection: false,
+      overspeed: false, remarks: '',
     });
     toast.info('Form has been reset');
   };
@@ -1675,11 +1688,15 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
     { key: 'shunting', label: 'Shunting Rules' }, { key: 'automaticSignal', label: 'Automatic Signal' },
     { key: 'unauthorizedPerson', label: 'Unauthorized Person' }, { key: 'rsValveHandling', label: 'RS Valve Handling' },
     { key: 'bagPacking', label: 'Bag Packing' }, { key: 'runningRoomInspection', label: 'Running Room Inspection' },
-    { key: 'cvvrs', label: 'CVVRS' }, { key: 'overspeed', label: 'Overspeed Detected' },
+    { key: 'cvvrs', label: 'CVVRS' }, { key: 'whitelistingCurvature', label: 'Whitelisting at Curvature' },
+    { key: 'whitelistingLCGate', label: 'Whitelisting at L/C Gate' }, { key: 'spmAnalysis', label: 'SPM Analysis' },
+    { key: 'lobbyInspection', label: 'Lobby Inspection' }, { key: 'overspeed', label: 'Overspeed Detected' },
   ];
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault(); setLoading(true);
-    try { await ambushApi.submit(form); onSuccess(); }
+    e.preventDefault();
+    if (!form.crewName.trim()) { toast.error('Please enter the crew name'); return; }
+    setLoading(true);
+    try { await ambushApi.submit({ ...form, crewName: form.crewName }); onSuccess(); }
     catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Submission failed'); }
     finally { setLoading(false); }
   };
@@ -1693,9 +1710,14 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
+              <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Users className="h-3.5 w-3.5" /></span>Crew Information</h4>
+              <div className="space-y-2"><Label htmlFor="amCrewName" className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input id="amCrewName" ref={firstInputRef} placeholder="Enter crew name (LP + ALP)" value={form.crewName} onChange={(e) => setForm((f) => ({ ...f, crewName: e.target.value }))} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+            </div>
+            <div className="form-divider-enhanced" />
+            <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Calendar className="h-3.5 w-3.5" /></span>Schedule</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2"><Label className="flex items-center gap-1">Date <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">Date <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
               </div>
             </div>
             <div className="form-divider-enhanced" />
@@ -1704,14 +1726,14 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
               {/* Completion progress bar */}
               <div className="mb-4">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs text-muted-foreground font-medium">{checks.filter((c) => form[c.key as keyof typeof form]).length}/14 checks completed</span>
-                  <span className="text-xs text-muted-foreground">{Math.round((checks.filter((c) => form[c.key as keyof typeof form]).length / 14) * 100)}%</span>
+                  <span className="text-xs text-muted-foreground font-medium">{checks.filter((c) => form[c.key as keyof typeof form]).length}/18 checks completed</span>
+                  <span className="text-xs text-muted-foreground">{Math.round((checks.filter((c) => form[c.key as keyof typeof form]).length / 18) * 100)}%</span>
                 </div>
                 <div className="h-2 bg-muted rounded-full overflow-hidden">
                   <motion.div
                     className="h-full bg-gradient-to-r from-green-500 to-green-600 dark:from-green-400 dark:to-green-500 rounded-full"
                     initial={{ width: 0 }}
-                    animate={{ width: `${(checks.filter((c) => form[c.key as keyof typeof form]).length / 14) * 100}%` }}
+                    animate={{ width: `${(checks.filter((c) => form[c.key as keyof typeof form]).length / 18) * 100}%` }}
                     transition={{ duration: 0.4, ease: 'easeOut' }}
                   />
                 </div>
@@ -2225,7 +2247,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
                 {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
@@ -2295,6 +2317,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
                 <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDate((report as AmbushReport).date)}</TableCell>
+                  <TableCell className="text-sm font-medium px-4 py-3 max-w-[120px] truncate">{(report as AmbushReport).crewName || '—'}</TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
@@ -2552,6 +2575,7 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                 })()}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium mt-0.5">{formatDate(am.date)}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Crew Name</p><p className="text-sm font-medium mt-0.5">{am.crewName || '—'}</p></div>
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Created</p><p className="text-sm font-medium mt-0.5">{formatDateTime(am.createdAt)}</p></div>
                 </div>
                 <div>
@@ -2564,7 +2588,9 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                       { key: 'shunting', label: 'Shunting' }, { key: 'automaticSignal', label: 'Auto Signal' },
                       { key: 'unauthorizedPerson', label: 'Unauthorized' }, { key: 'rsValveHandling', label: 'RS Valve' },
                       { key: 'bagPacking', label: 'Bag Packing' }, { key: 'runningRoomInspection', label: 'Running Room' },
-                      { key: 'cvvrs', label: 'CVVRS' }, { key: 'overspeed', label: 'Overspeed' },
+                      { key: 'cvvrs', label: 'CVVRS' }, { key: 'whitelistingCurvature', label: 'Whitelist. Curve' },
+                      { key: 'whitelistingLCGate', label: 'Whitelist. L/C Gate' }, { key: 'spmAnalysis', label: 'SPM Analysis' },
+                      { key: 'lobbyInspection', label: 'Lobby Insp.' }, { key: 'overspeed', label: 'Overspeed' },
                     ].map((item) => (
                       <div key={item.key} className={`flex items-center justify-between px-3 py-2 rounded-lg border text-sm ${
                         (am as Record<string, unknown>)[item.key]
@@ -4137,6 +4163,103 @@ function DailySummaryCard() {
 }
 
 // ==================== CLI OVERVIEW ====================
+// ==================== MONTHLY CHECK TARGETS ====================
+const MONTHLY_TARGETS = [
+  { key: 'ba', label: 'BA Machine Check', target: 50 },
+  { key: 'cug', label: 'CUG Check', target: 100 },
+  { key: 'whitelistingCurvature', label: 'Whitelisting at Curvature', target: 10 },
+  { key: 'whitelistingLCGate', label: 'Whitelisting at L/C Gate', target: 10 },
+  { key: 'automaticSignal', label: 'Automatic Section', target: 3 },
+  { key: 'rsValveHandling', label: 'RS Valve Demo', target: 20 },
+  { key: 'speedCheck', label: 'Speed Check (Gun)', target: 80 },
+  { key: 'shunting', label: 'Shunting Monitoring', target: 15 },
+  { key: 'securingLoad', label: 'Securing of Load', target: 10 },
+  { key: 'spmAnalysis', label: 'SPM Analysis', target: 30 },
+  { key: 'cvvrs', label: 'CVVRS', target: 2 },
+  { key: 'unauthorizedPerson', label: 'Unauth. Person in Cab', target: 30 },
+  { key: 'bagPacking', label: 'Bag Packing', target: 30 },
+  { key: 'lobbyInspection', label: 'Lobby Inspection', target: 2 },
+  { key: 'runningRoomInspection', label: 'Running Room Inspection', target: 2 },
+];
+
+function MonthlyCheckTargets({ reports }: { reports: AmbushReport[] }) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const monthName = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  // Filter reports to current month
+  const monthReports = useMemo(() => {
+    const start = new Date(year, month, 1).toISOString();
+    const end = new Date(year, month + 1, 0, 23, 59, 59, 999).toISOString();
+    return reports.filter((r) => r.date >= start && r.date <= end);
+  }, [reports, year, month]);
+
+  // Count checks
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    MONTHLY_TARGETS.forEach((t) => { c[t.key] = 0; });
+    monthReports.forEach((r) => {
+      MONTHLY_TARGETS.forEach((t) => {
+        if ((r as Record<string, unknown>)[t.key]) c[t.key]++;
+      });
+    });
+    return c;
+  }, [monthReports]);
+
+  const targetsMet = MONTHLY_TARGETS.filter((t) => counts[t.key] >= t.target).length;
+  const totalTargets = MONTHLY_TARGETS.length;
+  const percentage = Math.round((targetsMet / totalTargets) * 100);
+
+  return (
+    <Card className="card-hover-shadow">
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Target className="h-4 w-4 text-primary" />
+          Monthly Check Targets
+        </CardTitle>
+        <CardDescription>{monthName}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {/* Summary badge */}
+        <div className="flex items-center justify-between mb-4">
+          <Badge variant={targetsMet === totalTargets ? 'default' : 'outline'} className={`${targetsMet === totalTargets ? 'bg-green-500 text-white border-green-600' : 'border-primary/30 text-primary'}`}>
+            <CheckCircle2 className="h-3 w-3 mr-1" />
+            {targetsMet} of {totalTargets} targets met
+          </Badge>
+          <span className="text-xs text-muted-foreground">{percentage}% achievement</span>
+        </div>
+        {/* Targets grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-1 custom-scrollbar">
+          {MONTHLY_TARGETS.map((t) => {
+            const count = counts[t.key];
+            const pct = Math.min(100, Math.round((count / t.target) * 100));
+            const met = count >= t.target;
+            const nearTarget = pct >= 50;
+            const barColor = met ? 'bg-green-500' : nearTarget ? 'bg-amber-500' : 'bg-red-500';
+            const textColor = met ? 'text-green-600 dark:text-green-400' : nearTarget ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400';
+            return (
+              <div key={t.key} className="p-3 rounded-lg border bg-card hover:bg-muted/20 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-medium truncate mr-2">{t.label}</span>
+                  <span className={`text-xs font-bold ${textColor}`}>{count} / {t.target}</span>
+                </div>
+                <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div className={`h-full rounded-full transition-all duration-500 ${barColor}`} style={{ width: `${Math.min(pct, 100)}%` }} />
+                </div>
+                <div className="flex items-center justify-between mt-1">
+                  <span className="text-[10px] text-muted-foreground">{pct}%</span>
+                  {met && <CheckCircle2 className="h-3 w-3 text-green-500" />}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refreshKey?: number; onNavigate?: (tab: CLITab) => void }) {
   const [fpReports, setFpReports] = useState<FootPlateReport[]>([]);
   const [ambushReports, setAmbushReports] = useState<AmbushReport[]>([]);
@@ -4197,8 +4320,8 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
   const allRecentReports: Array<{ id: string; type: 'footplate' | 'ambush'; date: string; detail: string; meta?: string }> = [
     ...fpReports.map((r) => ({ id: r.id, type: 'footplate' as const, date: r.reportingTime, detail: r.crewName, meta: r.dayNight })),
     ...ambushReports.map((r) => {
-      const passCount = [r.cug, r.ba, r.callOut, r.whistlingCheck, r.speedCheck, r.securingLoad, r.shunting, r.automaticSignal, r.rsValveHandling, r.bagPacking, r.runningRoomInspection, r.cvvrs].filter(Boolean).length;
-      return { id: r.id, type: 'ambush' as const, date: r.date, detail: `${passCount}/12 checks`, meta: r.overspeed ? 'Overspeed!' : undefined };
+      const passCount = [r.cug, r.ba, r.callOut, r.whistlingCheck, r.speedCheck, r.securingLoad, r.shunting, r.automaticSignal, r.rsValveHandling, r.bagPacking, r.runningRoomInspection, r.cvvrs, r.whitelistingCurvature, r.whitelistingLCGate, r.spmAnalysis, r.lobbyInspection].filter(Boolean).length;
+      return { id: r.id, type: 'ambush' as const, date: r.date, detail: `${passCount}/16 checks`, meta: r.overspeed ? 'Overspeed!' : undefined };
     }),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5);
 
@@ -4526,6 +4649,11 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
       {/* Inspection Target Tracker */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.47 }}>
         <InspectionTargetTracker currentCount={monthFp + monthAm} />
+      </motion.div>
+
+      {/* Monthly Check Targets */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.49 }}>
+        <MonthlyCheckTargets reports={allAm} />
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -6109,7 +6237,7 @@ function TimelineView({ userId }: { userId: string }) {
         id: r.id, date: r.date, type: 'ambush' as const,
         title: 'Ambush Inspection',
         detail: (() => {
-          const checks = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'] as const;
+          const checks = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs', 'whitelistingCurvature', 'whitelistingLCGate', 'spmAnalysis', 'lobbyInspection'] as const;
           let pass = 0;
           for (const k of checks) { if ((r as Record<string, unknown>)[k]) pass++; }
           return `${pass}/${checks.length} checks passed${r.overspeed ? ' | ⚠ Overspeed' : ''}`;
@@ -7508,36 +7636,17 @@ function CrewMappingView() {
 
   const crewMap = useMemo(() => {
     const map = new Map<string, { fpReports: FootPlateReport[]; amReports: AmbushReport[] }>();
-    // First, group foot plate reports by crew name
+    // Group foot plate reports by crew name
     fpReports.forEach((fp) => {
       const key = fp.crewName?.trim() || 'Unknown Crew';
       if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
       map.get(key)!.fpReports.push(fp);
     });
-    // Then, for each crew, match ambush reports by the CLI user who inspected that crew
-    // Build a userId -> crewNames mapping from FP reports
-    const userCrewMap = new Map<string, Set<string>>();
-    fpReports.forEach((fp) => {
-      const crewName = fp.crewName?.trim() || 'Unknown Crew';
-      if (!userCrewMap.has(fp.userId)) userCrewMap.set(fp.userId, new Set());
-      userCrewMap.get(fp.userId)!.add(crewName);
-    });
-    // For each ambush report, try to match to a crew based on the CLI user
+    // Group ambush reports by crew name (direct match)
     amReports.forEach((am) => {
-      const crewNames = userCrewMap.get(am.userId);
-      if (crewNames && crewNames.size > 0) {
-        // Assign ambush to all crews this CLI has inspected
-        crewNames.forEach((crewName) => {
-          if (map.has(crewName)) {
-            map.get(crewName)!.amReports.push(am);
-          }
-        });
-      } else {
-        // If no matching crew found, create an entry for this CLI user
-        const key = am.user?.name || 'Unknown';
-        if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
-        map.get(key)!.amReports.push(am);
-      }
+      const key = am.crewName?.trim() || 'Unknown Crew';
+      if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
+      map.get(key)!.amReports.push(am);
     });
     return map;
   }, [fpReports, amReports]);
@@ -7738,15 +7847,16 @@ function AdminReports() {
         const reports = (data.ambushReports && Array.isArray(data.ambushReports) ? data.ambushReports : []) as Array<Record<string, unknown>>;
         if (reports.length === 0) { toast.error('No ambush reports to export'); setDownloading(false); return; }
         csvContent += `AMBUSH REPORTS (${reports.length} records)\n`;
-        csvContent += `Date,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,No Overspeed,Compliance Score,Grade,Status,CLI Name,Employee ID,HQ,Remarks\n`;
+        csvContent += `Date,Crew Name,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,Whitelist.Curve,Whitelist.LCGate,SPM Analysis,Lobby Insp.,No Overspeed,Compliance Score,Grade,Status,CLI Name,Employee ID,HQ,Remarks\n`;
         reports.forEach((r) => {
           const user = r.user as Record<string, unknown> | undefined;
-          const checkKeys = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'];
+          const checkKeys = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs', 'whitelistingCurvature', 'whitelistingLCGate', 'spmAnalysis', 'lobbyInspection'];
           const checkedCount = checkKeys.filter((k) => r[k]).length;
           const score = Math.max(0, Math.round((checkedCount / checkKeys.length) * 100) - (r.overspeed ? 20 : 0) - (r.cug ? 0 : 5) - (r.ba ? 0 : 5) - (r.speedCheck ? 0 : 5));
           const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : score >= 35 ? 'D' : 'F';
           csvContent += [
             escapeCsv(formatCsvDate(String(r.date || ''))),
+            escapeCsv(r.crewName || ''),
             r.cug ? 'Yes' : 'No',
             r.ba ? 'Yes' : 'No',
             r.callOut ? 'Yes' : 'No',
@@ -7760,6 +7870,10 @@ function AdminReports() {
             r.bagPacking ? 'Yes' : 'No',
             r.runningRoomInspection ? 'Yes' : 'No',
             r.cvvrs ? 'Yes' : 'No',
+            r.whitelistingCurvature ? 'Yes' : 'No',
+            r.whitelistingLCGate ? 'Yes' : 'No',
+            r.spmAnalysis ? 'Yes' : 'No',
+            r.lobbyInspection ? 'Yes' : 'No',
             r.overspeed ? 'No' : 'Yes',
             escapeCsv(String(score)),
             escapeCsv(grade),

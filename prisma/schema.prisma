@@ -76,28 +76,33 @@ model FootPlateReport {
 }
 
 model AmbushReport {
-  id                   String   @id @default(cuid())
-  userId               String
-  date                 DateTime
-  cug                  Boolean  @default(false)
-  ba                   Boolean  @default(false)
-  callOut              Boolean  @default(false)
-  whistlingCheck       Boolean  @default(false)
-  speedCheck           Boolean  @default(false)
-  securingLoad         Boolean  @default(false)
-  shunting             Boolean  @default(false)
-  automaticSignal      Boolean  @default(false)
-  unauthorizedPerson   Boolean  @default(false)
-  rsValveHandling      Boolean  @default(false)
-  bagPacking           Boolean  @default(false)
-  runningRoomInspection Boolean @default(false)
-  cvvrs                Boolean  @default(false)
-  overspeed            Boolean  @default(false)
-  remarks              String?
-  notes                String?
-  status               String  @default("submitted") // "submitted", "reviewed", "flagged"
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                     String   @id @default(cuid())
+  userId                 String
+  date                   DateTime
+  crewName               String   @default("") // Same crew as in foot plate report
+  cug                    Boolean  @default(false)  // CUG Check (min 100/month)
+  ba                     Boolean  @default(false)  // BA machine check (min 50/month)
+  callOut                Boolean  @default(false)
+  whistlingCheck         Boolean  @default(false)
+  speedCheck             Boolean  @default(false)  // Speed Check by speed gun (min 80/month)
+  securingLoad           Boolean  @default(false)  // Securing of load (min 10/month)
+  shunting               Boolean  @default(false)  // Shunting monitoring (min 15/month)
+  automaticSignal        Boolean  @default(false)  // Automatic section (min 3/month)
+  unauthorizedPerson     Boolean  @default(false)  // Unauthorised person in cab (min 30/month)
+  rsValveHandling        Boolean  @default(false)  // RS Valve demonstration (min 20/month)
+  bagPacking             Boolean  @default(false)  // Bag Packing (min 30/month)
+  runningRoomInspection  Boolean  @default(false)  // Running/room inspection (min 2/month)
+  cvvrs                  Boolean  @default(false)  // CVVRS (min 2/month)
+  whitelistingCurvature  Boolean  @default(false)  // Whitelisting Check at curvature (min 10/month)
+  whitelistingLCGate     Boolean  @default(false)  // Whitelisting Check at L/C gate (min 10/month)
+  spmAnalysis            Boolean  @default(false)  // SPM Analysis (min 30/month)
+  lobbyInspection        Boolean  @default(false)  // Lobby inspection (min 2/month)
+  overspeed              Boolean  @default(false)
+  remarks                String?
+  notes                  String?
+  status                 String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
