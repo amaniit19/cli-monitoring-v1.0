@@ -5370,23 +5370,6 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
         </motion.div>
       )}
 
-      {abnormalities.length > 0 && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
-          <Card className="border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10 border-t-4 border-t-red-500">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-base text-red-700 dark:text-red-400"><AlertTriangle className="h-5 w-5" />Abnormalities Detected</CardTitle></CardHeader>
-            <CardContent>
-              <div className="space-y-2 max-h-48 overflow-y-auto">
-                {abnormalities.slice(0, 20).map((a, i) => (
-                  <div key={i} className="flex items-center gap-3 py-2 px-3 bg-card dark:bg-red-900/10 rounded-lg border border-red-100 dark:border-red-900">
-                    <XCircle className="h-4 w-4 text-red-500 shrink-0" /><span className="text-sm font-medium text-red-700 dark:text-red-300">{a.type}</span><span className="text-xs text-muted-foreground ml-auto">{formatDate(a.date)}</span>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
-
       {/* Insights Widget */}
       {hasData && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
