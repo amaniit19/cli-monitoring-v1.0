@@ -2526,8 +2526,8 @@ function InspectionCoverageCalendar({ dailyStats }: { dailyStats: Array<{ date: 
 
 // ==================== WEEKLY HEATMAP COMPONENT ====================
 function WeeklyHeatmap({ dailyStats }: { dailyStats: Array<{ date: string; footPlate: number; ambush: number }> }) {
+  const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const heatmapData = useMemo(() => {
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const now = new Date();
     const currentDay = now.getDay();
     const mondayOffset = currentDay === 0 ? 6 : currentDay - 1;
@@ -2545,7 +2545,7 @@ function WeeklyHeatmap({ dailyStats }: { dailyStats: Array<{ date: string; footP
         const dateStr = date.toISOString().split('T')[0];
         const stat = dailyStats.find((s) => s.date === dateStr);
         const count = stat ? stat.footPlate + stat.ambush : 0;
-        week.push({ day: dayNames[d], count, date: dateStr });
+        week.push({ day: DAY_NAMES[d], count, date: dateStr });
       }
       weeks.push(week);
     }
@@ -2588,26 +2588,33 @@ function WeeklyHeatmap({ dailyStats }: { dailyStats: Array<{ date: string; footP
       <CardContent>
         <div className="overflow-x-auto">
           <div className="inline-flex flex-col gap-1 min-w-[320px]">
-            {/* Week labels */}
+            {/* Week labels — each column is a week, showing its date range */}
             <div className="flex items-center gap-1 pl-10">
               {weekLabels.map((label, i) => (
                 <div key={i} className="w-12 text-center text-[10px] text-muted-foreground">{label}</div>
               ))}
             </div>
-            {heatmapData.weeks.map((week, dayIdx) => (
-              <div key={dayIdx} className="flex items-center gap-1">
-                <div className="w-9 text-right text-xs text-muted-foreground pr-1">{week[0].day}</div>
-                {week.map((day, weekIdx) => (
-                  <div
-                    key={weekIdx}
-                    className={`w-12 h-10 rounded-md flex items-center justify-center text-xs font-medium transition-colors cursor-default ${getColor(day.count, heatmapData.maxCount)} ${
-                      day.count > 0 ? 'text-white dark:text-white' : 'text-muted-foreground/50'
-                    }`}
-                    title={`${day.day} ${day.date}: ${day.count} inspection${day.count !== 1 ? 's' : ''}`}
-                  >
-                    {day.count}
-                  </div>
-                ))}
+            {/* Rows = days of the week (Mon–Sun), Columns = 4 weeks */}
+            {DAY_NAMES.map((dayName, dayIdx) => (
+              <div key={dayName} className="flex items-center gap-1">
+                <div className="w-9 text-right text-xs text-muted-foreground pr-1">{dayName}</div>
+                {heatmapData.weeks.map((week, weekIdx) => {
+                  const day = week[dayIdx];
+                  const dateObj = new Date(day.date + 'T00:00:00');
+                  const dateLabel = `${dateObj.getDate()}/${dateObj.getMonth() + 1}`;
+                  return (
+                    <div
+                      key={weekIdx}
+                      className={`w-12 h-10 rounded-md flex flex-col items-center justify-center text-xs transition-colors cursor-default ${getColor(day.count, heatmapData.maxCount)} ${
+                        day.count > 0 ? 'text-white dark:text-white' : 'text-muted-foreground/50'
+                      }`}
+                      title={`${dayName} ${day.date}: ${day.count} inspection${day.count !== 1 ? 's' : ''}`}
+                    >
+                      <span className="text-[9px] leading-none opacity-80">{dateLabel}</span>
+                      <span className="font-medium leading-none mt-0.5">{day.count}</span>
+                    </div>
+                  );
+                })}
               </div>
             ))}
             {/* Legend */}
