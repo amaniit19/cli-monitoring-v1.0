@@ -7017,6 +7017,135 @@ function AdminReports() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [compareOpen, setCompareOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  // === Full Report Download: CSV ===
+  const handleDownloadCSV = async () => {
+    setDownloading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('type', reportType);
+      if (fromDate) params.set('startDate', fromDate);
+      if (toDate) params.set('endDate', toDate);
+      const data = await reportsApi.exportData(params.toString()) as Record<string, unknown>;
+
+      const escapeCsv = (value: unknown): string => {
+        const str = String(value ?? '');
+        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+      const formatCsvDate = (dateStr: string): string => {
+        if (!dateStr) return '';
+        try {
+          const d = new Date(dateStr);
+          if (isNaN(d.getTime())) return dateStr;
+          return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+        } catch { return dateStr; }
+      };
+      const formatCsvDateTime = (dateStr: string): string => {
+        if (!dateStr) return '';
+        try {
+          const d = new Date(dateStr);
+          if (isNaN(d.getTime())) return dateStr;
+          return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        } catch { return dateStr; }
+      };
+
+      let csvContent = '';
+      csvContent += `CLI Work Monitoring System - ${reportType === 'footplate' ? 'Foot Plate' : 'Ambush'} Report\n`;
+      csvContent += `Generated: ${new Date().toLocaleString('en-IN')}\n\n`;
+
+      if (reportType === 'footplate') {
+        const reports = (data.footPlateReports && Array.isArray(data.footPlateReports) ? data.footPlateReports : []) as Array<Record<string, unknown>>;
+        if (reports.length === 0) { toast.error('No foot plate reports to export'); setDownloading(false); return; }
+        csvContent += `FOOT PLATE REPORTS (${reports.length} records)\n`;
+        csvContent += `Date/Time,Crew Name,Train Type,Train No,Loco No,Section,From Station,To Station,From Time,To Time,Day/Night,Signal Check,Available Time,Status,CLI Name,Employee ID,HQ,Notes\n`;
+        reports.forEach((r) => {
+          const user = r.user as Record<string, unknown> | undefined;
+          csvContent += [
+            escapeCsv(formatCsvDateTime(String(r.reportingTime || ''))),
+            escapeCsv(r.crewName || ''),
+            escapeCsv(r.trainType || ''),
+            escapeCsv(r.trainNo || ''),
+            escapeCsv(r.locoNo || ''),
+            escapeCsv(r.section || ''),
+            escapeCsv(r.fromStation || ''),
+            escapeCsv(r.toStation || ''),
+            escapeCsv(r.fromTime ? formatCsvDateTime(String(r.fromTime)) : ''),
+            escapeCsv(r.toTime ? formatCsvDateTime(String(r.toTime)) : ''),
+            escapeCsv(r.dayNight || ''),
+            escapeCsv(r.signalCheck || ''),
+            escapeCsv(r.availableTime || ''),
+            escapeCsv(r.status || ''),
+            escapeCsv(user?.name || ''),
+            escapeCsv(user?.employeeId || ''),
+            escapeCsv(user?.hq || ''),
+            escapeCsv(r.notes || ''),
+          ].join(',') + '\n';
+        });
+      } else {
+        const reports = (data.ambushReports && Array.isArray(data.ambushReports) ? data.ambushReports : []) as Array<Record<string, unknown>>;
+        if (reports.length === 0) { toast.error('No ambush reports to export'); setDownloading(false); return; }
+        csvContent += `AMBUSH REPORTS (${reports.length} records)\n`;
+        csvContent += `Date,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,No Overspeed,Compliance Score,Grade,Status,CLI Name,Employee ID,HQ,Remarks\n`;
+        reports.forEach((r) => {
+          const user = r.user as Record<string, unknown> | undefined;
+          const checkKeys = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs'];
+          const checkedCount = checkKeys.filter((k) => r[k]).length;
+          const score = Math.max(0, Math.round((checkedCount / checkKeys.length) * 100) - (r.overspeed ? 20 : 0) - (r.cug ? 0 : 5) - (r.ba ? 0 : 5) - (r.speedCheck ? 0 : 5));
+          const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : score >= 35 ? 'D' : 'F';
+          csvContent += [
+            escapeCsv(formatCsvDate(String(r.date || ''))),
+            r.cug ? 'Yes' : 'No',
+            r.ba ? 'Yes' : 'No',
+            r.callOut ? 'Yes' : 'No',
+            r.whistlingCheck ? 'Yes' : 'No',
+            r.speedCheck ? 'Yes' : 'No',
+            r.securingLoad ? 'Yes' : 'No',
+            r.shunting ? 'Yes' : 'No',
+            r.automaticSignal ? 'Yes' : 'No',
+            r.unauthorizedPerson ? 'Yes' : 'No',
+            r.rsValveHandling ? 'Yes' : 'No',
+            r.bagPacking ? 'Yes' : 'No',
+            r.runningRoomInspection ? 'Yes' : 'No',
+            r.cvvrs ? 'Yes' : 'No',
+            r.overspeed ? 'No' : 'Yes',
+            escapeCsv(String(score)),
+            escapeCsv(grade),
+            escapeCsv(r.status || ''),
+            escapeCsv(user?.name || ''),
+            escapeCsv(user?.employeeId || ''),
+            escapeCsv(user?.hq || ''),
+            escapeCsv(r.remarks || ''),
+          ].join(',') + '\n';
+        });
+      }
+
+      const BOM = '\uFEFF';
+      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `${reportType}-reports-${toDateString(new Date())}.csv`);
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`${reportType === 'footplate' ? 'Foot Plate' : 'Ambush'} report CSV downloaded!`);
+    } catch { toast.error('Failed to download report'); }
+    finally { setDownloading(false); }
+  };
+
+  // === Full Report Download: PDF ===
+  const handleDownloadPDF = () => {
+    const params = new URLSearchParams();
+    params.set('type', reportType);
+    if (fromDate) params.set('dateFrom', fromDate);
+    if (toDate) params.set('dateTo', toDate);
+    const url = reportsApi.getPdfUrl(params.toString());
+    window.open(url, '_blank');
+    toast.info('PDF report opened in a new tab. Use Print → Save as PDF to download.');
+  };
 
   return (
     <motion.div {...fadeIn}>
@@ -7024,10 +7153,27 @@ function AdminReports() {
         <CardHeader>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <CardTitle className="text-lg">All Reports</CardTitle>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCompareOpen(true)}>
-              <Columns3 className="h-4 w-4" />
-              <span className="hidden sm:inline">Compare</span> Ambush Reports
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Download CSV */}
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleDownloadCSV} disabled={downloading}>
+                {downloading ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : (
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                )}
+                <span className="hidden sm:inline">Download</span> CSV
+              </Button>
+              {/* Download PDF */}
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleDownloadPDF}>
+                <FileDown className="h-4 w-4" />
+                <span className="hidden sm:inline">Download</span> PDF
+              </Button>
+              {/* Compare */}
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCompareOpen(true)}>
+                <Columns3 className="h-4 w-4" />
+                <span className="hidden sm:inline">Compare</span> Ambush
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -7050,6 +7196,10 @@ function AdminReports() {
                 <X className="h-3 w-3" />Clear
               </Button>
             )}
+            <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Info className="h-3.5 w-3.5" />
+              Downloads respect date range & report type filters
+            </div>
           </div>
           <Tabs value={reportType} onValueChange={(v) => setReportType(v as 'footplate' | 'ambush')}>
             <TabsList><TabsTrigger value="footplate">Foot Plate Reports</TabsTrigger><TabsTrigger value="ambush">Ambush Reports</TabsTrigger></TabsList>

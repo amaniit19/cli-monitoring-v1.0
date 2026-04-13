@@ -1472,3 +1472,27 @@ Stage Summary:
 - Report detail dialogs now correctly display all data for both foot plate and ambush reports
 - Dates show as properly formatted strings instead of "Invalid Date"
 - All fields (crew, train, section, stations, times, shift, nomination, signal check) populated correctly
+
+---
+Task ID: fix-admin-report-download
+Agent: Main Orchestrator
+Task: Restore full download report functionality for ambush and footplate in admin Reports tab
+
+Work Log:
+- Investigated the AdminReports component (lines 7015-7064) — found it only had a "Compare Ambush Reports" button, no download/export buttons
+- The download functionality existed only in the separate "Export" tab (ExportData component)
+- Added two new download buttons to the AdminReports component header:
+  - **Download CSV**: Fetches data via reportsApi.exportData() with current report type and date range filters, generates CSV client-side with BOM for Excel UTF-8 compatibility, proper CSV escaping, date formatting (dd/mm/yyyy), and compliance score/grade calculation for ambush reports
+  - **Download PDF**: Opens the PDF report in a new tab via reportsApi.getPdfUrl() with current filters
+- Added loading state with spinner animation during CSV download
+- Added informational text "Downloads respect date range & report type filters" in the date range filter area
+- Both download buttons respect the active tab (footplate/ambush) and date range filters
+- Compilation verified: zero errors, zero lint warnings
+- Dev server running correctly on port 3000
+
+Stage Summary:
+- AdminReports component now has full download functionality directly accessible from the Reports tab
+- Three action buttons in header: Download CSV, Download PDF, Compare Ambush
+- Downloads filter-aware: respects report type (footplate/ambush) and date range (from/to)
+- File naming: `{type}-reports-YYYY-MM-DD.csv` for CSV downloads
+- No API changes required — reuses existing /api/reports/export and /api/reports/pdf endpoints
