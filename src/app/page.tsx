@@ -3786,19 +3786,6 @@ function RemindersInbox() {
     return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
   };
 
-  if (loading) {
-    return (
-      <motion.div {...fadeIn} className="space-y-4">
-        <Card>
-          <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
-          <CardContent className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
-          </CardContent>
-        </Card>
-      </motion.div>
-    );
-  }
-
   return (
     <motion.div {...fadeIn} className="space-y-4">
       <Card>
@@ -3810,7 +3797,11 @@ function RemindersInbox() {
           <CardDescription>Reminders sent to you by the admin</CardDescription>
         </CardHeader>
         <CardContent>
-          {reminders.length === 0 ? (
+          {loading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
+            </div>
+          ) : reminders.length === 0 ? (
             <div className="text-center py-16">
               <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
                 <Bell className="h-7 w-7 text-muted-foreground" />
