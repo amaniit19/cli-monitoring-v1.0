@@ -1929,3 +1929,43 @@ Stage Summary:
 - All changes verified: lint clean, server 200 OK
 - WeeklyHeatmap component definition still in code but unused in Admin (used in CLI Overview? - NO, only used in Admin which is now removed)
 
+---
+Task ID: round17-fix-sidebar-reminders-logout-scroll
+Agent: Main Orchestrator
+Task: Fix multiple UI issues - sidebar, reminders, logout, scroll, branding
+
+Work Log:
+- Fixed `remindersApi is not defined` Runtime ReferenceError:
+  - Root cause: Import statement had `reminderApi` (singular) but code used `remindersApi` (plural)
+  - Added `remindersApi` to the import line in page.tsx
+- Removed Recent Activity section from sidebar:
+  - Removed `<SidebarActivityFeed />` usage from desktop sidebar
+  - Removed entire `SidebarActivityFeed` component definition (~37 lines)
+- Updated branding from "Railway Monitoring" to "UP - Indian Railways":
+  - Desktop sidebar header subtitle
+  - Mobile header subtitle (shows "UP")
+  - Mobile drawer (Sheet) subtitle
+- Fixed sidebar menu scrolling:
+  - Changed nav container from `overflow-y-auto` to `overflow-hidden`
+  - Reduced nav padding from `py-4 space-y-1` to `py-3 space-y-0.5`
+  - Reduced button padding from `py-2.5` to `py-2`
+  - All nav items now fit without scrolling
+- Fixed admin overview auto-scroll-up issue:
+  - Removed `<AnimatePresence mode="wait">` wrapper around admin content render
+  - AnimatePresence exit animations were causing the page to jump to top on re-renders
+  - Content now renders directly without animation wrapper
+- Fixed logout button not working in admin:
+  - Root cause: `effectivePage` useMemo only redirected login→dashboard, not dashboard→login
+  - When `clearAuth()` was called, `isAuthenticated=false` but `page` stayed 'admin-dashboard'
+  - Added condition: if `!isAuthenticated && page is dashboard`, return 'login'
+  - ESLint passes with zero errors, page returns 200 OK
+
+Stage Summary:
+- Reminders in CLI portal now work (fixed missing import)
+- Sidebar shows all menu items without scrolling (compact layout)
+- Recent Activity removed from sidebar bottom
+- Branding updated to "UP - Indian Railways"
+- Admin overview no longer auto-scrolls up on data refresh
+- Admin logout button now works correctly
+- page.tsx: ~8790 lines (reduced by ~50 lines from removing SidebarActivityFeed)
+
