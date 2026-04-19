@@ -1316,7 +1316,7 @@ function SidebarMenu({
             {inboxSlot}
           </div>
         </div>
-        <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} badgeCounts={badgeCounts} />
+        <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} badgeCounts={badgeCounts} extraSlot={extraSlot} />
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -1330,7 +1330,7 @@ function SidebarMenu({
               </div>
             </SheetTitle>
           </SheetHeader>
-          <SidebarNavItems items={items} active={active} onSelectItem={(id: string) => { onSelect(id); setOpen(false); }} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={() => { setOpen(false); onShowShortcuts?.(); }} badgeCounts={badgeCounts} />
+          <SidebarNavItems items={items} active={active} onSelectItem={(id: string) => { onSelect(id); setOpen(false); }} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={() => { setOpen(false); onShowShortcuts?.(); }} badgeCounts={badgeCounts} extraSlot={extraSlot} />
         </SheetContent>
       </Sheet>
     </>
@@ -1340,7 +1340,7 @@ function SidebarMenu({
 
 
 // ==================== SIDEBAR NAV ITEMS ====================
-function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout, onShowShortcuts, badgeCounts }: {
+function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout, onShowShortcuts, badgeCounts, extraSlot }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
   onSelectItem: (id: string) => void;
@@ -1350,6 +1350,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
   onLogout: () => void;
   onShowShortcuts?: () => void;
   badgeCounts?: Record<string, number>;
+  extraSlot?: React.ReactNode;
 }) {
   return (
     <>
