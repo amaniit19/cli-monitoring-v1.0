@@ -72,8 +72,8 @@ import {
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'staff' | 'profile' | 'reminders';
-type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export' | 'reminder-history';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'profile' | 'reminders';
+type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'staff' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
   id: string;
@@ -3887,7 +3887,6 @@ function CLIDashboard() {
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
     { id: 'crew-mapping', label: 'Crew Mapping', icon: <UsersRound className="h-4 w-4" /> },
-    { id: 'staff', label: 'Staff (LP/ALP/CLI)', icon: <FileSpreadsheet className="h-4 w-4" /> },
     { id: 'reminders', label: 'Reminders', icon: <Bell className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
   ];
@@ -3901,7 +3900,6 @@ function CLIDashboard() {
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
     'crew-mapping': 'View crew mapping across foot plate and ambush reports',
-    staff: 'Add and manage LP, ALP, and CLI staff members',
     reminders: 'View reminders received from admin',
     profile: 'Manage your profile information and settings',
   };
@@ -3997,7 +3995,6 @@ function CLIDashboard() {
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger><TabsTrigger value="counseling">Counseling</TabsTrigger><TabsTrigger value="speedometer">Speedometer</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent><TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" userId={user?.id} /></TabsContent><TabsContent value="speedometer" className="mt-4"><SpeedometerReportsTable fromDate={undefined} toDate={undefined} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'crew-mapping': return <CLICrewMappingView userId={user?.id || ''} />;
-      case 'staff': return <StaffManagementView />;
       case 'reminders': return <RemindersInbox />;
       case 'profile': return <ProfilePage />;
     }
@@ -4964,6 +4961,7 @@ function AdminDashboard() {
     { id: 'reports', label: 'Reports & Counseling', icon: <FileText className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'users', label: 'Users', icon: <Users className="h-4 w-4" /> },
+    { id: 'staff', label: 'Staff (LP/ALP/CLI)', icon: <FileSpreadsheet className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
     { id: 'reminder-history', label: 'Reminder History', icon: <SendHorizonal className="h-4 w-4" /> },
   ];
@@ -4973,6 +4971,7 @@ function AdminDashboard() {
     reports: 'View and manage all inspection and counseling reports',
     announcements: 'Create and manage system announcements',
     users: 'Manage CLI user accounts and permissions',
+    staff: 'Add and manage LP, ALP, and CLI staff members',
     export: 'Export report data as CSV or PDF',
     'reminder-history': 'View sent reminders and delivery status',
   };
@@ -5017,8 +5016,8 @@ function AdminDashboard() {
         e.preventDefault();
         setAdminShortcutsOpen((o) => !o);
       }
-      if (e.key >= '1' && e.key <= '7' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'export', '7': 'reminder-history' };
+      if (e.key >= '1' && e.key <= '8' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'staff', '7': 'export', '8': 'reminder-history' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -5034,6 +5033,7 @@ function AdminDashboard() {
       case 'reports': return <AdminReports />;
       case 'announcements': return <AnnouncementsPanel isAdmin={true} />;
       case 'users': return <UsersManagement />;
+      case 'staff': return <StaffManagementView />;
       case 'export': return <ExportData />;
       case 'reminder-history': return <ReminderHistoryPanel />;
     }
