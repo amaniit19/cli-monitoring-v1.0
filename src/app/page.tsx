@@ -717,7 +717,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           <p className="text-xs text-muted-foreground">
             &copy; 2026 Indian Railways. All Rights Reserved.
           </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">Developed and Maintained by Ocenotech Pvt. Ltd</p>
+          <p className="text-sm text-primary font-semibold mt-2">Developed and Maintained by Ocenotech Pvt. Ltd</p>
         </motion.div>
       </motion.div>
 
@@ -1068,6 +1068,53 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
   );
 }
 
+// ==================== FONT SIZE CONTROL ====================
+const FONT_SIZES = [
+  { label: 'A', value: 14, desc: 'Small' },
+  { label: 'A', value: 16, desc: 'Medium' },
+  { label: 'A', value: 18, desc: 'Large' },
+  { label: 'A', value: 20, desc: 'Extra Large' },
+] as const;
+
+function FontSizeControl({ className }: { className?: string }) {
+  const [size, setSize] = useState(() => {
+    if (typeof window === 'undefined') return 16;
+    return parseInt(localStorage.getItem('cli-font-size') || '16', 10) || 16;
+  });
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${size}px`;
+    localStorage.setItem('cli-font-size', String(size));
+  }, [size]);
+
+  return (
+    <div className={`flex items-center gap-1 ${className || ''}`}>
+      {FONT_SIZES.map((s) => (
+        <Tooltip key={s.value}>
+          <TooltipTrigger asChild>
+            <button
+              onClick={() => setSize(s.value)}
+              className={`flex items-center justify-center rounded-md px-1.5 py-1 transition-all duration-150 ${
+                size === s.value
+                  ? 'bg-primary-foreground/20 text-primary-foreground ring-1 ring-primary-foreground/40'
+                  : 'text-primary-foreground/50 hover:text-primary-foreground hover:bg-primary-foreground/10'
+              }`}
+              aria-label={`Font size: ${s.desc}`}
+            >
+              <span className={`${s.value <= 14 ? 'text-[10px]' : s.value <= 16 ? 'text-xs' : s.value <= 18 ? 'text-sm' : 'text-base'} leading-none font-medium`}>
+                A
+              </span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={8}>
+            <p>{s.desc} ({s.value}px)</p>
+          </TooltipContent>
+        </Tooltip>
+      ))}
+    </div>
+  );
+}
+
 // ==================== DARK MODE TOGGLE ====================
 function DarkModeToggle() {
   const { theme, setTheme } = useTheme();
@@ -1363,6 +1410,9 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
             <div className="text-[10px] opacity-60">{userRole}</div>
           </div>
           <DarkModeToggle />
+        </div>
+        <div className="px-2">
+          <FontSizeControl />
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -3274,9 +3324,10 @@ function DashboardFooter() {
             <button className="hover:text-foreground transition-colors" onClick={() => setHelpOpen(true)}>Help</button>
             <button className="hover:text-foreground transition-colors" onClick={() => setContactOpen(true)}>Contact</button>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-end">
             <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-green-500 animate-heartbeat" />Last sync: {lastSync}</span>
-            <span>&copy; 2026 Indian Railways. All Rights Reserved. &mdash; CLI Insight System</span>
+            <span>&copy; 2026 Indian Railways. All Rights Reserved.</span>
+            <span className="font-semibold text-primary">Powered by Ocenotech Pvt. Ltd</span>
           </div>
           {showBackToTop && (
             <button
