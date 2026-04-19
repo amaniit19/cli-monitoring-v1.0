@@ -1267,8 +1267,6 @@ function SidebarMenu({
           </div>
         </div>
         <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} badgeCounts={badgeCounts} />
-        {/* FEATURE 3: Recent Activity Feed - Desktop only */}
-        <SidebarActivityFeed />
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -1289,44 +1287,7 @@ function SidebarMenu({
   );
 }
 
-// ==================== SIDEBAR ACTIVITY FEED (FEATURE 3) ====================
-function SidebarActivityFeed() {
-  const [activities, setActivities] = useState<RecentActivity[]>([]);
 
-  useEffect(() => {
-    activityApi.getRecent().then((data) => {
-      setActivities((data as { activities: RecentActivity[] }).activities?.slice(0, 5) || []);
-    }).catch(() => { /* silent */ });
-  }, []);
-
-  if (activities.length === 0) return null;
-
-  return (
-    <div className="border-t border-primary-foreground/10 px-3 py-3">
-      <div className="flex items-center gap-2 px-1 mb-2">
-        <Activity className="h-3.5 w-3.5 opacity-70" />
-        <span className="text-[11px] font-semibold uppercase tracking-wider opacity-70">Recent Activity</span>
-      </div>
-      <div className="space-y-1 max-h-40 overflow-y-auto">
-        {activities.map((a) => (
-          <div key={a.id} className="flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-primary-foreground/10 transition-colors">
-            <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-              a.type === 'footplate'
-                ? 'bg-green-500/20 text-green-300'
-                : 'bg-amber-500/20 text-amber-300'
-            }`}>
-              {a.type === 'footplate' ? <Train className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] leading-tight font-medium truncate">{a.title}</p>
-              <p className="text-[10px] opacity-50">{formatRelativeTime(a.timestamp)}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // ==================== SIDEBAR NAV ITEMS ====================
 function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, userRole, onLogout, onShowShortcuts, badgeCounts }: {
