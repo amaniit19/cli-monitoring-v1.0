@@ -615,7 +615,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           >
             <img src="/indian_railways_logo.png" alt="Indian Railways Logo" className="w-20 h-20 mx-auto object-contain" />
           </motion.div>
-          <h1 className="text-2xl font-bold text-gradient">CLI Work Monitor</h1>
+          <h1 className="text-2xl font-bold text-gradient">CLI Insight System</h1>
           <p className="text-muted-foreground mt-1">Chief Loco Inspector Monitoring System</p>
           <p className="text-xs text-muted-foreground mt-0.5">Indian Railways</p>
         </div>
@@ -715,9 +715,9 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           transition={{ delay: 0.8 }}
         >
           <p className="text-xs text-muted-foreground">
-            &copy; {new Date().getFullYear()} Indian Railways — CLI Monitoring System
+            &copy; 2026 Indian Railways. All Rights Reserved.
           </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">Powered by Ocenotech Pvt. Ltd</p>
+          <p className="text-[10px] text-muted-foreground/60 mt-1">Developed and Maintained by Ocenotech Pvt. Ltd</p>
         </motion.div>
       </motion.div>
 
@@ -1258,7 +1258,7 @@ function SidebarMenu({
         <div className="p-5 flex items-center gap-3 border-b border-primary-foreground/10">
           <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center text-accent-foreground"><Train className="h-5 w-5" /></div>
           <div className="flex-1">
-            <div className="font-bold text-sm leading-tight">CLI Work Monitor</div>
+            <div className="font-bold text-sm leading-tight">CLI Insight System</div>
             <div className="text-[10px] opacity-70">Railway Monitoring</div>
           </div>
           <div className="flex items-center gap-1">
@@ -1275,7 +1275,7 @@ function SidebarMenu({
             <SheetTitle className="flex items-center gap-3 text-primary-foreground">
               <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center text-accent-foreground"><Train className="h-5 w-5" /></div>
               <div>
-                <div className="text-base font-bold">CLI Work Monitor</div>
+                <div className="text-base font-bold">CLI Insight System</div>
                 <div className="text-xs opacity-70">Railway Monitoring</div>
               </div>
             </SheetTitle>
@@ -3276,7 +3276,7 @@ function DashboardFooter() {
           </div>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-green-500 animate-heartbeat" />Last sync: {lastSync}</span>
-            <span>&copy; {new Date().getFullYear()} CLI Work Monitoring System</span>
+            <span>&copy; 2026 Indian Railways. All Rights Reserved. &mdash; CLI Insight System</span>
           </div>
           {showBackToTop && (
             <button

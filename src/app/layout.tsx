@@ -15,23 +15,23 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CLI Work Monitoring System",
-  description: "Chief Loco Inspector Monitoring System for Indian Railways. Track foot plate inspections, ambush reports, and CLI performance.",
+  title: "CLI Insight System",
+  description: "Chief Loco Inspector Insight System for Indian Railways. Track foot plate inspections, ambush reports, and CLI performance.",
   keywords: ["CLI", "Chief Loco Inspector", "Railways", "Monitoring", "Foot Plate", "Ambush", "Inspection"],
   authors: [{ name: "Indian Railways" }],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
   },
   openGraph: {
-    title: "CLI Work Monitoring System",
-    description: "Chief Loco Inspector Monitoring System for Indian Railways",
-    siteName: "CLI Work Monitor",
+    title: "CLI Insight System",
+    description: "Chief Loco Inspector Insight System for Indian Railways",
+    siteName: "CLI Insight System",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "CLI Work Monitoring System",
-    description: "Chief Loco Inspector Monitoring System for Indian Railways",
+    title: "CLI Insight System",
+    description: "Chief Loco Inspector Insight System for Indian Railways",
   },
 };
 
