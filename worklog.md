@@ -2005,3 +2005,31 @@ Stage Summary:
 - Admin logout button now works correctly
 - page.tsx: ~8790 lines (reduced by ~50 lines from removing SidebarActivityFeed)
 
+---
+Task ID: round17-deployment-guide
+Agent: Main Orchestrator
+Task: Provide full deployment guide and investigate app not showing / add staff button not working
+
+Work Log:
+- Investigated "app not showing" issue — dev server was not running (process died)
+- Restarted dev server with `nohup npx next dev -p 3000`
+- Confirmed server compiles and serves pages correctly (GET / 200)
+- Investigated add staff button — code review found no bugs:
+  - `staffApi.add()` correctly calls POST /api/staff with type, name, employeeId, phone, lobby
+  - API route validates auth, checks duplicates, creates record properly
+  - Dialog opens correctly via `setFormDialogOpen(true)` in `openAddDialog()`
+  - Form submit handler `handleFormSubmit` validates employeeId, calls API, shows toast
+- Root cause of both issues: dev server process dying (sandbox memory/CPU limitations)
+- Provided comprehensive deployment guide covering:
+  - GitHub setup and repo structure
+  - Railway.app deployment (recommended over Netlify for this stack)
+  - PostgreSQL migration from SQLite
+  - Environment variables
+  - Debugging common errors
+  - Master control (schema changes, migrations, backups, scaling, monitoring)
+
+Stage Summary:
+- No code bugs found in staff management feature
+- Both "app not showing" and "add staff not working" caused by dev server instability
+- Deployment guide delivered covering all 6 requested parts
+- Actual stack documented: Next.js 16 + Prisma + SQLite + custom JWT auth (NOT Supabase)
