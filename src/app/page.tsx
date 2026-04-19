@@ -608,12 +608,12 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
         {/* Branding */}
         <div className="text-center mb-8">
           <motion.div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary text-primary-foreground mb-4 shadow-lg shadow-primary/20"
+            className="mb-4"
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
           >
-            <Train className="w-8 h-8" />
+            <img src="/indian_railways_logo.png" alt="Indian Railways Logo" className="w-20 h-20 mx-auto object-contain" />
           </motion.div>
           <h1 className="text-2xl font-bold text-gradient">CLI Work Monitor</h1>
           <p className="text-muted-foreground mt-1">Chief Loco Inspector Monitoring System</p>
@@ -694,7 +694,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           </CardFooter>
         </Card>
 
-        {/* TASK 5: Powered by Indian Railways badge */}
+        {/* Powered by Ocenotech Pvt. Ltd */}
         <motion.div
           className="mt-6 text-center"
           initial={{ opacity: 0 }}
@@ -717,7 +717,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           <p className="text-xs text-muted-foreground">
             &copy; {new Date().getFullYear()} Indian Railways — CLI Monitoring System
           </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">Secure &bull; Reliable &bull; Efficient</p>
+          <p className="text-[10px] text-muted-foreground/60 mt-1">Powered by Ocenotech Pvt. Ltd</p>
         </motion.div>
       </motion.div>
 
