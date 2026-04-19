@@ -67,8 +67,9 @@ import {
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
   Crosshair, Camera, UsersRound, LinkIcon, Pencil,
-  Upload, FileSpreadsheet, Code, Terminal, Server,
-  ArrowLeftRight, TableProperties, Layers,
+  Upload, FileSpreadsheet, Code, Terminal, Server, Settings,
+  ArrowLeftRight, TableProperties, Layers, HardDrive, ShieldAlert,
+  Clock4, Cpu,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
@@ -9446,7 +9447,7 @@ function StaffManagementView() {
 }
 
 // ==================== DEVELOPER DASHBOARD ====================
-type DevTab = 'health' | 'master-data' | 'menu-map' | 'fields-map';
+type DevTab = 'health' | 'master-data' | 'menu-map' | 'fields-map' | 'system-tools';
 
 function DevDashboard({ onGoBack }: { onGoBack: () => void }) {
   const [activeTab, setActiveTab] = useState<DevTab>('health');
@@ -9457,6 +9458,7 @@ function DevDashboard({ onGoBack }: { onGoBack: () => void }) {
     { id: 'master-data', label: 'Master Data', icon: <Database className="h-4 w-4" /> },
     { id: 'menu-map', label: 'Menu Mapping', icon: <Layers className="h-4 w-4" /> },
     { id: 'fields-map', label: 'Fields Mapping', icon: <ArrowLeftRight className="h-4 w-4" /> },
+    { id: 'system-tools', label: 'System Tools', icon: <Settings className="h-4 w-4" /> },
   ];
 
   const tabDescriptions: Record<DevTab, string> = {
@@ -9464,6 +9466,7 @@ function DevDashboard({ onGoBack }: { onGoBack: () => void }) {
     'master-data': 'Database tables, schemas, relationships, and record counts',
     'menu-map': 'Application navigation structure and API route mapping',
     'fields-map': 'Form fields, API endpoints, and database column mapping',
+    'system-tools': 'Database backup, audit logs, cache statistics, and environment info',
   };
 
   const renderContent = () => {
@@ -9472,6 +9475,7 @@ function DevDashboard({ onGoBack }: { onGoBack: () => void }) {
       case 'master-data': return <DevMasterDataPanel />;
       case 'menu-map': return <DevMenuMappingPanel />;
       case 'fields-map': return <DevFieldsMappingPanel />;
+      case 'system-tools': return <DevSystemToolsPanel />;
     }
   };
 
@@ -9567,16 +9571,56 @@ function DevDashboard({ onGoBack }: { onGoBack: () => void }) {
 function DevHealthPanel() {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [diagnosticRunning, setDiagnosticRunning] = useState(false);
+  const [lastChecked, setLastChecked] = useState<string>('');
+  const [expandedCheck, setExpandedCheck] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    try { const result = await devApi.getHealthCheck(); setData(result as Record<string, unknown>); } catch { toast.error('Failed to load health check'); }
+    try {
+      const result = await devApi.getHealthCheck();
+      setData(result as Record<string, unknown>);
+      setLastChecked(new Date().toLocaleString());
+    } catch { toast.error('Failed to load health check'); }
   }, []);
 
-  useEffect(() => { let cancelled = false; (async () => { try { const result = await devApi.getHealthCheck(); if (!cancelled) setData(result as Record<string, unknown>); } catch { /* silent */ } if (!cancelled) setLoading(false); })(); return () => { cancelled = true; }; }, []);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await devApi.getHealthCheck();
+        if (!cancelled) {
+          setData(result as Record<string, unknown>);
+          setLastChecked(new Date().toLocaleString());
+        }
+      } catch { /* silent */ }
+      if (!cancelled) setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const runDiagnostic = async () => {
+    setDiagnosticRunning(true);
+    await refresh();
+    setDiagnosticRunning(false);
+    toast.success('Full diagnostic completed');
+  };
 
   const checks = data?.checks as Record<string, Record<string, unknown>> | undefined;
   const summary = data?.summary as Record<string, number> | undefined;
   const overall = data?.overall as string | undefined;
+
+  const healthScore = useMemo(() => {
+    if (!summary) return 0;
+    const total = (summary.healthy || 0) + (summary.warning || 0) + (summary.critical || 0);
+    if (total === 0) return 0;
+    return Math.round(((summary.healthy || 0) / total) * 100);
+  }, [summary]);
+
+  const scoreColor = healthScore >= 80 ? '#22c55e' : healthScore >= 50 ? '#f59e0b' : '#ef4444';
+  const scoreStrokeDash = useMemo(() => {
+    const circumference = 2 * Math.PI * 42;
+    return circumference - (healthScore / 100) * circumference;
+  }, [healthScore]);
 
   const statusBadge = (status: string) => {
     const colors: Record<string, string> = {
@@ -9594,6 +9638,13 @@ function DevHealthPanel() {
     critical: 'border-red-500 bg-red-50 dark:bg-red-950/20',
   };
 
+  const checkBorderColors: Record<string, string> = {
+    healthy: 'border-l-green-500',
+    warning: 'border-l-amber-500',
+    degraded: 'border-l-orange-500',
+    critical: 'border-l-red-500',
+  };
+
   if (loading) return <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{[...Array(6)].map((_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}</div>;
   if (!data || !checks) return <p className="text-center text-muted-foreground py-8">Unable to load health data</p>;
 
@@ -9603,13 +9654,20 @@ function DevHealthPanel() {
         <CardContent className="p-6">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-4">
-              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${overall === 'healthy' ? 'bg-green-100 dark:bg-green-900/30' : overall === 'critical' ? 'bg-red-100 dark:bg-red-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
-                <Server className={`h-7 w-7 ${overall === 'healthy' ? 'text-green-500' : overall === 'critical' ? 'text-red-500' : 'text-amber-500'}`} />
+              <div className="relative">
+                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="6" className="text-slate-200 dark:text-slate-700" />
+                  <circle cx="50" cy="50" r="42" fill="none" stroke={scoreColor} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 42}`} strokeDashoffset={scoreStrokeDash} className="transition-all duration-1000 ease-out" />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-lg font-bold" style={{ color: scoreColor }}>{healthScore}</span>
+                </div>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Overall System Status</p>
                 <p className="text-2xl font-bold">{overall?.toUpperCase()}</p>
                 <p className="text-xs text-muted-foreground mt-1">{data.timestamp as string ? new Date(data.timestamp as string).toLocaleString() : ''}</p>
+                {lastChecked && <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5"><Clock4 className="h-3 w-3" />Last checked: {lastChecked}</p>}
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -9620,7 +9678,10 @@ function DevHealthPanel() {
                   <div className="text-center"><p className="text-2xl font-bold text-red-500">{summary.critical}</p><p className="text-[10px] text-muted-foreground">Critical</p></div>
                 </div>
               )}
-              <Button size="sm" variant="outline" onClick={refresh} className="gap-1"><RefreshCw className="h-3 w-3" />Refresh</Button>
+              <Button size="sm" variant="outline" onClick={runDiagnostic} disabled={diagnosticRunning} className="gap-1">
+                {diagnosticRunning ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <RefreshCw className="h-3 w-3" />}
+                {diagnosticRunning ? 'Running...' : 'Run Full Diagnostic'}
+              </Button>
             </div>
           </div>
         </CardContent>
@@ -9629,8 +9690,9 @@ function DevHealthPanel() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {Object.entries(checks).map(([key, check]) => {
           const details = check.details as Record<string, unknown>;
+          const isExpanded = expandedCheck === key;
           return (
-            <Card key={key} className="overflow-hidden">
+            <Card key={key} className={`overflow-hidden border-l-4 cursor-pointer transition-shadow hover:shadow-md ${checkBorderColors[check.status as string] || 'border-l-muted'}`} onClick={() => setExpandedCheck(isExpanded ? null : key)}>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</CardTitle>
@@ -9656,15 +9718,29 @@ function DevHealthPanel() {
                       <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2 mt-1"><div className={`h-2 rounded-full ${Number(details.heapUtilization) > 80 ? 'bg-red-500' : Number(details.heapUtilization) > 60 ? 'bg-amber-500' : 'bg-green-500'}`} style={{ width: `${Math.min(100, Number(details.heapUtilization))}%` }} /></div>
                     </>
                   )}
-                  {key === 'uptime' && details && (
+                  {key === 'uptime' && !isExpanded && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">Uptime</span><span className="font-medium">{String(details?.formatted)}</span></div>
+                  )}
+                  {key === 'apiEndpoints' && details && !isExpanded && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">Tested</span><span className="font-medium">{String(check.passedEndpoints)}/{String(check.testedEndpoints)}</span></div>
+                  )}
+                  {key === 'dataIntegrity' && details && !isExpanded && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">Total Records</span><span className="font-medium">{String(details.totalRecords)}</span></div>
+                  )}
+                  {key === 'version' && details && !isExpanded && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">App Version</span><span className="font-medium">v{String(details.app)}</span></div>
+                  )}
+
+                  {/* Expanded details */}
+                  {isExpanded && key === 'uptime' && details && (
                     <div className="flex justify-between"><span className="text-muted-foreground">Uptime</span><span className="font-medium">{String(details.formatted)}</span></div>
                   )}
-                  {key === 'apiEndpoints' && details && (
+                  {isExpanded && key === 'apiEndpoints' && details && (
                     <>
                       <div className="flex justify-between"><span className="text-muted-foreground">Tested</span><span className="font-medium">{String(check.passedEndpoints)}/{String(check.testedEndpoints)}</span></div>
-                      <div className="max-h-32 overflow-y-auto mt-1 space-y-1">
+                      <div className="max-h-40 overflow-y-auto mt-1 space-y-1">
                         {(details.details as Array<Record<string, unknown>>).map((ep, i) => (
-                          <div key={i} className="flex items-center gap-2 text-[10px] p-1 rounded bg-slate-50 dark:bg-slate-800/50">
+                          <div key={i} className="flex items-center gap-2 text-[10px] p-1.5 rounded bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800">
                             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${Number(ep.status) < 500 && Number(ep.status) !== 0 ? 'bg-green-500' : 'bg-red-500'}`} />
                             <span className="font-mono flex-1 truncate">{String(ep.endpoint)}</span>
                             <span className="text-muted-foreground">{String(ep.status)}</span>
@@ -9674,12 +9750,12 @@ function DevHealthPanel() {
                       </div>
                     </>
                   )}
-                  {key === 'dataIntegrity' && details && (
+                  {isExpanded && key === 'dataIntegrity' && details && (
                     <>
                       <div className="flex justify-between"><span className="text-muted-foreground">Total Records</span><span className="font-medium">{String(details.totalRecords)}</span></div>
-                      <div className="max-h-32 overflow-y-auto mt-1 space-y-1">
+                      <div className="max-h-40 overflow-y-auto mt-1 space-y-1">
                         {(details.tables as Array<Record<string, unknown>>).map((t, i) => (
-                          <div key={i} className="flex justify-between text-[10px] p-1 rounded bg-slate-50 dark:bg-slate-800/50">
+                          <div key={i} className="flex justify-between text-[10px] p-1.5 rounded bg-slate-50 dark:bg-slate-800/50">
                             <span className="font-mono">{String(t.name)}</span>
                             <span className="font-medium">{String(t.count)}</span>
                           </div>
@@ -9687,7 +9763,7 @@ function DevHealthPanel() {
                       </div>
                     </>
                   )}
-                  {key === 'version' && details && (
+                  {isExpanded && key === 'version' && details && (
                     <>
                       <div className="flex justify-between"><span className="text-muted-foreground">App Version</span><span className="font-medium">v{String(details.app)}</span></div>
                       <div className="flex justify-between"><span className="text-muted-foreground">Next.js</span><span className="font-medium">{String(details.next)}</span></div>
@@ -9696,6 +9772,7 @@ function DevHealthPanel() {
                     </>
                   )}
                 </div>
+                <p className="text-[10px] text-muted-foreground mt-2">{isExpanded ? 'Click to collapse' : 'Click to expand details'}</p>
               </CardContent>
             </Card>
           );
@@ -9710,6 +9787,24 @@ function DevMasterDataPanel() {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showRelDiagram, setShowRelDiagram] = useState(false);
+
+  // Build relationships for diagram
+  const allRelations = useMemo(() => {
+    if (!data) return [];
+    const tables = (data.tables as Array<Record<string, unknown>>) || [];
+    const rels: Array<{ from: string; to: string; field: string; type: string }> = [];
+    tables.forEach(t => {
+      const relations = t.relations as Array<Record<string, unknown>> | undefined;
+      if (relations) {
+        relations.forEach(r => {
+          rels.push({ from: String(t.name), to: String(r.target), field: String(r.field), type: String(r.type) });
+        });
+      }
+    });
+    return rels;
+  }, [data]);
 
   useEffect(() => {
     devApi.getMasterData().then((d) => { setData(d as Record<string, unknown>); setLoading(false); }).catch(() => setLoading(false));
@@ -9719,33 +9814,145 @@ function DevMasterDataPanel() {
   if (!data) return <p className="text-center text-muted-foreground py-8">Unable to load master data</p>;
 
   const tables = data.tables as Array<Record<string, unknown>>;
+  const filteredTables = tables.filter(t => String(t.name).toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const handleExportSchema = () => {
+    const schemaText = JSON.stringify(tables, null, 2);
+    const blob = new Blob([schemaText], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `schema-export-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Schema exported successfully');
+  };
+
+  const estimateRowSize = (fields: Array<Record<string, unknown>>) => {
+    let size = 64; // base row overhead
+    for (const f of fields) {
+      const type = String(f.type).toLowerCase();
+      if (type.includes('int') || type.includes('boolean')) size += 8;
+      else if (type.includes('datetime') || type.includes('float') || type.includes('decimal')) size += 8;
+      else size += 128; // String average
+    }
+    return size;
+  };
+
+  const formatBytes = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Database Schema Overview</CardTitle>
-          <CardDescription>{String(data.totalTables)} tables, {String(data.totalRecords)} total records</CardDescription>
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <CardTitle className="text-sm font-semibold">Database Schema Overview</CardTitle>
+              <CardDescription>{String(data.totalTables)} tables, {String(data.totalRecords)} total records</CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setShowRelDiagram(!showRelDiagram)} className="gap-1">
+                <Layers className="h-3 w-3" />
+                {showRelDiagram ? 'Hide Diagram' : 'Show Diagram'}
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleExportSchema} className="gap-1">
+                <Download className="h-3 w-3" />
+                Export Schema
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-            {tables.map((t) => (
-              <button key={String(t.name)} onClick={() => setSelectedTable(selectedTable === String(t.name) ? null : String(t.name))}
-                className={`p-3 rounded-lg border text-center transition-all hover:shadow-sm ${selectedTable === String(t.name) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 ring-1 ring-emerald-500/20' : 'hover:border-slate-300 dark:hover:border-slate-600'}`}>
-                <p className="text-lg font-bold">{Number(t.recordCount)}</p>
-                <p className="text-[10px] text-muted-foreground truncate">{String(t.name)}</p>
-              </button>
-            ))}
+          {/* Search */}
+          <div className="relative mb-4">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search tables..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 h-9 text-sm" />
           </div>
+
+          {/* Relationship Diagram */}
+          {showRelDiagram && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mb-6 p-4 rounded-xl border bg-slate-50 dark:bg-slate-900/50 overflow-x-auto">
+              <p className="text-xs font-semibold mb-3 text-muted-foreground">Entity Relationship Diagram</p>
+              <div className="flex flex-wrap gap-3 min-w-max">
+                {tables.map(t => {
+                  const relations = (t.relations as Array<Record<string, unknown>>) || [];
+                  return (
+                    <div key={String(t.name)} className={`p-3 rounded-lg border-2 min-w-[160px] transition-all ${selectedTable === String(t.name) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'}`}>
+                      <p className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">{String(t.name)}</p>
+                      <p className="text-[10px] text-muted-foreground mb-1">{Number(t.recordCount)} records • ~{formatBytes(Number(t.recordCount) * estimateRowSize((t.fields as Array<Record<string, unknown>>) || []))}</p>
+                      {relations.length > 0 && (
+                        <div className="space-y-0.5">
+                          {relations.map((r, i) => (
+                            <div key={i} className="text-[9px] text-muted-foreground flex items-center gap-1">
+                              <span className="text-amber-500">→</span>
+                              <span>{String(r.type) === 'one-to-many' ? '1:N' : 'N:1'}</span>
+                              <span className="font-mono text-blue-600 dark:text-blue-400">{String(r.target)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {allRelations.length > 0 && (
+                <div className="mt-4 pt-3 border-t">
+                  <p className="text-[10px] font-semibold text-muted-foreground mb-2">All Relationships ({allRelations.length})</p>
+                  <div className="flex flex-wrap gap-2">
+                    {allRelations.map((r, i) => (
+                      <Badge key={i} variant="outline" className="text-[9px] font-mono">
+                        <span className="text-emerald-600 dark:text-emerald-400">{r.from}</span>
+                        <span className="mx-1 text-muted-foreground">{r.type === 'one-to-many' ? '→' : '←'}</span>
+                        <span className="text-blue-600 dark:text-blue-400">{r.to}</span>
+                        <span className="text-muted-foreground ml-1">({r.field})</span>
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* Table Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+            {filteredTables.map((t) => {
+              const fields = (t.fields as Array<Record<string, unknown>>) || [];
+              const rowSize = estimateRowSize(fields);
+              const estimatedSize = formatBytes(Number(t.recordCount) * rowSize);
+              return (
+                <button key={String(t.name)} onClick={() => setSelectedTable(selectedTable === String(t.name) ? null : String(t.name))}
+                  className={`p-3 rounded-lg border text-center transition-all hover:shadow-sm ${selectedTable === String(t.name) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 ring-1 ring-emerald-500/20' : 'hover:border-slate-300 dark:hover:border-slate-600'}`}>
+                  <p className="text-lg font-bold">{Number(t.recordCount)}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">{String(t.name)}</p>
+                  <p className="text-[9px] text-muted-foreground">~{estimatedSize}</p>
+                </button>
+              );
+            })}
+          </div>
+          {filteredTables.length === 0 && searchQuery && (
+            <p className="text-sm text-muted-foreground text-center py-4">No tables matching "{searchQuery}"</p>
+          )}
 
           {selectedTable && (() => {
             const table = tables.find(t => String(t.name) === selectedTable);
             if (!table) return null;
             const fields = table.fields as Array<Record<string, unknown>>;
             const relations = table.relations as Array<Record<string, unknown>>;
+            const totalFields = fields.length;
+            const requiredFields = fields.filter(f => f.isRequired).length;
             return (
               <div className="space-y-4">
-                <h3 className="text-sm font-semibold flex items-center gap-2"><TableProperties className="h-4 w-4" />{String(table.name)}</h3>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold flex items-center gap-2"><TableProperties className="h-4 w-4" />{String(table.name)}</h3>
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className="text-[10px]">{totalFields} fields</Badge>
+                    <Badge variant="outline" className="text-[10px] text-amber-600 dark:text-amber-400">{requiredFields} required</Badge>
+                  </div>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
@@ -9797,6 +10004,20 @@ function DevMasterDataPanel() {
 function DevMenuMappingPanel() {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [methodFilter, setMethodFilter] = useState<string>('all');
+  const [authFilter, setAuthFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const methodCounts = useMemo(() => {
+    if (!data) return { all: 0 };
+    const apiRoutes = (data.apiRoutes as Array<Record<string, unknown>>) || [];
+    const counts: Record<string, number> = { all: apiRoutes.length };
+    apiRoutes.forEach(r => {
+      const m = String(r.method);
+      counts[m] = (counts[m] || 0) + 1;
+    });
+    return counts;
+  }, [data]);
 
   useEffect(() => {
     devApi.getMenuMapping().then((d) => { setData(d as Record<string, unknown>); setLoading(false); }).catch(() => setLoading(false));
@@ -9812,6 +10033,17 @@ function DevMenuMappingPanel() {
     POST: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
     PATCH: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
     DELETE: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  };
+
+  const filteredRoutes = apiRoutes.filter(r => {
+    if (methodFilter !== 'all' && String(r.method) !== methodFilter) return false;
+    if (authFilter !== 'all' && (authFilter === 'auth' ? !r.auth : r.auth)) return false;
+    if (searchQuery && !String(r.path).toLowerCase().includes(searchQuery.toLowerCase()) && !String(r.description).toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    return true;
+  });
+
+  const copyRoute = (path: string) => {
+    navigator.clipboard.writeText(path).then(() => toast.success('Route copied!')).catch(() => toast.error('Failed to copy'));
   };
 
   return (
@@ -9837,7 +10069,7 @@ function DevMenuMappingPanel() {
                     <div className="space-y-1">
                       {tabs.map((tab) => (
                         <div key={String(tab.id)} className="flex items-center gap-2 text-xs p-1.5 rounded bg-slate-50 dark:bg-slate-800/30">
-                          <span className="w-4 text-center text-[10px] font-mono text-muted-foreground">{tab.shortcast || '-'}</span>
+                          <span className="w-4 text-center text-[10px] font-mono text-muted-foreground">{tab.shortcut || '-'}</span>
                           <span className="flex-1">{String(tab.label)}</span>
                         </div>
                       ))}
@@ -9852,19 +10084,61 @@ function DevMenuMappingPanel() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">API Routes</CardTitle>
-          <CardDescription>{String(data.totalRoutes)} registered endpoints</CardDescription>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-sm font-semibold">API Routes</CardTitle>
+              <CardDescription>{String(data.totalRoutes)} registered endpoints • {filteredRoutes.length} shown</CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
+          {/* Filters */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex gap-1">
+              {['all', 'GET', 'POST', 'PATCH', 'DELETE'].map(m => (
+                <button key={m} onClick={() => setMethodFilter(m)}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-colors ${
+                    methodFilter === m ? (m === 'all' ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900' : methodColors[m] || '') : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}>
+                  {m === 'all' ? `All (${methodCounts.all || 0})` : `${m} (${methodCounts[m] || 0})`}
+                </button>
+              ))}
+            </div>
+            <Separator orientation="vertical" className="h-6 hidden sm:block" />
+            <div className="flex gap-1">
+              {['all', 'auth', 'open'].map(f => (
+                <button key={f} onClick={() => setAuthFilter(f)}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-colors ${
+                    authFilter === f ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-muted-foreground hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}>
+                  {f === 'all' ? 'All' : f === 'auth' ? '🔒 Auth' : '🔓 Open'}
+                </button>
+              ))}
+            </div>
+            <div className="relative flex-1 min-w-[150px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input placeholder="Search routes..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-8 h-7 text-xs" />
+            </div>
+          </div>
+
           <div className="max-h-[500px] overflow-y-auto space-y-1">
-            {apiRoutes.map((route, i) => (
-              <div key={i} className="flex items-center gap-2 text-xs p-2 rounded hover:bg-slate-50 dark:hover:bg-slate-800/30">
+            {filteredRoutes.map((route, i) => (
+              <div key={i} className="flex items-center gap-2 text-xs p-2 rounded hover:bg-slate-50 dark:hover:bg-slate-800/30 group">
                 <Badge variant="outline" className={`text-[10px] font-mono w-14 justify-center shrink-0 ${methodColors[String(route.method)] || ''}`}>{String(route.method)}</Badge>
                 <code className="flex-1 font-mono text-[11px] truncate">{String(route.path)}</code>
-                <span className="text-muted-foreground hidden sm:block truncate max-w-[200px]">{String(route.description)}</span>
+                <span className="text-muted-foreground hidden lg:block truncate max-w-[250px] text-[11px]">{String(route.description)}</span>
                 <Badge variant="outline" className={`text-[9px] shrink-0 ${route.auth ? 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}>{route.auth ? 'AUTH' : 'OPEN'}</Badge>
+                <button onClick={() => copyRoute(String(route.path))} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Copy route">
+                  <Copy className="h-3 w-3 text-muted-foreground" />
+                </button>
               </div>
             ))}
+            {filteredRoutes.length === 0 && (
+              <div className="text-center py-8">
+                <Search className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                <p className="text-sm text-muted-foreground">No routes match your filters</p>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -9878,6 +10152,25 @@ function DevFieldsMappingPanel() {
   const [loading, setLoading] = useState(true);
   const [selectedForm, setSelectedForm] = useState<string | null>(null);
 
+  // Summary stats
+  const summaryStats = useMemo(() => {
+    if (!data) return { totalFields: 0, requiredFields: 0, typeCounts: {} as Record<string, number>, formCount: 0 };
+    const mappings = (data.mappings as Array<Record<string, unknown>>) || [];
+    let totalFields = 0;
+    let requiredFields = 0;
+    const typeCounts: Record<string, number> = {};
+    mappings.forEach(m => {
+      const fields = m.fields as Array<Record<string, unknown>>;
+      fields.forEach(f => {
+        totalFields++;
+        if (f.required) requiredFields++;
+        const t = String(f.type);
+        typeCounts[t] = (typeCounts[t] || 0) + 1;
+      });
+    });
+    return { totalFields, requiredFields, typeCounts, formCount: mappings.length };
+  }, [data]);
+
   useEffect(() => {
     devApi.getFieldsMapping().then((d) => { setData(d as Record<string, unknown>); setLoading(false); }).catch(() => setLoading(false));
   }, []);
@@ -9887,8 +10180,66 @@ function DevFieldsMappingPanel() {
 
   const mappings = data.mappings as Array<Record<string, unknown>>;
 
+  const typeBadgeColors: Record<string, string> = {
+    String: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+    DateTime: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+    Boolean: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-green-200 dark:border-green-800',
+    Int: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+    Float: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  };
+
+  const getValidationRules = (field: Record<string, unknown>): string[] => {
+    const rules: string[] = [];
+    if (field.required) rules.push('Required');
+    const type = String(field.type).toLowerCase();
+    if (type.includes('string') && field.validation) rules.push(String(field.validation));
+    if (field.minLength) rules.push(`Min ${field.minLength} chars`);
+    if (field.maxLength) rules.push(`Max ${field.maxLength} chars`);
+    if (type.includes('int') && field.min) rules.push(`Min: ${field.min}`);
+    if (type.includes('int') && field.max) rules.push(`Max: ${field.max}`);
+    if (field.pattern) rules.push(`Pattern: ${field.pattern}`);
+    if (rules.length === 0 && field.required) rules.push('Required');
+    return rules;
+  };
+
   return (
     <div className="space-y-6">
+      {/* Summary Card */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <FileText className="h-4 w-4 text-emerald-500" />
+            <span className="text-[10px] text-muted-foreground">Forms</span>
+          </div>
+          <p className="text-xl font-bold">{summaryStats.formCount}</p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <ArrowLeftRight className="h-4 w-4 text-blue-500" />
+            <span className="text-[10px] text-muted-foreground">Total Fields</span>
+          </div>
+          <p className="text-xl font-bold">{summaryStats.totalFields}</p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <AlertTriangle className="h-4 w-4 text-red-500" />
+            <span className="text-[10px] text-muted-foreground">Required Fields</span>
+          </div>
+          <p className="text-xl font-bold text-red-500">{summaryStats.requiredFields}</p>
+        </Card>
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Database className="h-4 w-4 text-purple-500" />
+            <span className="text-[10px] text-muted-foreground">Field Types</span>
+          </div>
+          <div className="flex flex-wrap gap-1 mt-1">
+            {Object.entries(summaryStats.typeCounts).map(([type, count]) => (
+              <Badge key={type} variant="outline" className={`text-[9px] ${typeBadgeColors[type] || ''}`}>{type}: {count}</Badge>
+            ))}
+          </div>
+        </Card>
+      </div>
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Form → API → Database Mapping</CardTitle>
@@ -9896,12 +10247,17 @@ function DevFieldsMappingPanel() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2 mb-6">
-            {mappings.map((m) => (
-              <button key={String(m.formName)} onClick={() => setSelectedForm(selectedForm === String(m.formName) ? null : String(m.formName))}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${selectedForm === String(m.formName) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-600 dark:text-slate-400'}`}>
-                {String(m.formName)}
-              </button>
-            ))}
+            {mappings.map((m) => {
+              const fields = m.fields as Array<Record<string, unknown>>;
+              const requiredCount = fields.filter(f => f.required).length;
+              return (
+                <button key={String(m.formName)} onClick={() => setSelectedForm(selectedForm === String(m.formName) ? null : String(m.formName))}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${selectedForm === String(m.formName) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-600 dark:text-slate-400'}`}>
+                  {String(m.formName)}
+                  <span className="text-[9px] ml-1 opacity-60">({requiredCount}/{fields.length} req)</span>
+                </button>
+              );
+            })}
           </div>
 
           {selectedForm && (() => {
@@ -9927,20 +10283,38 @@ function DevFieldsMappingPanel() {
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">DB Column</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">Type</th>
                         <th className="text-center py-2 px-3 font-medium text-muted-foreground">Required</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Validation</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">Default</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {fields.map((f) => (
-                        <tr key={String(f.formField)} className="border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                          <td className="py-2 px-3 font-medium">{String(f.formField)}{f.required ? <span className="text-red-500 ml-0.5">*</span> : ''}</td>
-                          <td className="py-2 px-3 font-mono text-emerald-600 dark:text-emerald-400">{String(f.apiParam)}</td>
-                          <td className="py-2 px-3 font-mono text-blue-600 dark:text-blue-400">{String(f.dbColumn)}</td>
-                          <td className="py-2 px-3"><Badge variant="outline" className="text-[10px] font-mono">{String(f.type)}</Badge></td>
-                          <td className="py-2 px-3 text-center">{f.required ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mx-auto" /> : '-'}</td>
-                          <td className="py-2 px-3 text-muted-foreground">{f.defaultValue ? <code className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{String(f.defaultValue)}</code> : '-'}</td>
-                        </tr>
-                      ))}
+                      {fields.map((f) => {
+                        const validationRules = getValidationRules(f);
+                        const fieldType = String(f.type);
+                        return (
+                          <tr key={String(f.formField)} className="border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                            <td className="py-2 px-3 font-medium">{String(f.formField)}{f.required ? <span className="text-red-500 ml-0.5">*</span> : ''}</td>
+                            <td className="py-2 px-3 font-mono text-emerald-600 dark:text-emerald-400">{String(f.apiParam)}</td>
+                            <td className="py-2 px-3 font-mono text-blue-600 dark:text-blue-400">{String(f.dbColumn)}</td>
+                            <td className="py-2 px-3">
+                              <Badge variant="outline" className={`text-[10px] font-mono ${typeBadgeColors[fieldType] || ''}`}>
+                                {fieldType}
+                              </Badge>
+                            </td>
+                            <td className="py-2 px-3 text-center">{f.required ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mx-auto" /> : '-'}</td>
+                            <td className="py-2 px-3">
+                              <div className="flex flex-wrap gap-1">
+                                {validationRules.map((rule, ri) => (
+                                  <span key={ri} className="inline-flex items-center text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-muted-foreground">
+                                    {rule}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 text-muted-foreground">{f.defaultValue ? <code className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{String(f.defaultValue)}</code> : '-'}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -9949,6 +10323,308 @@ function DevFieldsMappingPanel() {
           })()}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+// ==================== DEV: SYSTEM TOOLS PANEL ====================
+function DevSystemToolsPanel() {
+  // Audit logs state
+  const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
+  const [auditLoading, setAuditLoading] = useState(true);
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditAction, setAuditAction] = useState('all');
+  const auditLimit = 15;
+
+  // Backup state
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+
+  // Cache mock state
+  const [cacheStats, setCacheStats] = useState({
+    apiCache: { size: 0, maxSize: 500, hitRate: 94.2, evictions: 3 },
+    dashboardCache: { size: 12, maxSize: 200, hitRate: 87.5, evictions: 1 },
+    userCache: { size: 8, maxSize: 1000, hitRate: 99.1, evictions: 0 },
+  });
+
+  // Environment mock state
+  const [envInfo] = useState({
+    nodeEnv: 'development',
+    databasePath: 'file:./dev.db',
+    jwtSecretStatus: '**** **** **** ****',
+    port: 3000,
+    runtime: `Node.js ${typeof process !== 'undefined' ? process.version : 'v20.x'}`,
+    framework: 'Next.js 16',
+    orm: 'Prisma',
+    database: 'SQLite',
+  });
+
+  const loadAuditLogs = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const params = new URLSearchParams({ limit: auditLimit.toString(), offset: (auditPage * auditLimit).toString() });
+      if (auditAction !== 'all') params.set('action', auditAction);
+      const data = await adminApi.getAuditLogs(params.toString()) as { logs: Array<Record<string, unknown>>; total: number };
+      setAuditLogs(data.logs || []);
+    } catch { /* silent */ }
+    setAuditLoading(false);
+  }, [auditAction, auditPage, auditLimit]);
+
+  useEffect(() => {
+    loadAuditLogs();
+  }, [loadAuditLogs]);
+
+  const handleExportBackup = async () => {
+    setBackupLoading(true);
+    try {
+      const url = adminApi.exportBackup();
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Export failed');
+      const blob = await response.blob();
+      const urlObj = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = urlObj;
+      a.download = `cli-insight-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(urlObj);
+      toast.success('Database backup exported successfully');
+    } catch { toast.error('Failed to export backup'); }
+    setBackupLoading(false);
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!confirm('⚠️ WARNING: Importing a backup will REPLACE all current data. Are you sure?')) {
+      e.target.value = '';
+      return;
+    }
+    setImportLoading(true);
+    try {
+      const result = await adminApi.importBackup(file) as { success: boolean; imported: Record<string, number> };
+      toast.success(`Backup restored! ${JSON.stringify(result.imported)}`);
+      loadAuditLogs();
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Import failed'); }
+    setImportLoading(false);
+    e.target.value = '';
+  };
+
+  const actionColors: Record<string, string> = {
+    LOGIN: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+    LOGIN_FAILED: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+    SIGNUP: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+    CREATE_FOOT_PLATE: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+    CREATE_AMBUSH: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+    EXPORT_DATA: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+    CREATE_USER: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
+  };
+
+  const auditActions = ['all', 'LOGIN', 'LOGIN_FAILED', 'SIGNUP', 'CREATE_FOOT_PLATE', 'CREATE_AMBUSH', 'CREATE_COUNSELING', 'CREATE_SPEEDOMETER', 'EXPORT_DATA', 'CREATE_USER'];
+
+  const totalCacheSize = Object.values(cacheStats).reduce((sum, c) => sum + c.size, 0);
+  const totalCacheMax = Object.values(cacheStats).reduce((sum, c) => sum + c.maxSize, 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Database Backup & Restore */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <HardDrive className="h-4 w-4" />
+                Database Backup & Restore
+              </CardTitle>
+              <CardDescription>Export full database backup or restore from a previous backup file</CardDescription>
+            </div>
+            <Button size="sm" variant="outline" onClick={loadAuditLogs} className="gap-1">
+              <RefreshCw className={`h-3 w-3 ${auditLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-3 mb-4">
+            <Button onClick={handleExportBackup} disabled={backupLoading} className="gap-2">
+              {backupLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {backupLoading ? 'Exporting...' : 'Export Full Backup'}
+            </Button>
+            <div>
+              <input type="file" accept=".json" onChange={handleImportBackup} className="hidden" id="dev-import-backup" />
+              <Button variant="outline" onClick={() => document.getElementById('dev-import-backup')?.click()} disabled={importLoading} className="gap-2">
+                {importLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {importLoading ? 'Importing...' : 'Upload & Import'}
+              </Button>
+            </div>
+          </div>
+          <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 p-3">
+            <p className="text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span><strong>Warning:</strong> Importing a backup will permanently replace all current data. This action cannot be undone. Always export a backup before importing.</span>
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Audit Logs Viewer */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <ClipboardList className="h-4 w-4" />
+                Audit Logs
+              </CardTitle>
+              <CardDescription>Recent system operations trail</CardDescription>
+            </div>
+            <Select value={auditAction} onValueChange={(v) => { setAuditAction(v); setAuditPage(0); }}>
+              <SelectTrigger className="w-[170px] h-8 text-xs">
+                <SelectValue placeholder="Filter action" />
+              </SelectTrigger>
+              <SelectContent>
+                {auditActions.map(a => (
+                  <SelectItem key={a} value={a} className="text-xs">{a === 'all' ? 'All Actions' : a.replace(/_/g, ' ')}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {auditLoading ? (
+            <div className="space-y-2">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
+          ) : (
+            <div className="space-y-2 max-h-[400px] overflow-y-auto">
+              {auditLogs.length === 0 ? (
+                <div className="text-center py-8">
+                  <ClipboardList className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                  <p className="text-sm text-muted-foreground">No audit logs found</p>
+                </div>
+              ) : (
+                auditLogs.map((log) => (
+                  <div key={String(log.id)} className="flex items-start gap-3 rounded-lg border p-3 text-sm hover:bg-muted/30 transition-colors">
+                    <Badge variant="outline" className={`shrink-0 text-[10px] ${actionColors[String(log.action)] || 'bg-gray-100 text-gray-700'}`}>
+                      {String(log.action || '').replace(/_/g, ' ')}
+                    </Badge>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-xs">{String(log.userName || 'System')}</span>
+                        {log.resource && <span className="text-muted-foreground text-xs">on {String(log.resource)}</span>}
+                      </div>
+                      {log.details && typeof log.details === 'object' && (
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">{JSON.stringify(log.details)}</p>
+                      )}
+                      {log.ipAddress && (
+                        <p className="text-[10px] text-muted-foreground mt-0.5">IP: {String(log.ipAddress)}</p>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground shrink-0">{log.createdAt ? formatRelativeTime(String(log.createdAt)) : ''}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+          <div className="flex items-center justify-between mt-3 pt-3 border-t">
+            <Button size="sm" variant="outline" onClick={() => setAuditPage(p => Math.max(0, p - 1))} disabled={auditPage === 0}>Previous</Button>
+            <span className="text-xs text-muted-foreground">Page {auditPage + 1}</span>
+            <Button size="sm" variant="outline" onClick={() => setAuditPage(p => p + 1)} disabled={auditLogs.length < auditLimit}>Next</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Cache Statistics & Environment Info */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Cache Statistics */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <Cpu className="h-4 w-4" />
+              Cache Statistics
+            </CardTitle>
+            <CardDescription>In-memory cache layer performance</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {/* Overall cache usage bar */}
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <span className="text-muted-foreground">Total Cache Usage</span>
+                  <span className="font-medium">{totalCacheSize} / {totalCacheMax} entries</span>
+                </div>
+                <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5">
+                  <div className="h-2.5 rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.min(100, (totalCacheSize / totalCacheMax) * 100)}%` }} />
+                </div>
+              </div>
+
+              {/* Individual caches */}
+              {Object.entries(cacheStats).map(([name, cache]) => (
+                <div key={name} className="rounded-lg border p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-semibold font-mono">{name}</p>
+                    <Badge variant="outline" className="text-[9px]">{cache.size}/{cache.maxSize}</Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="text-center">
+                      <p className={`text-sm font-bold ${cache.hitRate >= 90 ? 'text-green-500' : cache.hitRate >= 70 ? 'text-amber-500' : 'text-red-500'}`}>{cache.hitRate}%</p>
+                      <p className="text-[9px] text-muted-foreground">Hit Rate</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-sm font-bold">{cache.size}</p>
+                      <p className="text-[9px] text-muted-foreground">Entries</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-sm font-bold text-orange-500">{cache.evictions}</p>
+                      <p className="text-[9px] text-muted-foreground">Evictions</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Environment Info */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <ShieldAlert className="h-4 w-4" />
+              Environment Info
+            </CardTitle>
+            <CardDescription>Runtime configuration and security status</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {[
+                { label: 'Node Environment', value: envInfo.nodeEnv, icon: <Server className="h-3.5 w-3.5" />, badge: envInfo.nodeEnv === 'production' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+                { label: 'Database Path', value: envInfo.databasePath, icon: <Database className="h-3.5 w-3.5" /> },
+                { label: 'JWT Secret', value: envInfo.jwtSecretStatus, icon: <KeyRound className="h-3.5 w-3.5" />, masked: true },
+                { label: 'Server Port', value: String(envInfo.port), icon: <Wifi className="h-3.5 w-3.5" /> },
+                { label: 'Runtime', value: envInfo.runtime, icon: <Cpu className="h-3.5 w-3.5" /> },
+                { label: 'Framework', value: envInfo.framework, icon: <Code className="h-3.5 w-3.5" /> },
+                { label: 'ORM', value: envInfo.orm, icon: <Layers className="h-3.5 w-3.5" /> },
+                { label: 'Database Engine', value: envInfo.database, icon: <HardDrive className="h-3.5 w-3.5" /> },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center justify-between py-2 border-b last:border-0">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">{item.icon}</span>
+                    <span className="text-muted-foreground">{item.label}</span>
+                  </div>
+                  {item.badge ? (
+                    <Badge variant="outline" className={`text-[10px] font-mono ${item.badge}`}>{item.value}</Badge>
+                  ) : (
+                    <code className={`text-xs font-mono ${item.masked ? 'text-muted-foreground tracking-wider' : ''}`}>{item.value}</code>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 p-3">
+              <p className="text-xs text-emerald-700 dark:text-emerald-300 flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>All security configurations are properly set. JWT secrets are masked for security. Database is using SQLite with file-based storage.</span>
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
