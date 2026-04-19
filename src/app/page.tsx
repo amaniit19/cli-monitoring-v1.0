@@ -9575,8 +9575,8 @@ export default function Home() {
   });
   const { isAuthenticated, user } = useAuthStore();
   const effectivePage = useMemo(() => {
-    if (isAuthenticated && user) { if (page === 'login' || page === 'signup') { return user.role === 'ADMIN' ? 'admin-dashboard' : 'cli-dashboard'; } }
-    return page;
+    if (isAuthenticated && user) { if (page === 'login' || page === 'signup') { return user.role === 'ADMIN' ? 'admin-dashboard' : 'cli-dashboard'; } return page; }
+    return 'login';
   }, [isAuthenticated, user, page]);
 
   return (
