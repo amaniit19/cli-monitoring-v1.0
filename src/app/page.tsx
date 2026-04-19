@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi, remindersApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1245,7 +1245,7 @@ function SidebarMenu({
       {/* Mobile header - TASK 4: notification bell added */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 bg-primary text-primary-foreground shadow-md backdrop-blur-md border-b border-primary-foreground/10">
         <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></Button>
-        <div className="flex items-center gap-2"><Train className="h-5 w-5" /><span className="font-semibold text-sm">CLI Monitor</span><span className="text-xs opacity-70">UP</span></div>
+        <div className="flex items-center gap-2"><Train className="h-5 w-5" /><span className="font-semibold text-sm">CLI Monitor</span></div>
         <div className="ml-auto flex items-center gap-1">
           <NotificationBell />
           {inboxSlot}
@@ -1259,7 +1259,7 @@ function SidebarMenu({
           <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center text-accent-foreground"><Train className="h-5 w-5" /></div>
           <div className="flex-1">
             <div className="font-bold text-sm leading-tight">CLI Work Monitor</div>
-            <div className="text-[10px] opacity-70">UP - Indian Railways</div>
+            <div className="text-[10px] opacity-70">Railway Monitoring</div>
           </div>
           <div className="flex items-center gap-1">
             <NotificationBell />
@@ -1267,6 +1267,8 @@ function SidebarMenu({
           </div>
         </div>
         <SidebarNavItems items={items} active={active} onSelectItem={onSelect} dividerAfter={dividerAfter} userName={userName} userRole={userRole} onLogout={onLogout} onShowShortcuts={onShowShortcuts} badgeCounts={badgeCounts} />
+        {/* FEATURE 3: Recent Activity Feed - Desktop only */}
+        <SidebarActivityFeed />
       </aside>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -1276,7 +1278,7 @@ function SidebarMenu({
               <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center text-accent-foreground"><Train className="h-5 w-5" /></div>
               <div>
                 <div className="text-base font-bold">CLI Work Monitor</div>
-                <div className="text-xs opacity-70">UP - Indian Railways</div>
+                <div className="text-xs opacity-70">Railway Monitoring</div>
               </div>
             </SheetTitle>
           </SheetHeader>
@@ -1284,6 +1286,45 @@ function SidebarMenu({
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+// ==================== SIDEBAR ACTIVITY FEED (FEATURE 3) ====================
+function SidebarActivityFeed() {
+  const [activities, setActivities] = useState<RecentActivity[]>([]);
+
+  useEffect(() => {
+    activityApi.getRecent().then((data) => {
+      setActivities((data as { activities: RecentActivity[] }).activities?.slice(0, 5) || []);
+    }).catch(() => { /* silent */ });
+  }, []);
+
+  if (activities.length === 0) return null;
+
+  return (
+    <div className="border-t border-primary-foreground/10 px-3 py-3">
+      <div className="flex items-center gap-2 px-1 mb-2">
+        <Activity className="h-3.5 w-3.5 opacity-70" />
+        <span className="text-[11px] font-semibold uppercase tracking-wider opacity-70">Recent Activity</span>
+      </div>
+      <div className="space-y-1 max-h-40 overflow-y-auto">
+        {activities.map((a) => (
+          <div key={a.id} className="flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-primary-foreground/10 transition-colors">
+            <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+              a.type === 'footplate'
+                ? 'bg-green-500/20 text-green-300'
+                : 'bg-amber-500/20 text-amber-300'
+            }`}>
+              {a.type === 'footplate' ? <Train className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] leading-tight font-medium truncate">{a.title}</p>
+              <p className="text-[10px] opacity-50">{formatRelativeTime(a.timestamp)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1301,12 +1342,12 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
 }) {
   return (
     <>
-      <nav className="flex-1 py-3 px-3 space-y-0.5 overflow-hidden">
+      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
         {items.map((item, idx) => (
           <React.Fragment key={item.id}>
             <button
               onClick={() => { onSelectItem(item.id); }}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-200 relative group sidebar-nav-hover ${
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 relative group sidebar-nav-hover ${
                 active === item.id
                   ? 'bg-primary-foreground/15 text-primary-foreground font-medium sidebar-active-glow'
                   : 'text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground'
@@ -3720,22 +3761,15 @@ function RemindersInbox() {
     senderEmployeeId: string;
   }>>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
     remindersApi.getReceived().then((data) => {
-      if (cancelled) return;
       setReminders((data as { reminders: typeof reminders }).reminders || []);
-    }).catch((err) => {
-      if (cancelled) return;
-      const msg = err instanceof Error ? err.message : 'Failed to load reminders';
-      setError(msg);
+    }).catch(() => {
+      toast.error('Failed to load reminders');
     }).finally(() => {
-      if (cancelled) return;
       setLoading(false);
     });
-    return () => { cancelled = true; };
   }, []);
 
   const formatDate = (dateStr: string) => {
@@ -3766,17 +3800,6 @@ function RemindersInbox() {
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
-            </div>
-          ) : error ? (
-            <div className="text-center py-16">
-              <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
-                <XCircle className="h-7 w-7 text-red-500" />
-              </div>
-              <p className="text-muted-foreground font-medium">Failed to load reminders</p>
-              <p className="text-sm text-muted-foreground/70 mt-1">{error}</p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => { setError(null); setLoading(true); remindersApi.getReceived().then((data) => { setReminders((data as { reminders: typeof reminders }).reminders || []); }).catch((e) => { setError(e instanceof Error ? e.message : 'Failed to load'); }).finally(() => { setLoading(false); }); }}>
-                <RefreshCw className="h-3.5 w-3.5 mr-1.5" />Retry
-              </Button>
             </div>
           ) : reminders.length === 0 ? (
             <div className="text-center py-16">
@@ -5029,7 +5052,7 @@ function AdminDashboard() {
               )}
             </div>
           </div>
-          <div key={activeTab}>{renderContent()}</div>
+          <AnimatePresence mode="wait"><div key={activeTab}>{renderContent()}</div></AnimatePresence>
         </div>
         <DashboardFooter />
         <ReportDetailDialog
@@ -5437,12 +5460,46 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
     finally { setSeeding(false); }
   };
 
+  const complianceData = useMemo(() => {
+    if (!data) return [];
+    const stats = data.ambushCheckStats;
+    if (!stats) return [];
+    const total = stats.total || 0;
+    if (total === 0) return [];
+    const checkLabels: Record<string, string> = {
+      cug: 'CUG',
+      ba: 'BA',
+      callOut: 'Call Out',
+      whistling: 'Whistling',
+      speedCheck: 'Speed Check',
+      securingLoad: 'Securing Load',
+      shunting: 'Shunting',
+      autoSignal: 'Auto Signal',
+      overspeed: 'No Overspeed',
+      cvvrs: 'CVVRS',
+    };
+    return Object.entries(stats)
+      .filter(([key]) => key !== 'total')
+      .map(([key, pass]) => ({
+        name: checkLabels[key] || key,
+        pass: key === 'overspeed' ? total - pass : pass,
+        fail: key === 'overspeed' ? pass : total - pass,
+        total,
+        rate: key === 'overspeed' ? Math.round(((total - pass) / total) * 100) : Math.round((pass / total) * 100),
+      }));
+  }, [data]);
+
   if (loading || !data) return (<div className="space-y-4"><div className="flex gap-2">{['week', 'month', 'year'].map((p) => <Skeleton key={p} className="h-9 w-20" />)}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}</div></div>);
 
   const { summary, dailyStats, sectionStats, abnormalities } = data;
   const hasData = summary.totalReports > 0;
   const dailyChartConfig = { footPlate: { label: 'Foot Plate', color: '#0B3D91' }, ambush: { label: 'Ambush', color: '#F59E0B' } };
   const COLORS = ['#0B3D91', '#F59E0B', '#2563EB', '#DC2626', '#7c3aed', '#0284c7'];
+
+  const complianceConfig = {
+    pass: { label: 'Pass', color: '#16A34A' },
+    fail: { label: 'Fail', color: '#DC2626' },
+  };
 
   // TASK 2: Monthly summary data
   const currentMonth = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -5653,6 +5710,30 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
         </motion.div>
       </div>
 
+      {/* TASK 1: Ambush Check Compliance Chart */}
+      {hasData && complianceData.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+          <Card className="chart-card-lift hover:shadow-md transition-shadow">
+            <CardHeader>
+              <CardTitle className="text-base">Ambush Check Compliance</CardTitle>
+              <CardDescription>Pass rate across all ambush inspections</CardDescription>
+            </CardHeader>
+            <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
+              <ChartContainer config={complianceConfig} className="h-[300px] w-full">
+                <BarChart data={complianceData} layout="vertical" margin={{ left: 0, right: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+                  <XAxis type="number" domain={[0, 'dataMax']} />
+                  <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 11 }} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="pass" fill="var(--color-pass)" radius={[0, 4, 4, 0]} stackId="a" />
+                  <Bar dataKey="fail" fill="var(--color-fail)" radius={[0, 4, 4, 0]} stackId="a" />
+                </BarChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
       {/* Insights Widget */}
       {hasData && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
@@ -5662,7 +5743,7 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
               <CardDescription>Key performance indicators derived from your data</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <InsightCard
                   label="Most Active CLI"
                   value={(() => {
@@ -5687,11 +5768,33 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
                   icon={<BarChart3 className="h-5 w-5 text-primary" />}
                   color="primary"
                 />
+                <InsightCard
+                  label="Compliance Rate"
+                  value={(() => {
+                    const stats = data.ambushCheckStats;
+                    const total = stats?.total || 0;
+                    if (total === 0) return 'N/A';
+                    const passKeys = ['cug', 'ba', 'callOut', 'whistling', 'speedCheck', 'securingLoad', 'shunting', 'autoSignal', 'cvvrs'];
+                    let totalPass = 0;
+                    let totalChecks = 0;
+                    passKeys.forEach((k) => {
+                      if (stats[k] !== undefined) { totalPass += stats[k]; totalChecks += total; }
+                    });
+                    return totalChecks > 0 ? `${Math.round((totalPass / totalChecks) * 100)}%` : 'N/A';
+                  })()}
+                  icon={<CheckCircle2 className="h-5 w-5 text-purple-600" />}
+                  color="purple"
+                />
               </div>
             </CardContent>
           </Card>
         </motion.div>
       )}
+
+      {/* Weekly Activity Heatmap */}
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 }}>
+        <WeeklyHeatmap dailyStats={dailyStats} />
+      </motion.div>
 
       {/* Inspection Coverage Calendar */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.66 }}>
@@ -5737,6 +5840,13 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
         <QuickActionsWidget hasData={hasData} onNavigate={onNavigate} />
       </motion.div>
+
+      {/* Inspection Target Tracker (Admin) */}
+      {hasData && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.76 }}>
+          <InspectionTargetTracker currentCount={summary.totalReports} target={summary.totalCLIs > 0 ? summary.totalCLIs * 5 : 20} label={`Team Target (5/CLI × ${summary.totalCLIs} CLIs)`} />
+        </motion.div>
+      )}
 
       {/* FEATURE 2: Inspection Gap Alert */}
       <InspectionGapAlert />
@@ -8774,8 +8884,7 @@ export default function Home() {
   });
   const { isAuthenticated, user } = useAuthStore();
   const effectivePage = useMemo(() => {
-    if (isAuthenticated && user) { return page === 'login' || page === 'signup' ? (user.role === 'ADMIN' ? 'admin-dashboard' : 'cli-dashboard') : page; }
-    if (!isAuthenticated && (page === 'cli-dashboard' || page === 'admin-dashboard')) { return 'login'; }
+    if (isAuthenticated && user) { if (page === 'login' || page === 'signup') { return user.role === 'ADMIN' ? 'admin-dashboard' : 'cli-dashboard'; } }
     return page;
   }, [isAuthenticated, user, page]);
 
