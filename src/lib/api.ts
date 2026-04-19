@@ -241,6 +241,7 @@ export const cliSummaryApi = {
 
 export const staffApi = {
   getAll: (params?: string) => apiRequest(`/api/staff${params ? `?${params}` : ''}`),
+  getGlobal: (search?: string) => apiRequest(`/api/staff/global${search ? `?search=${encodeURIComponent(search)}` : ''}`),
   add: (data: { type: string; name?: string; employeeId: string; phone?: string; lobby?: string }) =>
     apiRequest('/api/staff', { method: 'POST', body: data }),
   update: (data: { id: string; name?: string; phone?: string; lobby?: string }) =>

@@ -2428,3 +2428,28 @@ Stage Summary:
 - All API endpoints verified working
 - Lint clean, zero errors
 - page.tsx: ~10,910 lines (up from ~10,234)
+
+---
+Task ID: 6
+Agent: Main Orchestrator
+Task: Make staff directory global - available across all report forms application-wide
+
+Work Log:
+- Created `/api/staff/global` endpoint: GET returns all staff members across all users, deduplicated by (employeeId, type), grouped by LP/ALP/CLI, supports search filter
+- Added `staffApi.getGlobal()` to `lib/api.ts`
+- Rewrote `CrewNameCombobox` component to merge data from two sources:
+  1. User's own Crew Members (from `crewApi.getAll()`)
+  2. Global Staff Directory (from `staffApi.getGlobal()`)
+- Combobox now shows grouped sections: "My Crew Members", "LP Staff Directory", "ALP Staff Directory", "CLI Staff Directory"
+- Each source has color-coded badges: Crew (green), LP (blue), ALP (amber), CLI (purple)
+- Added "Add & use" option that auto-saves custom entries to CrewMember for future reuse
+- Updated admin Staff tab label to "Staff Directory" with description "Global staff directory used across all report forms"
+- Added "Global" badge to Staff Management header indicating staff is shared across all CLIs
+- Removed developer dashboard (1436 lines, all dev API routes, devApi from lib/api.ts)
+
+Stage Summary:
+- Staff added by admin in Staff Directory tab is now available to ALL CLIs when generating reports
+- Foot Plate and Ambush report crew name dropdowns search from global staff + own crew members
+- CLIs can still type custom crew names which auto-save for future use
+- Zero lint errors, page loads at HTTP 200
+- New API: GET /api/staff/global (authenticated, returns deduplicated staff across all users)

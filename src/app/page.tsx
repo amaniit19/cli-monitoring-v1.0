@@ -1555,13 +1555,41 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
 function CrewNameCombobox({ value, onChange }: { value: string; onChange: (val: string) => void }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [crewOptions, setCrewOptions] = useState<Array<{ name: string; crewId: string }>>([]);
+  const [crewOptions, setCrewOptions] = useState<Array<{ name: string; crewId: string; source: 'crew' | 'staff-lp' | 'staff-alp' | 'staff-cli' }>>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    crewApi.getAll().then((data) => {
-      const res = data as { crewMembers: CrewMember[] };
-      setCrewOptions((res.crewMembers || []).map((m) => ({ name: m.name, crewId: m.crewId })));
+    // Fetch both user's own crew members AND global staff directory
+    Promise.all([
+      crewApi.getAll().then((data) => {
+        const res = data as { crewMembers: CrewMember[] };
+        return (res.crewMembers || []).map((m) => ({ name: m.name, crewId: m.crewId, source: 'crew' as const }));
+      }),
+      staffApi.getGlobal().then((data) => {
+        const res = data as { staffMembers: Array<{ id: string; name: string | null; employeeId: string; type: string; lobby: string | null }> };
+        return (res.staffMembers || []).map((s) => ({
+          name: s.name || s.employeeId,
+          crewId: s.employeeId,
+          source: (`staff-${s.type.toLowerCase()}`) as 'staff-lp' | 'staff-alp' | 'staff-cli',
+        }));
+      }),
+    ]).then(([crews, staff]) => {
+      // Merge: crew members first, then staff (deduplicate by name)
+      const nameSet = new Set<string>();
+      const merged: typeof crewOptions = [];
+      for (const c of crews) {
+        if (!nameSet.has(c.name.toLowerCase())) {
+          nameSet.add(c.name.toLowerCase());
+          merged.push(c);
+        }
+      }
+      for (const s of staff) {
+        if (!nameSet.has(s.name.toLowerCase())) {
+          nameSet.add(s.name.toLowerCase());
+          merged.push(s);
+        }
+      }
+      setCrewOptions(merged);
     }).catch(() => {});
   }, []);
 
@@ -1571,11 +1599,39 @@ function CrewNameCombobox({ value, onChange }: { value: string; onChange: (val: 
     return crewOptions.filter((c) => c.name.toLowerCase().includes(q) || c.crewId.toLowerCase().includes(q));
   }, [crewOptions, search]);
 
+  const crewItems = useMemo(() => filtered.filter((c) => c.source === 'crew'), [filtered]);
+  const staffLpItems = useMemo(() => filtered.filter((c) => c.source === 'staff-lp'), [filtered]);
+  const staffAlpItems = useMemo(() => filtered.filter((c) => c.source === 'staff-alp'), [filtered]);
+  const staffCliItems = useMemo(() => filtered.filter((c) => c.source === 'staff-cli'), [filtered]);
+
   const handleSelect = (name: string) => {
     onChange(name);
     setOpen(false);
     setSearch('');
   };
+
+  const handleCustomUse = (customName: string) => {
+    onChange(customName);
+    setOpen(false);
+    setSearch('');
+    // Auto-save custom crew name to CrewMember for future use
+    if (customName.trim()) {
+      crewApi.add({ name: customName.trim(), crewId: `CUSTOM-${Date.now()}` }).catch(() => {});
+    }
+  };
+
+  const sourceBadge = (source: string) => {
+    if (source === 'crew') return <Badge variant="outline" className="font-mono text-[10px] shrink-0 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800">Crew</Badge>;
+    const label = source.replace('staff-', '').toUpperCase();
+    const colors: Record<string, string> = {
+      'staff-lp': 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-800',
+      'staff-alp': 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800',
+      'staff-cli': 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/30 dark:text-purple-300 dark:border-purple-800',
+    };
+    return <Badge variant="outline" className={`font-mono text-[10px] shrink-0 ${colors[source] || ''}`}>{label}</Badge>;
+  };
+
+  const hasAnyResults = crewItems.length > 0 || staffLpItems.length > 0 || staffAlpItems.length > 0 || staffCliItems.length > 0;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -1587,24 +1643,59 @@ function CrewNameCombobox({ value, onChange }: { value: string; onChange: (val: 
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
         <Command shouldFilter={false}>
-          <CommandInput ref={inputRef} placeholder="Search crew members..." value={search} onValueChange={setSearch} />
-          <CommandList>
-            <CommandEmpty>No crew members found.</CommandEmpty>
-            <CommandGroup>
-              {filtered.map((crew) => (
-                <CommandItem key={crew.crewId} value={crew.name} onSelect={() => handleSelect(crew.name)} className="flex items-center gap-2">
-                  <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary shrink-0">{crew.name.charAt(0).toUpperCase()}</div>
-                  <span className="flex-1 truncate">{crew.name}</span>
-                  <Badge variant="outline" className="font-mono text-[10px] shrink-0">{crew.crewId}</Badge>
-                </CommandItem>
-              ))}
-            </CommandGroup>
+          <CommandInput ref={inputRef} placeholder="Search crew & staff directory..." value={search} onValueChange={setSearch} />
+          <CommandList className="max-h-[300px] overflow-y-auto">
+            <CommandEmpty>No matching crew or staff found.</CommandEmpty>
+            {crewItems.length > 0 && (
+              <CommandGroup heading="My Crew Members">
+                {crewItems.map((crew) => (
+                  <CommandItem key={`crew-${crew.crewId}`} value={crew.name} onSelect={() => handleSelect(crew.name)} className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">{crew.name.charAt(0).toUpperCase()}</div>
+                    <span className="flex-1 truncate">{crew.name}</span>
+                    {sourceBadge(crew.source)}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {staffLpItems.length > 0 && (
+              <CommandGroup heading="LP Staff Directory">
+                {staffLpItems.map((s) => (
+                  <CommandItem key={`lp-${s.crewId}`} value={s.name} onSelect={() => handleSelect(s.name)} className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-[10px] font-bold text-blue-700 dark:text-blue-300 shrink-0">{s.name.charAt(0).toUpperCase()}</div>
+                    <span className="flex-1 truncate">{s.name}</span>
+                    {sourceBadge(s.source)}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {staffAlpItems.length > 0 && (
+              <CommandGroup heading="ALP Staff Directory">
+                {staffAlpItems.map((s) => (
+                  <CommandItem key={`alp-${s.crewId}`} value={s.name} onSelect={() => handleSelect(s.name)} className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-[10px] font-bold text-amber-700 dark:text-amber-300 shrink-0">{s.name.charAt(0).toUpperCase()}</div>
+                    <span className="flex-1 truncate">{s.name}</span>
+                    {sourceBadge(s.source)}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {staffCliItems.length > 0 && (
+              <CommandGroup heading="CLI Staff Directory">
+                {staffCliItems.map((s) => (
+                  <CommandItem key={`cli-${s.crewId}`} value={s.name} onSelect={() => handleSelect(s.name)} className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center text-[10px] font-bold text-purple-700 dark:text-purple-300 shrink-0">{s.name.charAt(0).toUpperCase()}</div>
+                    <span className="flex-1 truncate">{s.name}</span>
+                    {sourceBadge(s.source)}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
             {/* Option to enter custom name */}
             <CommandSeparator />
             <CommandGroup>
-              <CommandItem onSelect={() => { onChange(search || value); setOpen(false); setSearch(''); }} className="text-primary">
+              <CommandItem onSelect={() => handleCustomUse(search || value)} className="text-primary">
                 <Plus className="h-4 w-4 mr-2" />
-                Use &ldquo;{search || value || 'custom'}&rdquo;
+                Add &amp; use &ldquo;{search || value || 'custom'}&rdquo;
               </CommandItem>
             </CommandGroup>
           </CommandList>
@@ -4965,7 +5056,7 @@ function AdminDashboard() {
     { id: 'reports', label: 'Reports & Counseling', icon: <FileText className="h-4 w-4" /> },
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'users', label: 'Users', icon: <Users className="h-4 w-4" /> },
-    { id: 'staff', label: 'Staff (LP/ALP/CLI)', icon: <FileSpreadsheet className="h-4 w-4" /> },
+    { id: 'staff', label: 'Staff Directory', icon: <FileSpreadsheet className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
     { id: 'reminder-history', label: 'Reminder History', icon: <SendHorizonal className="h-4 w-4" /> },
   ];
@@ -4975,7 +5066,7 @@ function AdminDashboard() {
     reports: 'View and manage all inspection and counseling reports',
     announcements: 'Create and manage system announcements',
     users: 'Manage CLI user accounts and permissions',
-    staff: 'Add and manage LP, ALP, and CLI staff members',
+    staff: 'Global staff directory used across all report forms',
     export: 'Export report data as CSV or PDF',
     'reminder-history': 'View sent reminders and delivery status',
   };
@@ -9004,6 +9095,10 @@ function StaffManagementView() {
                 Staff Management
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-1">Manage LP, ALP, and CLI staff members</p>
+              <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800 text-[10px]">Global</Badge>
+                <span>Staff added here is available to all CLIs in report forms</span>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={openImportDialog} className="gap-1.5 active:scale-[0.98] transition-transform">
