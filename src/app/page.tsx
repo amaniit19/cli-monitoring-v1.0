@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi, remindersApi, staffApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi, remindersApi, staffApi, devApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -67,13 +67,14 @@ import {
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
   Crosshair, Camera, UsersRound, LinkIcon, Pencil,
-  Upload, FileSpreadsheet,
+  Upload, FileSpreadsheet, Code, Terminal, Server,
+  ArrowLeftRight, TableProperties, Layers,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
-type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
+type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard' | 'dev-dashboard';
 type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'profile' | 'reminders';
-type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'staff' | 'export' | 'reminder-history' | 'system';
+type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'staff' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
   id: string;
@@ -1273,7 +1274,7 @@ function NotificationBell() {
 
 // ==================== SIDEBAR COMPONENT ====================
 function SidebarMenu({
-  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts, inboxSlot, badgeCounts,
+  items, active, onSelect, onLogout, userName, userRole, dividerAfter, onShowShortcuts, inboxSlot, badgeCounts, extraSlot,
 }: {
   items: Array<{ id: string; label: string; icon: React.ReactNode }>;
   active: string;
@@ -1285,6 +1286,7 @@ function SidebarMenu({
   onShowShortcuts?: () => void;
   inboxSlot?: React.ReactNode;
   badgeCounts?: Record<string, number>;
+  extraSlot?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -1416,6 +1418,7 @@ function SidebarNavItems({ items, active, onSelectItem, dividerAfter, userName, 
           <FontSizeControl />
         </div>
         <div className="flex items-center gap-2">
+          {extraSlot}
           <button
             onClick={onLogout}
             className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-primary-foreground/70 hover:bg-red-500/20 hover:text-red-200 transition-colors"
@@ -4952,7 +4955,7 @@ function ProfilePage() {
 }
 
 // ==================== ADMIN DASHBOARD ====================
-function AdminDashboard() {
+function AdminDashboard({ onGoDev }: { onGoDev: () => void }) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const { user, clearAuth } = useAuthStore();
   const navItems: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
@@ -4964,7 +4967,6 @@ function AdminDashboard() {
     { id: 'staff', label: 'Staff (LP/ALP/CLI)', icon: <FileSpreadsheet className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
     { id: 'reminder-history', label: 'Reminder History', icon: <SendHorizonal className="h-4 w-4" /> },
-    { id: 'system', label: 'System', icon: <Database className="h-4 w-4" /> },
   ];
   const tabDescriptions: Record<string, string> = {
     overview: 'System-wide statistics and performance metrics',
@@ -4975,7 +4977,6 @@ function AdminDashboard() {
     staff: 'Add and manage LP, ALP, and CLI staff members',
     export: 'Export report data as CSV or PDF',
     'reminder-history': 'View sent reminders and delivery status',
-    system: 'System monitoring, audit logs, and database management',
   };
   const [adminSearchReport, setAdminSearchReport] = useState<{ type: 'footplate' | 'ambush'; id: string } | null>(null);
   const [adminSearchDialogOpen, setAdminSearchDialogOpen] = useState(false);
@@ -5019,7 +5020,7 @@ function AdminDashboard() {
         setAdminShortcutsOpen((o) => !o);
       }
       if (e.key >= '1' && e.key <= '9' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'staff', '7': 'export', '8': 'reminder-history', '9': 'system' };
+        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'staff', '7': 'export', '8': 'reminder-history' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -5038,13 +5039,12 @@ function AdminDashboard() {
       case 'staff': return <StaffManagementView />;
       case 'export': return <ExportData />;
       case 'reminder-history': return <ReminderHistoryPanel />;
-      case 'system': return <AdminSystemPanel />;
     }
   };
   return (
     <div className="min-h-screen flex">
       <OfflineBanner />
-      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} badgeCounts={sidebarBadgeCounts} />
+      <SidebarMenu items={navItems} active={activeTab} onSelect={setActiveTab} onLogout={() => { clearAuth(); toast.info('Signed out'); }} userName={user?.name || 'Admin'} userRole="ADMIN" dividerAfter={3} onShowShortcuts={() => setAdminShortcutsOpen(true)} badgeCounts={sidebarBadgeCounts} extraSlot={<Tooltip><TooltipTrigger asChild><button onClick={onGoDev} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-primary-foreground/60 hover:text-emerald-300 hover:bg-emerald-500/15 transition-colors" aria-label="Developer Dashboard"><Code className="h-4 w-4" /><span className="hidden lg:inline">Dev Tools</span></button></TooltipTrigger><TooltipContent side="top" sideOffset={8}><p>Developer Dashboard</p></TooltipContent></Tooltip>} />
       <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen">
         <div className="p-4 md:p-6 max-w-6xl mx-auto flex-1 w-full" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, oklch(0.7 0.02 260 / 0.03) 1px, transparent 0)', backgroundSize: '24px 24px' }}>
           <div className="mb-6">
@@ -9444,6 +9444,514 @@ function StaffManagementView() {
   );
 }
 
+// ==================== DEVELOPER DASHBOARD ====================
+type DevTab = 'health' | 'master-data' | 'menu-map' | 'fields-map';
+
+function DevDashboard({ onGoBack }: { onGoBack: () => void }) {
+  const [activeTab, setActiveTab] = useState<DevTab>('health');
+  const { user } = useAuthStore();
+
+  const navItems: Array<{ id: DevTab; label: string; icon: React.ReactNode }> = [
+    { id: 'health', label: 'App Health', icon: <Activity className="h-4 w-4" /> },
+    { id: 'master-data', label: 'Master Data', icon: <Database className="h-4 w-4" /> },
+    { id: 'menu-map', label: 'Menu Mapping', icon: <Layers className="h-4 w-4" /> },
+    { id: 'fields-map', label: 'Fields Mapping', icon: <ArrowLeftRight className="h-4 w-4" /> },
+  ];
+
+  const tabDescriptions: Record<DevTab, string> = {
+    'health': 'Full application health checks and diagnostics',
+    'master-data': 'Database tables, schemas, relationships, and record counts',
+    'menu-map': 'Application navigation structure and API route mapping',
+    'fields-map': 'Form fields, API endpoints, and database column mapping',
+  };
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'health': return <DevHealthPanel />;
+      case 'master-data': return <DevMasterDataPanel />;
+      case 'menu-map': return <DevMenuMappingPanel />;
+      case 'fields-map': return <DevFieldsMappingPanel />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex">
+      <OfflineBanner />
+      <aside className="hidden md:flex flex-col fixed top-0 left-0 bottom-0 w-60 bg-gradient-to-b from-slate-900 to-slate-950 text-slate-200 z-30">
+        <div className="p-5 flex items-center gap-3 border-b border-slate-700/50">
+          <div className="w-9 h-9 rounded-lg bg-emerald-500/20 flex items-center justify-center"><Code className="h-5 w-5 text-emerald-400" /></div>
+          <div className="flex-1">
+            <div className="font-bold text-sm leading-tight text-white">Dev Dashboard</div>
+            <div className="text-[10px] text-slate-400">Developer Tools</div>
+          </div>
+        </div>
+        <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
+          <button onClick={onGoBack} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition-colors mb-3">
+            <ChevronLeft className="h-3.5 w-3.5" />
+            Back to Admin
+          </button>
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 ${
+                activeTab === item.id
+                  ? 'bg-emerald-500/15 text-emerald-400 font-medium border border-emerald-500/20'
+                  : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
+              }`}
+            >
+              <span className={activeTab === item.id ? 'text-emerald-400' : ''}>{item.icon}</span>
+              <span className="flex-1 text-left">{item.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="p-4 border-t border-slate-700/50">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-400">{(user?.name || 'D').charAt(0)}</div>
+            <div>
+              <p className="text-xs font-medium text-slate-300">{user?.name || 'Developer'}</p>
+              <p className="text-[10px] text-slate-500">ADMIN</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile header */}
+      <div className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center gap-3 px-4 py-3 bg-slate-900 text-slate-200 shadow-md">
+        <Button variant="ghost" size="icon" className="text-slate-200 hover:bg-slate-800" onClick={onGoBack}><ChevronLeft className="h-5 w-5" /></Button>
+        <Code className="h-5 w-5 text-emerald-400" />
+        <span className="font-semibold text-sm">Dev Dashboard</span>
+      </div>
+
+      <main className="flex-1 md:ml-60 pt-16 md:pt-0 flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="p-4 md:p-6 max-w-7xl mx-auto flex-1 w-full">
+          <div className="md:hidden flex gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg mb-4 overflow-x-auto">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
+                  activeTab === item.id
+                    ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                }`}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mb-6">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
+              <Terminal className="h-3 w-3" />
+              <span>Developer</span>
+              <ChevronRightIcon className="h-3 w-3" />
+              <span className="text-foreground font-medium">{navItems.find((i) => i.id === activeTab)?.label}</span>
+            </div>
+            <h2 className="text-xl md:text-2xl font-bold">{navItems.find((i) => i.id === activeTab)?.label}</h2>
+            <p className="text-sm text-muted-foreground mt-0.5">{tabDescriptions[activeTab]}</p>
+          </div>
+
+          <motion.div key={activeTab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+            {renderContent()}
+          </motion.div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// ==================== DEV: HEALTH CHECK PANEL ====================
+function DevHealthPanel() {
+  const [data, setData] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try { const result = await devApi.getHealthCheck(); setData(result as Record<string, unknown>); } catch { toast.error('Failed to load health check'); }
+  }, []);
+
+  useEffect(() => { let cancelled = false; (async () => { try { const result = await devApi.getHealthCheck(); if (!cancelled) setData(result as Record<string, unknown>); } catch { /* silent */ } if (!cancelled) setLoading(false); })(); return () => { cancelled = true; }; }, []);
+
+  const checks = data?.checks as Record<string, Record<string, unknown>> | undefined;
+  const summary = data?.summary as Record<string, number> | undefined;
+  const overall = data?.overall as string | undefined;
+
+  const statusBadge = (status: string) => {
+    const colors: Record<string, string> = {
+      healthy: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 border-green-200 dark:border-green-800',
+      warning: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+      degraded: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200 dark:border-orange-800',
+      critical: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 border-red-200 dark:border-red-800',
+    };
+    return <Badge variant="outline" className={`text-xs font-medium ${colors[status] || ''}`}>{status.toUpperCase()}</Badge>;
+  };
+
+  const overallColors: Record<string, string> = {
+    healthy: 'border-green-500 bg-green-50 dark:bg-green-950/20',
+    degraded: 'border-amber-500 bg-amber-50 dark:bg-amber-950/20',
+    critical: 'border-red-500 bg-red-50 dark:bg-red-950/20',
+  };
+
+  if (loading) return <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{[...Array(6)].map((_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}</div>;
+  if (!data || !checks) return <p className="text-center text-muted-foreground py-8">Unable to load health data</p>;
+
+  return (
+    <div className="space-y-6">
+      <Card className={`border-2 ${overallColors[overall || ''] || 'border-muted'}`}>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center gap-4">
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${overall === 'healthy' ? 'bg-green-100 dark:bg-green-900/30' : overall === 'critical' ? 'bg-red-100 dark:bg-red-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
+                <Server className={`h-7 w-7 ${overall === 'healthy' ? 'text-green-500' : overall === 'critical' ? 'text-red-500' : 'text-amber-500'}`} />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Overall System Status</p>
+                <p className="text-2xl font-bold">{overall?.toUpperCase()}</p>
+                <p className="text-xs text-muted-foreground mt-1">{data.timestamp as string ? new Date(data.timestamp as string).toLocaleString() : ''}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              {summary && (
+                <div className="flex gap-3">
+                  <div className="text-center"><p className="text-2xl font-bold text-green-500">{summary.healthy}</p><p className="text-[10px] text-muted-foreground">Healthy</p></div>
+                  <div className="text-center"><p className="text-2xl font-bold text-amber-500">{summary.warning}</p><p className="text-[10px] text-muted-foreground">Warning</p></div>
+                  <div className="text-center"><p className="text-2xl font-bold text-red-500">{summary.critical}</p><p className="text-[10px] text-muted-foreground">Critical</p></div>
+                </div>
+              )}
+              <Button size="sm" variant="outline" onClick={refresh} className="gap-1"><RefreshCw className="h-3 w-3" />Refresh</Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {Object.entries(checks).map(([key, check]) => {
+          const details = check.details as Record<string, unknown>;
+          return (
+            <Card key={key} className="overflow-hidden">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-semibold capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</CardTitle>
+                  {statusBadge(check.status as string)}
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="space-y-2 text-xs">
+                  {key === 'database' && details && (
+                    <>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Provider</span><span className="font-medium">{String(details.provider)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Tables</span><span className="font-medium">{String(details.tables)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Total Records</span><span className="font-medium">{String(details.totalRecords)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Response Time</span><span className="font-medium">{String(check.responseTime)}ms</span></div>
+                    </>
+                  )}
+                  {key === 'memory' && details && (
+                    <>
+                      <div className="flex justify-between"><span className="text-muted-foreground">RSS</span><span className="font-medium">{String(details.rss)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Heap Used</span><span className="font-medium">{String(details.heapUsed)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Heap Total</span><span className="font-medium">{String(details.heapTotal)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Utilization</span><span className={`font-medium ${Number(details.heapUtilization) > 80 ? 'text-red-500' : Number(details.heapUtilization) > 60 ? 'text-amber-500' : 'text-green-500'}`}>{String(details.heapUtilization)}%</span></div>
+                      <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2 mt-1"><div className={`h-2 rounded-full ${Number(details.heapUtilization) > 80 ? 'bg-red-500' : Number(details.heapUtilization) > 60 ? 'bg-amber-500' : 'bg-green-500'}`} style={{ width: `${Math.min(100, Number(details.heapUtilization))}%` }} /></div>
+                    </>
+                  )}
+                  {key === 'uptime' && details && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">Uptime</span><span className="font-medium">{String(details.formatted)}</span></div>
+                  )}
+                  {key === 'apiEndpoints' && details && (
+                    <>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Tested</span><span className="font-medium">{String(check.passedEndpoints)}/{String(check.testedEndpoints)}</span></div>
+                      <div className="max-h-32 overflow-y-auto mt-1 space-y-1">
+                        {(details.details as Array<Record<string, unknown>>).map((ep, i) => (
+                          <div key={i} className="flex items-center gap-2 text-[10px] p-1 rounded bg-slate-50 dark:bg-slate-800/50">
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${Number(ep.status) < 500 && Number(ep.status) !== 0 ? 'bg-green-500' : 'bg-red-500'}`} />
+                            <span className="font-mono flex-1 truncate">{String(ep.endpoint)}</span>
+                            <span className="text-muted-foreground">{String(ep.status)}</span>
+                            <span className="text-muted-foreground">{String(ep.responseTime)}ms</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {key === 'dataIntegrity' && details && (
+                    <>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Total Records</span><span className="font-medium">{String(details.totalRecords)}</span></div>
+                      <div className="max-h-32 overflow-y-auto mt-1 space-y-1">
+                        {(details.tables as Array<Record<string, unknown>>).map((t, i) => (
+                          <div key={i} className="flex justify-between text-[10px] p-1 rounded bg-slate-50 dark:bg-slate-800/50">
+                            <span className="font-mono">{String(t.name)}</span>
+                            <span className="font-medium">{String(t.count)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {key === 'version' && details && (
+                    <>
+                      <div className="flex justify-between"><span className="text-muted-foreground">App Version</span><span className="font-medium">v{String(details.app)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Next.js</span><span className="font-medium">{String(details.next)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Prisma</span><span className="font-medium">{String(details.prisma)}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Node</span><span className="font-medium">{String(details.node)}</span></div>
+                    </>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ==================== DEV: MASTER DATA PANEL ====================
+function DevMasterDataPanel() {
+  const [data, setData] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedTable, setSelectedTable] = useState<string | null>(null);
+
+  useEffect(() => {
+    devApi.getMasterData().then((d) => { setData(d as Record<string, unknown>); setLoading(false); }).catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="space-y-3">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>;
+  if (!data) return <p className="text-center text-muted-foreground py-8">Unable to load master data</p>;
+
+  const tables = data.tables as Array<Record<string, unknown>>;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold">Database Schema Overview</CardTitle>
+          <CardDescription>{String(data.totalTables)} tables, {String(data.totalRecords)} total records</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+            {tables.map((t) => (
+              <button key={String(t.name)} onClick={() => setSelectedTable(selectedTable === String(t.name) ? null : String(t.name))}
+                className={`p-3 rounded-lg border text-center transition-all hover:shadow-sm ${selectedTable === String(t.name) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 ring-1 ring-emerald-500/20' : 'hover:border-slate-300 dark:hover:border-slate-600'}`}>
+                <p className="text-lg font-bold">{Number(t.recordCount)}</p>
+                <p className="text-[10px] text-muted-foreground truncate">{String(t.name)}</p>
+              </button>
+            ))}
+          </div>
+
+          {selectedTable && (() => {
+            const table = tables.find(t => String(t.name) === selectedTable);
+            if (!table) return null;
+            const fields = table.fields as Array<Record<string, unknown>>;
+            const relations = table.relations as Array<Record<string, unknown>>;
+            return (
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold flex items-center gap-2"><TableProperties className="h-4 w-4" />{String(table.name)}</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Field</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Type</th>
+                        <th className="text-center py-2 px-3 font-medium text-muted-foreground">ID</th>
+                        <th className="text-center py-2 px-3 font-medium text-muted-foreground">Unique</th>
+                        <th className="text-center py-2 px-3 font-medium text-muted-foreground">Indexed</th>
+                        <th className="text-center py-2 px-3 font-medium text-muted-foreground">Required</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Default</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fields.map((f) => (
+                        <tr key={String(f.name)} className="border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                          <td className="py-2 px-3 font-mono font-medium">{String(f.name)}</td>
+                          <td className="py-2 px-3"><Badge variant="outline" className="text-[10px] font-mono">{String(f.type)}</Badge></td>
+                          <td className="py-2 px-3 text-center">{f.isId ? <Badge className="bg-primary text-primary-foreground text-[9px]">PK</Badge> : '-'}</td>
+                          <td className="py-2 px-3 text-center">{f.isUnique ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mx-auto" /> : '-'}</td>
+                          <td className="py-2 px-3 text-center">{f.isIndexed ? <CheckCircle2 className="h-3.5 w-3.5 text-blue-500 mx-auto" /> : '-'}</td>
+                          <td className="py-2 px-3 text-center">{f.isRequired ? <span className="text-red-500">*</span> : '-'}</td>
+                          <td className="py-2 px-3 text-muted-foreground">{f.default ? <code className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{String(f.default)}</code> : '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {relations.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold mb-2 text-muted-foreground">Relations ({relations.length})</p>
+                    <div className="flex flex-wrap gap-2">
+                      {relations.map((r) => (
+                        <Badge key={String(r.name)} variant="outline" className="text-[10px] font-mono">{String(r.type === 'one-to-many' ? '1:N' : 'N:1')} → {String(r.target)} ({String(r.field)})</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ==================== DEV: MENU MAPPING PANEL ====================
+function DevMenuMappingPanel() {
+  const [data, setData] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    devApi.getMenuMapping().then((d) => { setData(d as Record<string, unknown>); setLoading(false); }).catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="space-y-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}</div>;
+  if (!data) return <p className="text-center text-muted-foreground py-8">Unable to load menu mapping</p>;
+
+  const pages = data.pages as Array<Record<string, unknown>>;
+  const apiRoutes = data.apiRoutes as Array<Record<string, unknown>>;
+  const methodColors: Record<string, string> = {
+    GET: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+    POST: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+    PATCH: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+    DELETE: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold">Pages & Navigation</CardTitle>
+          <CardDescription>{String(data.totalPages)} pages</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {pages.map((page) => {
+              const tabs = page.tabs as Array<Record<string, unknown>> | undefined;
+              const access = page.access as string[];
+              return (
+                <div key={String(page.id)} className="rounded-xl border p-4 hover:shadow-sm transition-shadow">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-semibold text-sm">{String(page.label)}</h4>
+                    <div className="flex gap-1">{access.map((a) => <Badge key={a} variant="outline" className={`text-[9px] ${a === 'PUBLIC' ? 'bg-slate-100 dark:bg-slate-800' : 'bg-primary/10 text-primary border-primary/20'}`}>{a}</Badge>)}</div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-2">{String(page.path)}</p>
+                  {tabs && tabs.length > 0 && (
+                    <div className="space-y-1">
+                      {tabs.map((tab) => (
+                        <div key={String(tab.id)} className="flex items-center gap-2 text-xs p-1.5 rounded bg-slate-50 dark:bg-slate-800/30">
+                          <span className="w-4 text-center text-[10px] font-mono text-muted-foreground">{tab.shortcast || '-'}</span>
+                          <span className="flex-1">{String(tab.label)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold">API Routes</CardTitle>
+          <CardDescription>{String(data.totalRoutes)} registered endpoints</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="max-h-[500px] overflow-y-auto space-y-1">
+            {apiRoutes.map((route, i) => (
+              <div key={i} className="flex items-center gap-2 text-xs p-2 rounded hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                <Badge variant="outline" className={`text-[10px] font-mono w-14 justify-center shrink-0 ${methodColors[String(route.method)] || ''}`}>{String(route.method)}</Badge>
+                <code className="flex-1 font-mono text-[11px] truncate">{String(route.path)}</code>
+                <span className="text-muted-foreground hidden sm:block truncate max-w-[200px]">{String(route.description)}</span>
+                <Badge variant="outline" className={`text-[9px] shrink-0 ${route.auth ? 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 text-amber-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}`}>{route.auth ? 'AUTH' : 'OPEN'}</Badge>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ==================== DEV: FIELDS MAPPING PANEL ====================
+function DevFieldsMappingPanel() {
+  const [data, setData] = useState<Record<string, unknown> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedForm, setSelectedForm] = useState<string | null>(null);
+
+  useEffect(() => {
+    devApi.getFieldsMapping().then((d) => { setData(d as Record<string, unknown>); setLoading(false); }).catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="space-y-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}</div>;
+  if (!data) return <p className="text-center text-muted-foreground py-8">Unable to load fields mapping</p>;
+
+  const mappings = data.mappings as Array<Record<string, unknown>>;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold">Form → API → Database Mapping</CardTitle>
+          <CardDescription>{String(data.totalForms)} form mappings</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2 mb-6">
+            {mappings.map((m) => (
+              <button key={String(m.formName)} onClick={() => setSelectedForm(selectedForm === String(m.formName) ? null : String(m.formName))}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${selectedForm === String(m.formName) ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-600 dark:text-slate-400'}`}>
+                {String(m.formName)}
+              </button>
+            ))}
+          </div>
+
+          {selectedForm && (() => {
+            const mapping = mappings.find(m => String(m.formName) === selectedForm);
+            if (!mapping) return null;
+            const fields = mapping.fields as Array<Record<string, unknown>>;
+            const crudEndpoints = mapping.crudEndpoints as string[];
+            return (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 flex-wrap text-xs">
+                  <div className="flex items-center gap-1.5 text-muted-foreground"><Database className="h-3.5 w-3.5" /><span>Table: <strong className="text-foreground">{String(mapping.tableName)}</strong></span></div>
+                  <div className="flex items-center gap-1.5 text-muted-foreground"><Terminal className="h-3.5 w-3.5" /><span>Create: <code className="font-mono text-emerald-600 dark:text-emerald-400">{String(mapping.apiEndpoint)}</code></span></div>
+                </div>
+                {crudEndpoints.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5">{crudEndpoints.map((ep, i) => <Badge key={i} variant="outline" className="text-[10px] font-mono">{ep}</Badge>)}</div>
+                )}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Form Field</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">API Param</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">DB Column</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Type</th>
+                        <th className="text-center py-2 px-3 font-medium text-muted-foreground">Required</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Default</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fields.map((f) => (
+                        <tr key={String(f.formField)} className="border-b last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                          <td className="py-2 px-3 font-medium">{String(f.formField)}{f.required ? <span className="text-red-500 ml-0.5">*</span> : ''}</td>
+                          <td className="py-2 px-3 font-mono text-emerald-600 dark:text-emerald-400">{String(f.apiParam)}</td>
+                          <td className="py-2 px-3 font-mono text-blue-600 dark:text-blue-400">{String(f.dbColumn)}</td>
+                          <td className="py-2 px-3"><Badge variant="outline" className="text-[10px] font-mono">{String(f.type)}</Badge></td>
+                          <td className="py-2 px-3 text-center">{f.required ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mx-auto" /> : '-'}</td>
+                          <td className="py-2 px-3 text-muted-foreground">{f.defaultValue ? <code className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{String(f.defaultValue)}</code> : '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ==================== SYSTEM ADMIN PANEL ====================
 function AdminSystemPanel() {
   // Health state
@@ -9718,7 +10226,8 @@ export default function Home() {
       {effectivePage === 'login' && <motion.div key="login" {...fadeIn}><LoginPage onGoSignup={() => setPage('signup')} /></motion.div>}
       {effectivePage === 'signup' && <motion.div key="signup" {...fadeIn}><SignupPage onGoLogin={() => setPage('login')} /></motion.div>}
       {effectivePage === 'cli-dashboard' && <motion.div key="cli" {...fadeIn}><CLIDashboard /></motion.div>}
-      {effectivePage === 'admin-dashboard' && <motion.div key="admin" {...fadeIn}><AdminDashboard /></motion.div>}
+      {effectivePage === 'admin-dashboard' && <motion.div key="admin" {...fadeIn}><AdminDashboard onGoDev={() => setPage('dev-dashboard')} /></motion.div>}
+      {effectivePage === 'dev-dashboard' && <motion.div key="dev" {...fadeIn}><DevDashboard onGoBack={() => setPage('admin-dashboard')} /></motion.div>}
     </AnimatePresence>
   );
 }

@@ -2322,3 +2322,38 @@ Stage Summary:
 - All other functionality preserved (login, signup, CLI dashboard, admin dashboard)
 - Server running on port 3000, responding 200
 
+---
+Task ID: dev-dashboard
+Agent: Main Orchestrator
+Task: Add Developer Dashboard with master data mapping, menu mapping, fields mapping, full app health checks; remove system tab from admin dashboard
+
+Work Log:
+- Created 4 backend API routes under /api/dev/:
+  - master-data/route.ts: Returns all 10 DB tables with fields, types, indexes, relations, and record counts
+  - menu-mapping/route.ts: Returns all pages (login, signup, CLI, admin, dev) with tabs, access roles, and 65+ API route definitions
+  - fields-mapping/route.ts: Returns 8 form-to-API-to-database field mappings (Foot Plate, Ambush, Counseling, Speedometer, User Profile, Crew, Staff, Announcement)
+  - health-check/route.ts: Comprehensive 6-point health check (database, memory, uptime, API endpoint tests, data integrity, version info)
+- Added devApi to lib/api.ts with getMasterData, getMenuMapping, getFieldsMapping, getHealthCheck methods
+- Added DevDashboard component to page.tsx with:
+  - Dark themed sidebar (slate-900 to slate-950 gradient) with emerald accent
+  - 4 tabs: App Health, Master Data, Menu Mapping, Fields Mapping
+  - DevHealthPanel: Overall status card, 6 check cards (database, memory, uptime, API endpoints, data integrity, version)
+  - DevMasterDataPanel: Clickable table cards showing record counts, expandable schema view with field details, relations, and indexes
+  - DevMenuMappingPanel: Page cards with tabs and access roles, API route list with method colors and auth badges
+  - DevFieldsMappingPanel: Form selector chips, expandable field mapping tables showing form→API→DB column mapping
+  - Mobile responsive with horizontal tab bar
+  - "Back to Admin" navigation
+- Added Code, Terminal, Server, ArrowLeftRight, TableProperties, Layers icons to imports
+- Added dev-dashboard to PageState union type
+- Removed system tab from AdminTab, nav items, tab descriptions, keyboard shortcuts, and renderContent
+- Added extraSlot prop to SidebarMenu for injecting Dev Tools button in admin sidebar footer
+- Added onGoDev prop to AdminDashboard for navigation to dev dashboard
+- Added DevDashboard entry to Home component page router with onGoBack callback
+
+Stage Summary:
+- Developer Dashboard accessible from admin sidebar "Dev Tools" button (Code icon)
+- 4 new API routes all returning 200 with proper admin auth
+- System tab removed from admin dashboard
+- Lint passes with zero errors
+- All dark mode and mobile responsive
+
