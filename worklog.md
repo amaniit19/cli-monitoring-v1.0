@@ -2059,3 +2059,24 @@ Stage Summary:
 - Storage change: Local /upload/ folder → Supabase Storage bucket
 - RLS policies provided for all 10 tables with role-based access control
 - Netlify deployment config with SSR compatibility notes
+---
+Task ID: round18b-fix-blank-screen-cross-origin
+Agent: Main Orchestrator
+Task: Fix blank screen issue — blocked cross-origin requests preventing app from loading
+
+Work Log:
+- User reported seeing blank screen with only Z logo
+- Root cause: Next.js 16 blocks cross-origin requests to /_next/* assets
+- The `allowedDevOrigins` in next.config.ts was using full URLs (https://example.com)
+  but Next.js 16 compares hostnames only (not full URLs)
+- First attempted regex pattern `/.+\.space\.z\.ai$/` — caused TypeError: pattern.split is not a function
+- Fixed by using bare hostnames in allowedDevOrigins:
+  - Changed from 'https://preview-chat-...space.z.ai' (full URL)
+  - Changed to '*.space.z.ai' (hostname with wildcard)
+- After fix: No more "Blocked cross-origin request" warnings
+- All routes return 200: GET /, POST /api/auth/login, GET /api/admin/dashboard, etc.
+
+Stage Summary:
+- Fixed next.config.ts allowedDevOrigins format for Next.js 16 compatibility
+- App now loads correctly in the preview panel
+- Dev server running cleanly with zero errors
