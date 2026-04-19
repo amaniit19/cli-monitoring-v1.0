@@ -2492,3 +2492,29 @@ Stage Summary:
 - Frontend: Forms, tables, detail dialogs, CSV exports, PDF exports, crew mapping all updated
 - Backward compatibility: All display logic uses `lpName || crewName` pattern for existing data
 - Zero lint errors, application loads successfully (HTTP 200)
+
+---
+Task ID: fix-logout-pdf-reports
+Agent: Main Orchestrator
+Task: Fix logout not working without page reload, fix PDF download for counseling/speedometer reports
+
+Work Log:
+- Fixed logout bug: `effectivePage` useMemo in Home component only checked if authenticated user should redirect TO dashboard, but never checked if unauthenticated user should redirect TO login. Changed logic so when `isAuthenticated` is false, `effectivePage` always returns 'login'.
+- Rewrote `/api/reports/pdf/route.ts` completely:
+  - Added counseling reports fetching with `db.counselingReport.findMany()` including photoUrl, title, place, description, status fields
+  - Added speedometer reports fetching with `db.speedometerCheck.findMany()` including section, count, note, status fields
+  - Added date range filtering (csWhere.date and spWhere.date) for both new report types
+  - Fixed report type label: was hardcoded `'Ambush Reports'` for anything non-footplate, now uses typeLabels map with all 4 types (footplate, ambush, counseling, speedometer)
+  - Added Counseling Reports section with card-based layout showing title, date, place, CLI name, description, status badge
+  - Added photo display in counseling cards: `<img src="${r.photoUrl}">` with onerror fallback to hide broken images
+  - Added Speedometer Checks section with table: Date, CLI Name, Employee ID, Section, Count, Note, Status
+  - Added summary grid showing count of each report type (4 cards: Foot Plate, Ambush, Counseling, Speedometer)
+  - Added LP Name and ALP Name columns to Ambush table in PDF
+  - ESLint passes with zero errors, server returns HTTP 200
+
+Stage Summary:
+- Logout now works instantly without page reload (1-line fix in effectivePage logic)
+- PDF download now supports all 4 report types: Foot Plate, Ambush, Counseling, Speedometer
+- Report type label correctly shows the selected type (no more "Ambush Reports" for counseling/speedometer)
+- Counseling PDF shows uploaded photos with fallback for missing/broken images
+- Summary grid shows count of each report type at the top
