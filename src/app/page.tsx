@@ -5441,7 +5441,7 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
 
   useEffect(() => {
     const load = async () => {
-      setLoading(true);
+      if (!data) setLoading(true);
       try { setData(await adminApi.getDashboard(period) as DashboardData); }
       catch { toast.error('Failed to load dashboard data'); }
       finally { setLoading(false); }
