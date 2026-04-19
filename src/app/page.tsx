@@ -3761,15 +3761,22 @@ function RemindersInbox() {
     senderEmployeeId: string;
   }>>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     remindersApi.getReceived().then((data) => {
+      if (cancelled) return;
       setReminders((data as { reminders: typeof reminders }).reminders || []);
-    }).catch(() => {
-      toast.error('Failed to load reminders');
+    }).catch((err) => {
+      if (cancelled) return;
+      const msg = err instanceof Error ? err.message : 'Failed to load reminders';
+      setError(msg);
     }).finally(() => {
+      if (cancelled) return;
       setLoading(false);
     });
+    return () => { cancelled = true; };
   }, []);
 
   const formatDate = (dateStr: string) => {
@@ -3800,6 +3807,17 @@ function RemindersInbox() {
           {loading ? (
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
+            </div>
+          ) : error ? (
+            <div className="text-center py-16">
+              <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mx-auto mb-4">
+                <XCircle className="h-7 w-7 text-red-500" />
+              </div>
+              <p className="text-muted-foreground font-medium">Failed to load reminders</p>
+              <p className="text-sm text-muted-foreground/70 mt-1">{error}</p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => { setError(null); setLoading(true); remindersApi.getReceived().then((data) => { setReminders((data as { reminders: typeof reminders }).reminders || []); }).catch((e) => { setError(e instanceof Error ? e.message : 'Failed to load'); }).finally(() => { setLoading(false); }); }}>
+                <RefreshCw className="h-3.5 w-3.5 mr-1.5" />Retry
+              </Button>
             </div>
           ) : reminders.length === 0 ? (
             <div className="text-center py-16">
@@ -5460,46 +5478,12 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
     finally { setSeeding(false); }
   };
 
-  const complianceData = useMemo(() => {
-    if (!data) return [];
-    const stats = data.ambushCheckStats;
-    if (!stats) return [];
-    const total = stats.total || 0;
-    if (total === 0) return [];
-    const checkLabels: Record<string, string> = {
-      cug: 'CUG',
-      ba: 'BA',
-      callOut: 'Call Out',
-      whistling: 'Whistling',
-      speedCheck: 'Speed Check',
-      securingLoad: 'Securing Load',
-      shunting: 'Shunting',
-      autoSignal: 'Auto Signal',
-      overspeed: 'No Overspeed',
-      cvvrs: 'CVVRS',
-    };
-    return Object.entries(stats)
-      .filter(([key]) => key !== 'total')
-      .map(([key, pass]) => ({
-        name: checkLabels[key] || key,
-        pass: key === 'overspeed' ? total - pass : pass,
-        fail: key === 'overspeed' ? pass : total - pass,
-        total,
-        rate: key === 'overspeed' ? Math.round(((total - pass) / total) * 100) : Math.round((pass / total) * 100),
-      }));
-  }, [data]);
-
   if (loading || !data) return (<div className="space-y-4"><div className="flex gap-2">{['week', 'month', 'year'].map((p) => <Skeleton key={p} className="h-9 w-20" />)}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}</div></div>);
 
   const { summary, dailyStats, sectionStats, abnormalities } = data;
   const hasData = summary.totalReports > 0;
   const dailyChartConfig = { footPlate: { label: 'Foot Plate', color: '#0B3D91' }, ambush: { label: 'Ambush', color: '#F59E0B' } };
   const COLORS = ['#0B3D91', '#F59E0B', '#2563EB', '#DC2626', '#7c3aed', '#0284c7'];
-
-  const complianceConfig = {
-    pass: { label: 'Pass', color: '#16A34A' },
-    fail: { label: 'Fail', color: '#DC2626' },
-  };
 
   // TASK 2: Monthly summary data
   const currentMonth = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -5710,30 +5694,6 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
         </motion.div>
       </div>
 
-      {/* TASK 1: Ambush Check Compliance Chart */}
-      {hasData && complianceData.length > 0 && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <Card className="chart-card-lift hover:shadow-md transition-shadow">
-            <CardHeader>
-              <CardTitle className="text-base">Ambush Check Compliance</CardTitle>
-              <CardDescription>Pass rate across all ambush inspections</CardDescription>
-            </CardHeader>
-            <CardContent className="chart-card-inner-shadow chart-fade-overlay rounded-b-lg">
-              <ChartContainer config={complianceConfig} className="h-[300px] w-full">
-                <BarChart data={complianceData} layout="vertical" margin={{ left: 0, right: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
-                  <XAxis type="number" domain={[0, 'dataMax']} />
-                  <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 11 }} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar dataKey="pass" fill="var(--color-pass)" radius={[0, 4, 4, 0]} stackId="a" />
-                  <Bar dataKey="fail" fill="var(--color-fail)" radius={[0, 4, 4, 0]} stackId="a" />
-                </BarChart>
-              </ChartContainer>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
-
       {/* Insights Widget */}
       {hasData && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
@@ -5743,7 +5703,7 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
               <CardDescription>Key performance indicators derived from your data</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <InsightCard
                   label="Most Active CLI"
                   value={(() => {
@@ -5768,33 +5728,11 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
                   icon={<BarChart3 className="h-5 w-5 text-primary" />}
                   color="primary"
                 />
-                <InsightCard
-                  label="Compliance Rate"
-                  value={(() => {
-                    const stats = data.ambushCheckStats;
-                    const total = stats?.total || 0;
-                    if (total === 0) return 'N/A';
-                    const passKeys = ['cug', 'ba', 'callOut', 'whistling', 'speedCheck', 'securingLoad', 'shunting', 'autoSignal', 'cvvrs'];
-                    let totalPass = 0;
-                    let totalChecks = 0;
-                    passKeys.forEach((k) => {
-                      if (stats[k] !== undefined) { totalPass += stats[k]; totalChecks += total; }
-                    });
-                    return totalChecks > 0 ? `${Math.round((totalPass / totalChecks) * 100)}%` : 'N/A';
-                  })()}
-                  icon={<CheckCircle2 className="h-5 w-5 text-purple-600" />}
-                  color="purple"
-                />
               </div>
             </CardContent>
           </Card>
         </motion.div>
       )}
-
-      {/* Weekly Activity Heatmap */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 }}>
-        <WeeklyHeatmap dailyStats={dailyStats} />
-      </motion.div>
 
       {/* Inspection Coverage Calendar */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.66 }}>
@@ -5840,13 +5778,6 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }}>
         <QuickActionsWidget hasData={hasData} onNavigate={onNavigate} />
       </motion.div>
-
-      {/* Inspection Target Tracker (Admin) */}
-      {hasData && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.76 }}>
-          <InspectionTargetTracker currentCount={summary.totalReports} target={summary.totalCLIs > 0 ? summary.totalCLIs * 5 : 20} label={`Team Target (5/CLI × ${summary.totalCLIs} CLIs)`} />
-        </motion.div>
-      )}
 
       {/* FEATURE 2: Inspection Gap Alert */}
       <InspectionGapAlert />
