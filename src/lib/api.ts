@@ -206,3 +206,31 @@ export const cliSummaryApi = {
     return `/api/reports/cli-summary?userId=${userId}&token=${encodeURIComponent(token)}`;
   },
 };
+
+export const staffApi = {
+  getAll: (params?: string) => apiRequest(`/api/staff${params ? `?${params}` : ''}`),
+  add: (data: { type: string; name?: string; employeeId: string; phone?: string; lobby?: string }) =>
+    apiRequest('/api/staff', { method: 'POST', body: data }),
+  update: (data: { id: string; name?: string; phone?: string; lobby?: string }) =>
+    apiRequest('/api/staff', { method: 'PATCH', body: data }),
+  delete: (id: string) => apiRequest(`/api/staff?id=${id}`, { method: 'DELETE' }),
+  importExcel: async (file: File): Promise<{ success: boolean; imported: number; skipped: number; errors: string[] }> => {
+    let token = '';
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cli-auth-storage');
+      if (stored) {
+        try { token = JSON.parse(stored)?.state?.token || ''; } catch { /* ignore */ }
+      }
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await fetch('/api/staff/import', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Import failed');
+    return data;
+  },
+};

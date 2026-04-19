@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi, remindersApi } from '@/lib/api';
+import { authApi, footPlateApi, ambushApi, counselingApi, speedometerApi, crewApi, uploadApi, adminApi, reportsApi, activityApi, userApi, adminUserApi, userStatsApi, announcementApi, messagesApi, adminGapsApi, reminderApi, remindersApi, staffApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -67,11 +67,12 @@ import {
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
   Crosshair, Camera, UsersRound, LinkIcon, Pencil,
+  Upload, FileSpreadsheet,
 } from 'lucide-react';
 
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
-type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'profile' | 'reminders';
+type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'staff' | 'profile' | 'reminders';
 type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'export' | 'reminder-history';
 
 interface FootPlateReport {
@@ -3886,6 +3887,7 @@ function CLIDashboard() {
     { id: 'announcements', label: 'Announcements', icon: <Megaphone className="h-4 w-4" /> },
     { id: 'my-reports', label: 'My Reports', icon: <FileText className="h-4 w-4" /> },
     { id: 'crew-mapping', label: 'Crew Mapping', icon: <UsersRound className="h-4 w-4" /> },
+    { id: 'staff', label: 'Staff (LP/ALP/CLI)', icon: <FileSpreadsheet className="h-4 w-4" /> },
     { id: 'reminders', label: 'Reminders', icon: <Bell className="h-4 w-4" /> },
     { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
   ];
@@ -3899,6 +3901,7 @@ function CLIDashboard() {
     announcements: 'Stay updated with the latest bulletins and notices',
     'my-reports': 'View and manage all your submitted reports',
     'crew-mapping': 'View crew mapping across foot plate and ambush reports',
+    staff: 'Add and manage LP, ALP, and CLI staff members',
     reminders: 'View reminders received from admin',
     profile: 'Manage your profile information and settings',
   };
@@ -3994,6 +3997,7 @@ function CLIDashboard() {
       case 'announcements': return <AnnouncementsPanel isAdmin={false} />;
       case 'my-reports': return (<div className="space-y-4"><Card><CardHeader><CardTitle className="text-lg">My Reports</CardTitle></CardHeader><CardContent><Tabs defaultValue="footplate" className="w-full"><TabsList><TabsTrigger value="footplate">Foot Plate</TabsTrigger><TabsTrigger value="ambush">Ambush</TabsTrigger><TabsTrigger value="counseling">Counseling</TabsTrigger><TabsTrigger value="speedometer">Speedometer</TabsTrigger></TabsList><TabsContent value="footplate" className="mt-4"><ReportsTable type="footplate" userId={user?.id} /></TabsContent><TabsContent value="ambush" className="mt-4"><ReportsTable type="ambush" userId={user?.id} /></TabsContent><TabsContent value="counseling" className="mt-4"><ReportsTable type="counseling" userId={user?.id} /></TabsContent><TabsContent value="speedometer" className="mt-4"><SpeedometerReportsTable fromDate={undefined} toDate={undefined} /></TabsContent></Tabs></CardContent></Card></div>);
       case 'crew-mapping': return <CLICrewMappingView userId={user?.id || ''} />;
+      case 'staff': return <StaffManagementView />;
       case 'reminders': return <RemindersInbox />;
       case 'profile': return <ProfilePage />;
     }
@@ -8798,6 +8802,642 @@ function KeyboardShortcutsModal({ open, onOpenChange }: { open: boolean; onOpenC
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ==================== STAFF MANAGEMENT VIEW ====================
+interface StaffMember {
+  id: string;
+  userId: string;
+  type: 'LP' | 'ALP' | 'CLI';
+  name: string | null;
+  employeeId: string;
+  phone: string | null;
+  lobby: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const StaffTypeBadge = ({ type }: { type: 'LP' | 'ALP' | 'CLI' }) => {
+  const config: Record<string, string> = {
+    LP: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700',
+    ALP: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700',
+    CLI: 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-700',
+  };
+  return <Badge variant="outline" className={`font-medium ${config[type] || ''}`}>{type}</Badge>;
+};
+
+function StaffManagementView() {
+  const [activeTab, setActiveTab] = useState<'LP' | 'ALP' | 'CLI'>('LP');
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Add/Edit dialog state
+  const [formDialogOpen, setFormDialogOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [formName, setFormName] = useState('');
+  const [formEmployeeId, setFormEmployeeId] = useState('');
+  const [formPhone, setFormPhone] = useState('');
+  const [formLobby, setFormLobby] = useState('');
+  const [formSaving, setFormSaving] = useState(false);
+
+  // Excel import dialog state
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{ imported: number; skipped: number; errors: string[] } | null>(null);
+
+  // Delete confirmation state
+  const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
+
+  const loadStaff = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = `type=${activeTab}`;
+      const data = await staffApi.getAll(params) as { staff: StaffMember[] };
+      setStaffList(data.staff || []);
+    } catch {
+      toast.error('Failed to load staff members');
+    } finally {
+      setLoading(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => { loadStaff(); }, [loadStaff]);
+
+  const filteredStaff = useMemo(() => {
+    if (!searchQuery.trim()) return staffList;
+    const q = searchQuery.toLowerCase();
+    return staffList.filter(
+      (s) => (s.name || '').toLowerCase().includes(q) || s.employeeId.toLowerCase().includes(q),
+    );
+  }, [staffList, searchQuery]);
+
+  // --- Add/Edit handlers ---
+  const openAddDialog = () => {
+    setEditingStaff(null);
+    setFormName('');
+    setFormEmployeeId('');
+    setFormPhone('');
+    setFormLobby('');
+    setFormDialogOpen(true);
+  };
+
+  const openEditDialog = (staff: StaffMember) => {
+    setEditingStaff(staff);
+    setFormName(staff.name || '');
+    setFormEmployeeId(staff.employeeId);
+    setFormPhone(staff.phone || '');
+    setFormLobby(staff.lobby || '');
+    setFormDialogOpen(true);
+  };
+
+  const handleFormSubmit = async () => {
+    if (!formEmployeeId.trim()) {
+      toast.error('Employee ID is required');
+      return;
+    }
+    setFormSaving(true);
+    try {
+      if (editingStaff) {
+        await staffApi.update({
+          id: editingStaff.id,
+          name: formName.trim() || undefined,
+          phone: formPhone.trim() || undefined,
+          lobby: formLobby.trim() || undefined,
+        });
+        toast.success('Staff member updated successfully');
+      } else {
+        await staffApi.add({
+          type: activeTab,
+          name: formName.trim() || undefined,
+          employeeId: formEmployeeId.trim(),
+          phone: formPhone.trim() || undefined,
+          lobby: formLobby.trim() || undefined,
+        });
+        toast.success('Staff member added successfully');
+      }
+      setFormDialogOpen(false);
+      loadStaff();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save staff member');
+    } finally {
+      setFormSaving(false);
+    }
+  };
+
+  // --- Delete handler ---
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await staffApi.delete(deleteTarget.id);
+      toast.success('Staff member deleted');
+      setDeleteTarget(null);
+      loadStaff();
+    } catch {
+      toast.error('Failed to delete staff member');
+    }
+  };
+
+  // --- Excel import handlers ---
+  const openImportDialog = () => {
+    setImportFile(null);
+    setImportResult(null);
+    setImporting(false);
+    setImportDialogOpen(true);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) setImportFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (file) setImportFile(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  const handleImport = async () => {
+    if (!importFile) {
+      toast.error('Please select a file first');
+      return;
+    }
+    setImporting(true);
+    try {
+      const result = await staffApi.importExcel(importFile);
+      setImportResult({ imported: result.imported, skipped: result.skipped, errors: result.errors });
+      toast.success(`Imported ${result.imported} staff member(s) successfully`);
+      loadStaff();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Import failed');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <Card className="card-hover-shadow">
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                  <Users className="h-5 w-5" />
+                </div>
+                Staff Management
+              </CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">Manage LP, ALP, and CLI staff members</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={openImportDialog} className="gap-1.5 active:scale-[0.98] transition-transform">
+                <FileSpreadsheet className="h-4 w-4" />
+                <span className="hidden sm:inline">Import from Excel</span>
+                <span className="sm:hidden">Import</span>
+              </Button>
+              <Button size="sm" onClick={openAddDialog} className="gap-1.5 active:scale-[0.98] transition-transform">
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Add Staff</span>
+                <span className="sm:hidden">Add</span>
+              </Button>
+            </div>
+          </div>
+          <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as 'LP' | 'ALP' | 'CLI'); setSearchQuery(''); }} className="mt-4">
+            <TabsList>
+              <TabsTrigger value="LP" className="gap-1.5">
+                <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" /></span>
+                LP
+              </TabsTrigger>
+              <TabsTrigger value="ALP" className="gap-1.5">
+                <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" /><span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" /></span>
+                ALP
+              </TabsTrigger>
+              <TabsTrigger value="CLI" className="gap-1.5">
+                <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75" /><span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500" /></span>
+                CLI
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </CardHeader>
+
+        <CardContent>
+          {/* Search bar */}
+          <div className="flex items-center gap-3 mb-4">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name or employee ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 active:scale-[0.99] transition-transform"
+              />
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {filteredStaff.length} member{filteredStaff.length !== 1 ? 's' : ''}
+            </div>
+          </div>
+
+          {/* Loading skeleton */}
+          {loading ? (
+            <div className="space-y-3 py-4">
+              <div className="skeleton-shimmer h-12 w-full rounded-lg" />
+              <div className="skeleton-shimmer h-12 w-full rounded-lg" />
+              <div className="skeleton-shimmer h-12 w-full rounded-lg" />
+              <div className="skeleton-shimmer h-12 w-full rounded-lg" />
+              <div className="skeleton-shimmer h-12 w-3/4 rounded-lg" />
+            </div>
+          ) : filteredStaff.length === 0 ? (
+            /* Empty state */
+            <div className="text-center py-12">
+              <div className="empty-state-ring animate-float w-16 h-16 mx-auto mb-3 rounded-full bg-primary/10 flex items-center justify-center">
+                <Users className="h-7 w-7 text-primary/30" />
+              </div>
+              <p className="font-medium text-muted-foreground">
+                {searchQuery ? 'No staff members match your search' : `No ${activeTab} staff members added yet`}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {searchQuery ? 'Try a different search term' : 'Click "Add Staff" to get started or import from Excel'}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="border rounded-lg overflow-hidden hidden sm:block">
+                <div className="max-h-[500px] overflow-y-auto custom-scrollbar">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 border-b-2 border-border sticky top-0 z-10 bg-card">
+                        <TableHead className="px-4 py-3 text-xs font-semibold w-12">S.No</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold">Name</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold">Employee ID</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold hidden md:table-cell">Phone</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold hidden lg:table-cell">Lobby</TableHead>
+                        <TableHead className="px-4 py-3 text-xs font-semibold text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredStaff.map((staff, idx) => (
+                        <TableRow key={staff.id} className="even:bg-muted/20 hover:bg-muted/30 transition-colors">
+                          <TableCell className="px-4 py-3 text-xs text-muted-foreground">{idx + 1}</TableCell>
+                          <TableCell className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                                {(staff.name || staff.employeeId).charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium">{staff.name || <span className="text-muted-foreground italic">Unnamed</span>}</p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4 py-3">
+                            <Badge variant="outline" className="font-mono text-xs">{staff.employeeId}</Badge>
+                          </TableCell>
+                          <TableCell className="px-4 py-3 hidden md:table-cell text-sm text-muted-foreground">
+                            {staff.phone || <span className="text-muted-foreground/50">—</span>}
+                          </TableCell>
+                          <TableCell className="px-4 py-3 hidden lg:table-cell text-sm text-muted-foreground">
+                            {staff.lobby || <span className="text-muted-foreground/50">—</span>}
+                          </TableCell>
+                          <TableCell className="px-4 py-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEditDialog(staff)}
+                                className="gap-1 h-8 px-2 text-xs active:scale-[0.98] transition-transform"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                <span className="hidden xl:inline">Edit</span>
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDeleteTarget(staff)}
+                                className="gap-1 h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive active:scale-[0.98] transition-transform"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span className="hidden xl:inline">Delete</span>
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+
+              {/* Mobile card layout */}
+              <div className="space-y-3 sm:hidden max-h-[500px] overflow-y-auto custom-scrollbar pr-1">
+                {filteredStaff.map((staff, idx) => (
+                  <div key={staff.id} className="border border-border rounded-lg p-4 bg-card">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                          {(staff.name || staff.employeeId).charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{staff.name || <span className="text-muted-foreground italic">Unnamed</span>}</p>
+                          <p className="text-xs text-muted-foreground font-mono">{staff.employeeId}</p>
+                        </div>
+                      </div>
+                      <span className="text-xs text-muted-foreground">#{idx + 1}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground mb-3">
+                      {staff.phone && (
+                        <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{staff.phone}</span>
+                      )}
+                      {staff.lobby && (
+                        <span className="flex items-center gap-1"><Building2 className="h-3 w-3" />{staff.lobby}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 pt-2 border-t border-border">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditDialog(staff)}
+                        className="gap-1 h-7 px-2 text-xs flex-1 active:scale-[0.98] transition-transform"
+                      >
+                        <Pencil className="h-3 w-3" />Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDeleteTarget(staff)}
+                        className="gap-1 h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive flex-1 active:scale-[0.98] transition-transform"
+                      >
+                        <Trash2 className="h-3 w-3" />Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ==================== ADD/EDIT DIALOG ==================== */}
+      <Dialog open={formDialogOpen} onOpenChange={setFormDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="section-icon-badge">
+                {editingStaff ? <Pencil className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+              </div>
+              {editingStaff ? 'Edit Staff Member' : 'Add Staff Member'}
+            </DialogTitle>
+            <DialogDescription>
+              {editingStaff
+                ? `Editing ${editingStaff.name || editingStaff.employeeId}`
+                : `Adding a new ${activeTab} staff member`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="flex items-center gap-2 mb-2">
+              <StaffTypeBadge type={activeTab} />
+              <span className="text-xs text-muted-foreground">
+                {activeTab === 'LP' ? 'Loco Pilot' : activeTab === 'ALP' ? 'Assistant Loco Pilot' : 'CLI Staff'}
+              </span>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="staff-name">Name <span className="text-xs text-muted-foreground font-normal">(optional)</span></Label>
+              <Input
+                id="staff-name"
+                placeholder="Enter full name"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                className="form-field-focus"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="staff-emp-id" className="flex items-center gap-1.5">
+                Employee ID <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="staff-emp-id"
+                placeholder="Enter employee ID"
+                value={formEmployeeId}
+                onChange={(e) => setFormEmployeeId(e.target.value)}
+                disabled={!!editingStaff}
+                className={`form-field-focus ${editingStaff ? 'opacity-60 cursor-not-allowed bg-muted' : ''}`}
+              />
+              {editingStaff && (
+                <p className="text-xs text-muted-foreground">Employee ID cannot be changed after creation</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="staff-phone">Phone</Label>
+              <div className="relative group">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                  id="staff-phone"
+                  placeholder="Enter phone number"
+                  value={formPhone}
+                  onChange={(e) => setFormPhone(e.target.value)}
+                  className="pl-10 form-field-focus"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="staff-lobby">Lobby</Label>
+              <div className="relative group">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                <Input
+                  id="staff-lobby"
+                  placeholder="Enter lobby name"
+                  value={formLobby}
+                  onChange={(e) => setFormLobby(e.target.value)}
+                  className="pl-10 form-field-focus"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setFormDialogOpen(false)} className="active:scale-[0.98] transition-transform">
+              Cancel
+            </Button>
+            <Button onClick={handleFormSubmit} disabled={formSaving || !formEmployeeId.trim()} className="active:scale-[0.98] transition-transform">
+              {formSaving ? (
+                <span className="flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  {editingStaff ? 'Updating...' : 'Adding...'}
+                </span>
+              ) : editingStaff ? 'Update Staff' : 'Add Staff'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ==================== EXCEL IMPORT DIALOG ==================== */}
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <div className="section-icon-badge">
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+              </div>
+              Import from Excel
+            </DialogTitle>
+            <DialogDescription>
+              Upload an Excel or CSV file to bulk import staff members
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {/* File dropzone */}
+            {!importResult ? (
+              <>
+                <div
+                  className="border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary/50 hover:bg-muted/20 transition-colors cursor-pointer"
+                  onDrop={handleDrop}
+                  onDragOver={handleDragOver}
+                  onClick={() => document.getElementById('staff-import-file')?.click()}
+                >
+                  <Upload className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
+                  <p className="text-sm font-medium">
+                    {importFile ? importFile.name : 'Drag & drop a file here, or click to browse'}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Accepts .xlsx, .xls, .csv files
+                  </p>
+                  <input
+                    id="staff-import-file"
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+                </div>
+
+                {/* Selected file info */}
+                {importFile && (
+                  <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileSpreadsheet className="h-5 w-5 text-primary shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">{importFile.name}</p>
+                        <p className="text-xs text-muted-foreground">{formatFileSize(importFile.size)}</p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setImportFile(null)}
+                      className="h-8 w-8 p-0 shrink-0"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+
+                {/* Info text */}
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 p-3">
+                  <div className="flex items-start gap-2">
+                    <Info className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                    <div className="text-xs text-amber-700 dark:text-amber-300 space-y-1">
+                      <p className="font-medium">Expected columns in the file:</p>
+                      <p>Type (LP/ALP/CLI), Name, Employee ID, Phone, Lobby</p>
+                      <p>Only &quot;Employee ID&quot; is required. Other fields are optional.</p>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* Import results */
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="h-5 w-5 text-green-500" />
+                  <span className="font-medium">Import completed</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">{importResult.imported}</p>
+                    <p className="text-xs text-green-700 dark:text-green-300">Imported</p>
+                  </div>
+                  <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                    <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{importResult.skipped}</p>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">Skipped</p>
+                  </div>
+                </div>
+                {importResult.errors.length > 0 && (
+                  <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                    <p className="text-xs font-medium text-destructive mb-1">Errors ({importResult.errors.length}):</p>
+                    <ul className="text-xs text-destructive/80 space-y-0.5 max-h-32 overflow-y-auto">
+                      {importResult.errors.map((err, i) => (
+                        <li key={i} className="truncate">• {err}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setImportDialogOpen(false)} className="active:scale-[0.98] transition-transform">
+              {importResult ? 'Close' : 'Cancel'}
+            </Button>
+            {!importResult && (
+              <Button
+                onClick={handleImport}
+                disabled={importing || !importFile}
+                className="gap-1.5 active:scale-[0.98] transition-transform"
+              >
+                {importing ? (
+                  <span className="flex items-center gap-2">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    Importing...
+                  </span>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    Upload &amp; Import
+                  </>
+                )}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ==================== DELETE CONFIRMATION ==================== */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-full bg-destructive/10 flex items-center justify-center">
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </div>
+              Delete Staff Member
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{deleteTarget?.name || deleteTarget?.employeeId}</strong>?
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="active:scale-[0.98] transition-transform">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 active:scale-[0.98] transition-transform"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </motion.div>
   );
 }
 

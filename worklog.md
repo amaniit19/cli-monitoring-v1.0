@@ -1,4 +1,40 @@
 ---
+Task ID: round16-staff-member-api
+Agent: Main Orchestrator
+Task: Create API routes for staff member management (CRUD + Excel import)
+
+Work Log:
+- Created StaffMember API routes (3 files):
+  - `src/app/api/staff/route.ts` — POST (add single staff) + GET (list with filters)
+    - POST: requires auth, validates type (LP/ALP/CLI), checks duplicate via unique constraint (userId+type+employeeId), trims all string fields
+    - GET: query params `?type=LP|ALP|CLI&search=query`, scoped to logged-in userId; ADMIN can pass `?userId=xxx` to view any user's staff
+  - `src/app/api/staff/import/route.ts` — POST (Excel/CSV file upload)
+    - Accepts multipart/form-data with file field (.xlsx, .xls, .csv)
+    - Uses `xlsx` package to parse first sheet
+    - Case-insensitive column header normalization (supports variations like "Emp ID", "Phone Number", "HQ", "Depot", etc.)
+    - Validates required columns (Type, Employee ID) with clear error messages
+    - Skips empty rows and duplicate entries (both existing DB records and within the same batch)
+    - Returns `{ success, imported, skipped, errors, total }` summary
+    - File size limit: 5MB
+  - `src/app/api/staff/[id]/route.ts` — PATCH (update) + DELETE
+    - Both require auth and verify ownership (userId match or ADMIN role)
+    - PATCH: accepts `{ name?, phone?, lobby? }`, trims strings, sets null for empty strings
+    - DELETE: removes staff member after ownership check
+- All routes follow existing auth pattern (verifyToken + Authorization header)
+- All routes follow existing db pattern (import { db } from '@/lib/db')
+- ESLint passes with zero errors
+- Dev server compiles and runs correctly
+
+Stage Summary:
+- 3 new API route files for StaffMember CRUD + bulk import
+- POST /api/staff — add single staff member (auth required, scoped to user)
+- GET /api/staff — list staff with type/search filters (admin can view any user's staff)
+- POST /api/staff/import — bulk import from Excel/CSV with duplicate detection
+- PATCH /api/staff/[id] — update staff member name/phone/lobby (owner or admin)
+- DELETE /api/staff/[id] — delete staff member (owner or admin)
+- Follows existing project patterns: JWT auth, Prisma ORM, Next.js 16 async params
+
+---
 Task ID: round15-crew-member-crud
 Agent: Main Orchestrator
 Task: Add crew member management to CLI portal (Name, Phone, Crew ID)
