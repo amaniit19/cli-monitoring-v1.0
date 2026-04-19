@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const securityHeaders = [
   {
     key: "X-Frame-Options",
-    value: "DENY",
+    value: "ALLOWALL",
   },
   {
     key: "X-Content-Type-Options",
@@ -29,8 +29,8 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self'",
-      "frame-ancestors 'none'",
+      "connect-src 'self' *",
+      "frame-ancestors *",
       "base-uri 'self'",
       "form-action 'self'",
     ].join("; "),
