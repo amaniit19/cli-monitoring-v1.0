@@ -239,13 +239,6 @@ export const cliSummaryApi = {
   },
 };
 
-export const devApi = {
-  getMasterData: () => apiRequest('/api/dev/master-data'),
-  getMenuMapping: () => apiRequest('/api/dev/menu-mapping'),
-  getFieldsMapping: () => apiRequest('/api/dev/fields-mapping'),
-  getHealthCheck: () => apiRequest('/api/dev/health-check'),
-};
-
 export const staffApi = {
   getAll: (params?: string) => apiRequest(`/api/staff${params ? `?${params}` : ''}`),
   add: (data: { type: string; name?: string; employeeId: string; phone?: string; lobby?: string }) =>
