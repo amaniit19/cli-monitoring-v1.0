@@ -2,19 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  /* config options here */
   typescript: {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
-  allowedDevOrigins: [
-    '21.0.18.198',
-    '21.0.4.112',
-    'preview-chat-9972ff45-b038-4611-a02f-d38d2013bc67.space.z.ai',
-    '*.space.z.ai',
-    'space.z.ai',
-    'z.ai',
-  ],
+  // Do NOT set allowedDevOrigins — when undefined, Next.js only WARNS
+  // instead of BLOCKING cross-origin requests to /_next/* assets
 };
 
 export default nextConfig;
