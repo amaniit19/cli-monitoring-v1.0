@@ -2033,3 +2033,29 @@ Stage Summary:
 - Both "app not showing" and "add staff not working" caused by dev server instability
 - Deployment guide delivered covering all 6 requested parts
 - Actual stack documented: Next.js 16 + Prisma + SQLite + custom JWT auth (NOT Supabase)
+---
+Task ID: round18-supabase-migration-guide
+Agent: Main Orchestrator
+Task: Create comprehensive production migration guide (SQLite+JWT → Supabase+Netlify)
+
+Work Log:
+- Analyzed all 48 API route files, Prisma schema, auth system, storage patterns
+- Documented complete migration in 7 steps:
+  - Step 1: Database Migration — Full PostgreSQL schema SQL (10 tables, indexes, triggers, enums)
+  - Step 2: Auth Migration — Supabase Auth (Phone OTP + Google OAuth), client/server/middleware files, new auth store
+  - Step 3: File Storage Migration — Supabase Storage bucket, upload/download helpers, photo migration script
+  - Step 4: API Replacement — Direct Supabase queries for 90% of routes, keep 10 complex API routes
+  - Step 5: Frontend Changes — Field name mapping, real-time subscriptions, login form replacement
+  - Step 6: Netlify Deployment — netlify.toml, env vars, build config, common error fixes
+  - Step 7: Performance & Security — Complete RLS policies for all 10 tables, query optimization, monitoring
+- Provided: ~800 lines of production-ready code snippets
+- Created file-by-file migration checklist (create/modify/delete)
+- Estimated 7-11 day total migration timeline
+
+Stage Summary:
+- Complete migration guide delivered covering all 7 requested steps
+- Key architectural change: 48 REST API routes → ~8 Supabase query functions + ~10 server API routes
+- Auth change: Custom JWT (bcryptjs+jsonwebtoken) → Supabase Auth (Phone OTP + Google OAuth)
+- Storage change: Local /upload/ folder → Supabase Storage bucket
+- RLS policies provided for all 10 tables with role-based access control
+- Netlify deployment config with SSR compatibility notes
