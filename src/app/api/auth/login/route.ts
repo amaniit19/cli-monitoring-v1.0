@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { verifyPassword, generateToken } from '@/lib/auth';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,6 +14,7 @@ export async function POST(request: NextRequest) {
 
     const user = await db.user.findUnique({ where: { employeeId } });
     if (!user) {
+      logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'invalid_credentials' } });
       return NextResponse.json({ error: 'Invalid Employee ID or Password' }, { status: 401 });
     }
 
@@ -22,10 +24,13 @@ export async function POST(request: NextRequest) {
 
     const isValid = await verifyPassword(password, user.password);
     if (!isValid) {
+      logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'invalid_credentials' } });
       return NextResponse.json({ error: 'Invalid Employee ID or Password' }, { status: 401 });
     }
 
     const token = generateToken({ userId: user.id, role: user.role, employeeId: user.employeeId });
+
+    logAudit({ userId: user.id, action: AuditActions.LOGIN, resource: 'User', resourceId: user.id });
 
     return NextResponse.json({
       token,

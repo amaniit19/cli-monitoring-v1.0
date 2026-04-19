@@ -129,6 +129,38 @@ export const adminApi = {
   seedSampleData: () => apiRequest('/api/admin/seed-data', { method: 'POST' }),
   resetUserPassword: (userId: string, newPassword: string) =>
     apiRequest(`/api/admin/users/${userId}/password`, { method: 'PATCH', body: { newPassword } }),
+  getHealth: () => apiRequest('/api/health'),
+  getAuditLogs: (params?: string) => apiRequest(`/api/admin/audit-logs${params ? `?${params}` : ''}`),
+  exportBackup: () => {
+    let token = '';
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cli-auth-storage');
+      if (stored) {
+        try { token = JSON.parse(stored)?.state?.token || ''; } catch { /* ignore */ }
+      }
+    }
+    return `/api/admin/backup?token=${encodeURIComponent(token)}`;
+  },
+  importBackup: (file: File) => {
+    let token = '';
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cli-auth-storage');
+      if (stored) {
+        try { token = JSON.parse(stored)?.state?.token || ''; } catch { /* ignore */ }
+      }
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    return fetch('/api/admin/backup', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    }).then(async r => {
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Import failed');
+      return data;
+    });
+  },
 };
 
 export const reportsApi = {

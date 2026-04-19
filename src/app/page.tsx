@@ -73,7 +73,7 @@ import {
 // ==================== TYPES ====================
 type PageState = 'login' | 'signup' | 'cli-dashboard' | 'admin-dashboard';
 type CLITab = 'overview' | 'foot-plate' | 'ambush' | 'counseling' | 'speedometer' | 'timeline' | 'announcements' | 'my-reports' | 'crew-mapping' | 'profile' | 'reminders';
-type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'staff' | 'export' | 'reminder-history';
+type AdminTab = 'overview' | 'cli-performance' | 'reports' | 'announcements' | 'users' | 'staff' | 'export' | 'reminder-history' | 'system';
 
 interface FootPlateReport {
   id: string;
@@ -4964,6 +4964,7 @@ function AdminDashboard() {
     { id: 'staff', label: 'Staff (LP/ALP/CLI)', icon: <FileSpreadsheet className="h-4 w-4" /> },
     { id: 'export', label: 'Export', icon: <Download className="h-4 w-4" /> },
     { id: 'reminder-history', label: 'Reminder History', icon: <SendHorizonal className="h-4 w-4" /> },
+    { id: 'system', label: 'System', icon: <Database className="h-4 w-4" /> },
   ];
   const tabDescriptions: Record<string, string> = {
     overview: 'System-wide statistics and performance metrics',
@@ -4974,6 +4975,7 @@ function AdminDashboard() {
     staff: 'Add and manage LP, ALP, and CLI staff members',
     export: 'Export report data as CSV or PDF',
     'reminder-history': 'View sent reminders and delivery status',
+    system: 'System monitoring, audit logs, and database management',
   };
   const [adminSearchReport, setAdminSearchReport] = useState<{ type: 'footplate' | 'ambush'; id: string } | null>(null);
   const [adminSearchDialogOpen, setAdminSearchDialogOpen] = useState(false);
@@ -5016,8 +5018,8 @@ function AdminDashboard() {
         e.preventDefault();
         setAdminShortcutsOpen((o) => !o);
       }
-      if (e.key >= '1' && e.key <= '8' && !e.ctrlKey && !e.metaKey) {
-        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'staff', '7': 'export', '8': 'reminder-history' };
+      if (e.key >= '1' && e.key <= '9' && !e.ctrlKey && !e.metaKey) {
+        const tabMap: Record<string, AdminTab> = { '1': 'overview', '2': 'cli-performance', '3': 'reports', '4': 'announcements', '5': 'users', '6': 'staff', '7': 'export', '8': 'reminder-history', '9': 'system' };
         const tab = tabMap[e.key];
         if (tab) setActiveTab(tab);
       }
@@ -5036,6 +5038,7 @@ function AdminDashboard() {
       case 'staff': return <StaffManagementView />;
       case 'export': return <ExportData />;
       case 'reminder-history': return <ReminderHistoryPanel />;
+      case 'system': return <AdminSystemPanel />;
     }
   };
   return (
@@ -9438,6 +9441,260 @@ function StaffManagementView() {
         </AlertDialogContent>
       </AlertDialog>
     </motion.div>
+  );
+}
+
+// ==================== SYSTEM ADMIN PANEL ====================
+function AdminSystemPanel() {
+  // Health state
+  const [health, setHealth] = useState<Record<string, unknown> | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
+
+  // Audit logs state
+  const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditPage, setAuditPage] = useState(0);
+  const [auditAction, setAuditAction] = useState('all');
+  const auditLimit = 20;
+
+  // Backup state
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+
+  useEffect(() => {
+    adminApi.getHealth().then(data => {
+      setHealth(data as Record<string, unknown>);
+      setHealthLoading(false);
+    }).catch(() => setHealthLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadAuditLogs();
+  }, [auditAction, auditPage]);
+
+  const loadAuditLogs = async () => {
+    setAuditLoading(true);
+    try {
+      const params = new URLSearchParams({ limit: auditLimit.toString(), offset: (auditPage * auditLimit).toString() });
+      if (auditAction !== 'all') params.set('action', auditAction);
+      const data = await adminApi.getAuditLogs(params.toString()) as { logs: Array<Record<string, unknown>>; total: number };
+      setAuditLogs(data.logs || []);
+    } catch { /* silent */ }
+    setAuditLoading(false);
+  };
+
+  const handleExportBackup = async () => {
+    setBackupLoading(true);
+    try {
+      const url = adminApi.exportBackup();
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Export failed');
+      const blob = await response.blob();
+      const urlObj = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = urlObj;
+      a.download = `cli-insight-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(urlObj);
+      toast.success('Database backup exported successfully');
+    } catch { toast.error('Failed to export backup'); }
+    setBackupLoading(false);
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!confirm('⚠️ WARNING: Importing a backup will REPLACE all current data. Are you sure?')) {
+      e.target.value = '';
+      return;
+    }
+    setImportLoading(true);
+    try {
+      const result = await adminApi.importBackup(file) as { success: boolean; imported: Record<string, number> };
+      toast.success(`Backup restored! ${JSON.stringify(result.imported)}`);
+      loadAuditLogs();
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Import failed'); }
+    setImportLoading(false);
+    e.target.value = '';
+  };
+
+  const formatUptime = (seconds: number) => {
+    const d = Math.floor(seconds / 86400);
+    const h = Math.floor((seconds % 86400) / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    return `${d}d ${h}h ${m}m`;
+  };
+
+  const actionColors: Record<string, string> = {
+    LOGIN: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+    LOGIN_FAILED: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+    SIGNUP: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+    CREATE_FOOT_PLATE: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+    CREATE_AMBUSH: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+    EXPORT_DATA: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+    CREATE_USER: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
+  };
+
+  const auditActions = ['all', 'LOGIN', 'LOGIN_FAILED', 'SIGNUP', 'CREATE_FOOT_PLATE', 'CREATE_AMBUSH', 'CREATE_COUNSELING', 'CREATE_SPEEDOMETER', 'EXPORT_DATA', 'CREATE_USER'];
+
+  return (
+    <div className="space-y-6">
+      {/* System Health */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-5 w-5" />
+                System Health
+              </CardTitle>
+              <CardDescription>Real-time system status and diagnostics</CardDescription>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => { setHealthLoading(true); adminApi.getHealth().then(d => { setHealth(d as Record<string, unknown>); setHealthLoading(false); }).catch(() => setHealthLoading(false)); }} className="gap-1">
+              <RefreshCw className={`h-3 w-3 ${healthLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {healthLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
+            </div>
+          ) : health ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="rounded-lg border p-4 text-center">
+                <div className={`inline-flex items-center justify-center w-10 h-10 rounded-full mb-2 ${health.status === 'ok' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
+                  <CheckCircle2 className={`h-5 w-5 ${health.status === 'ok' ? 'text-green-500' : 'text-amber-500'}`} />
+                </div>
+                <p className="text-xs text-muted-foreground">Status</p>
+                <p className="font-semibold text-sm capitalize">{String(health.status)}</p>
+              </div>
+              <div className="rounded-lg border p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-1">⏱️ Uptime</p>
+                <p className="font-semibold text-sm">{formatUptime(Number(health.uptime) || 0)}</p>
+              </div>
+              <div className="rounded-lg border p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-1">🗄️ Database</p>
+                <p className="font-semibold text-sm capitalize">{String(health.database || 'unknown')}</p>
+              </div>
+              <div className="rounded-lg border p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-1">💾 Memory</p>
+                <p className="font-semibold text-sm">{health.memory ? `${Math.round(Number((health.memory as Record<string, number>).rss) / 1024 / 1024)}MB` : 'N/A'}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-4">Unable to load system health</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Backup & Restore */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Database className="h-5 w-5" />
+            Database Backup & Restore
+          </CardTitle>
+          <CardDescription>Export full database backup or restore from a previous backup file</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={handleExportBackup} disabled={backupLoading} className="gap-2">
+              {backupLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {backupLoading ? 'Exporting...' : 'Export Backup'}
+            </Button>
+            <div>
+              <input type="file" accept=".json" onChange={handleImportBackup} className="hidden" id="import-backup" />
+              <Button variant="outline" onClick={() => document.getElementById('import-backup')?.click()} disabled={importLoading} className="gap-2">
+                {importLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {importLoading ? 'Importing...' : 'Import Backup'}
+              </Button>
+            </div>
+          </div>
+          <div className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 p-3">
+            <p className="text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span><strong>Warning:</strong> Importing a backup will permanently replace all current data. This action cannot be undone.</span>
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Audit Logs */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList className="h-5 w-5" />
+                Audit Logs
+              </CardTitle>
+              <CardDescription>Complete trail of all system operations</CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Select value={auditAction} onValueChange={(v) => { setAuditAction(v); setAuditPage(0); }}>
+                <SelectTrigger className="w-[180px] h-8 text-xs">
+                  <SelectValue placeholder="Filter action" />
+                </SelectTrigger>
+                <SelectContent>
+                  {auditActions.map(a => (
+                    <SelectItem key={a} value={a} className="text-xs">{a === 'all' ? 'All Actions' : a.replace(/_/g, ' ')}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" onClick={loadAuditLogs} className="gap-1 h-8">
+                <RefreshCw className={`h-3 w-3 ${auditLoading ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {auditLoading ? (
+            <div className="space-y-2">{[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}</div>
+          ) : (
+            <div className="space-y-2 max-h-[500px] overflow-y-auto">
+              {auditLogs.length === 0 ? (
+                <div className="text-center py-8">
+                  <ClipboardList className="h-8 w-8 text-muted-foreground mx-auto mb-2 opacity-50" />
+                  <p className="text-sm text-muted-foreground">No audit logs found</p>
+                </div>
+              ) : (
+                auditLogs.map((log) => (
+                  <div key={String(log.id)} className="flex items-start gap-3 rounded-lg border p-3 text-sm hover:bg-muted/30 transition-colors">
+                    <Badge variant="outline" className={`shrink-0 text-[10px] ${actionColors[String(log.action)] || 'bg-gray-100 text-gray-700'}`}>
+                      {String(log.action || '').replace(/_/g, ' ')}
+                    </Badge>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-xs">{String(log.userName || 'System')}</span>
+                        {log.resource && <span className="text-muted-foreground text-xs">on {String(log.resource)}</span>}
+                      </div>
+                      {log.details && typeof log.details === 'object' && (
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                          {JSON.stringify(log.details)}
+                        </p>
+                      )}
+                      {log.ipAddress && (
+                        <p className="text-[10px] text-muted-foreground mt-0.5">IP: {String(log.ipAddress)}</p>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground shrink-0">
+                      {log.createdAt ? formatRelativeTime(String(log.createdAt)) : ''}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+          <div className="flex items-center justify-between mt-3 pt-3 border-t">
+            <Button size="sm" variant="outline" onClick={() => setAuditPage(p => Math.max(0, p - 1))} disabled={auditPage === 0}>Previous</Button>
+            <span className="text-xs text-muted-foreground">Page {auditPage + 1}</span>
+            <Button size="sm" variant="outline" onClick={() => setAuditPage(p => p + 1)} disabled={auditLogs.length < auditLimit}>Next</Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 

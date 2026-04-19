@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,6 +33,8 @@ export async function POST(request: NextRequest) {
       },
       include: { user: { select: { name: true, employeeId: true, hq: true } } },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.CREATE_COUNSELING, resource: 'CounselingReport', resourceId: report.id });
 
     return NextResponse.json({ report }, { status: 201 });
   } catch (error) {

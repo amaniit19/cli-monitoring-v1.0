@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function GET(request: NextRequest) {
   try {
@@ -59,6 +60,8 @@ export async function GET(request: NextRequest) {
         orderBy: { date: 'desc' },
       });
     }
+
+    logAudit({ userId: payload.userId, action: AuditActions.EXPORT_DATA, resource: 'Report', details: { format: 'csv', filters: { reportType: type, dateFrom: startDate, dateTo: endDate } } });
 
     return NextResponse.json(result);
   } catch (error) {

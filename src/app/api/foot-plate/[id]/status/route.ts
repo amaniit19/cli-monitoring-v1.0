@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function PATCH(
   request: NextRequest,
@@ -42,6 +43,8 @@ export async function PATCH(
       where: { id },
       data: { status },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.UPDATE_FOOT_PLATE_STATUS, resource: 'FootPlateReport', resourceId: id, details: { newStatus: status } });
 
     return NextResponse.json({ message: 'Report status updated', status });
   } catch (error) {

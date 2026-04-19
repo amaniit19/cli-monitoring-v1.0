@@ -14,7 +14,7 @@ model User {
   phone       String
   email       String?
   password    String
-  role        String   @default("CLI") // "CLI" or "ADMIN"
+  role        String   @default("CLI") // "CLI", "DIVISION_ADMIN", "HQ_ADMIN"
   hq          String?
   lpList      String?  // JSON array of {name, hq}
   alpList     String?  // JSON array of {name, hq}
@@ -33,6 +33,12 @@ model User {
   sentReminders      Reminder[]      @relation("ReminderSender")
   receivedReminders  Reminder[]      @relation("ReminderReceiver")
   staffMembers       StaffMember[]
+  auditLogs          AuditLog[]      @relation("UserAuditLogs")
+
+  @@index([role])
+  @@index([hq])
+  @@index([isActive])
+  @@index([employeeId])
 }
 
 model StaffMember {
@@ -49,6 +55,8 @@ model StaffMember {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, type, employeeId])
+  @@index([userId])
+  @@index([type])
 }
 
 model Reminder {
@@ -65,6 +73,10 @@ model Reminder {
 
   sender   User @relation("ReminderSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("ReminderReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
 }
 
 model FootPlateReport {
@@ -91,6 +103,11 @@ model FootPlateReport {
   updatedAt     DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@index([userId, createdAt])
 }
 
 model AmbushReport {
@@ -123,6 +140,11 @@ model AmbushReport {
   updatedAt              DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@index([userId, createdAt])
 }
 
 model DirectMessage {
@@ -135,6 +157,10 @@ model DirectMessage {
 
   sender   User @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
 }
 
 model CounselingReport {
@@ -150,6 +176,10 @@ model CounselingReport {
   updatedAt       DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
 }
 
 model CrewMember {
@@ -162,6 +192,9 @@ model CrewMember {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model SpeedometerCheck {
@@ -176,4 +209,27 @@ model SpeedometerCheck {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  // Who performed the action (null for system)
+  action    String   // "CREATE_REPORT", "UPDATE_STATUS", "LOGIN", "LOGOUT", "DELETE_REPORT", "CREATE_USER", "EXPORT_DATA", etc.
+  resource  String?  // "FootPlateReport", "AmbushReport", "User", etc.
+  resourceId String? // ID of the affected resource
+  details   String?  // JSON string with additional context
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
 }

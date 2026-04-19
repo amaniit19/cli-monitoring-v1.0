@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { hashPassword, generateToken } from '@/lib/auth';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function POST(request: NextRequest) {
   try {
@@ -45,6 +46,8 @@ export async function POST(request: NextRequest) {
     });
 
     const token = generateToken({ userId: user.id, role: user.role, employeeId: user.employeeId });
+
+    logAudit({ userId: user.id, action: AuditActions.SIGNUP, resource: 'User', resourceId: user.id });
 
     return NextResponse.json({
       token,

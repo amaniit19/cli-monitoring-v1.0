@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, hashPassword } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function PATCH(
   request: NextRequest,
@@ -49,6 +50,8 @@ export async function PATCH(
       where: { id },
       data: { password: hashedPassword },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.RESET_PASSWORD, resource: 'User', resourceId: id });
 
     return NextResponse.json({
       message: 'Password reset successfully',

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 function calculateDayNight(date: Date): string {
   const hour = date.getHours();
@@ -66,6 +67,8 @@ export async function POST(request: NextRequest) {
         dayNight,
       },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.CREATE_FOOT_PLATE, resource: 'FootPlateReport', resourceId: report.id });
 
     return NextResponse.json({ report }, { status: 201 });
   } catch (error) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,6 +57,8 @@ export async function POST(request: NextRequest) {
         remarks: remarks || '',
       },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.CREATE_AMBUSH, resource: 'AmbushReport', resourceId: report.id });
 
     // Check for abnormalities
     const abnormalities: string[] = [];

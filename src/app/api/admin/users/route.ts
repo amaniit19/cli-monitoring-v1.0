@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, hashPassword } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { logAudit, AuditActions } from '@/lib/audit-log';
 
 export async function POST(request: NextRequest) {
   try {
@@ -54,6 +55,8 @@ export async function POST(request: NextRequest) {
         isActive: true,
       },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.CREATE_USER, resource: 'User', resourceId: user.id, details: { name: user.name, employeeId: user.employeeId } });
 
     return NextResponse.json({
       user: {
@@ -141,6 +144,8 @@ export async function PATCH(request: NextRequest) {
       where: { id: userId },
       data: { isActive },
     });
+
+    logAudit({ userId: payload.userId, action: AuditActions.DEACTIVATE_USER, resource: 'User', resourceId: userId, details: { isActive } });
 
     return NextResponse.json({ user });
   } catch (error) {
