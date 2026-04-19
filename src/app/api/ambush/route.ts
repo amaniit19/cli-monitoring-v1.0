@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const {
-      date, crewName, cug, ba, callOut, whistlingCheck, speedCheck,
+      date, lpName, alpName, cug, ba, callOut, whistlingCheck, speedCheck,
       securingLoad, shunting, automaticSignal, unauthorizedPerson,
       rsValveHandling, bagPacking, runningRoomInspection, cvvrs,
       whitelistingCurvature, whitelistingLCGate, spmAnalysis, lobbyInspection,
@@ -27,15 +27,19 @@ export async function POST(request: NextRequest) {
     if (!date) {
       return NextResponse.json({ error: 'Date is required' }, { status: 400 });
     }
-    if (!crewName || !crewName.trim()) {
-      return NextResponse.json({ error: 'Crew name is required' }, { status: 400 });
+    if (!lpName || !lpName.trim() || !alpName || !alpName.trim()) {
+      return NextResponse.json({ error: 'LP Name and ALP Name are required' }, { status: 400 });
     }
+
+    const crewName = `${lpName.trim()} / ${alpName.trim()}`;
 
     const report = await db.ambushReport.create({
       data: {
         userId: payload.userId,
         date: new Date(date),
-        crewName: crewName.trim(),
+        crewName,
+        lpName: lpName.trim(),
+        alpName: alpName.trim(),
         cug: cug || false,
         ba: ba || false,
         callOut: callOut || false,
@@ -109,6 +113,8 @@ export async function GET(request: NextRequest) {
       const q = search.trim();
       where.OR = [
         { remarks: { contains: q, mode: 'insensitive' } },
+        { lpName: { contains: q, mode: 'insensitive' } },
+        { alpName: { contains: q, mode: 'insensitive' } },
         { crewName: { contains: q, mode: 'insensitive' } },
       ];
     }

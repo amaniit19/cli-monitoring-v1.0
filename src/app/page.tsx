@@ -81,6 +81,8 @@ interface FootPlateReport {
   userId: string;
   reportingTime: string;
   crewName: string;
+  lpName: string;
+  alpName: string;
   nominatedType: string;
   gradation: string;
   trainType: string;
@@ -105,6 +107,8 @@ interface AmbushReport {
   userId: string;
   date: string;
   crewName: string;
+  lpName: string;
+  alpName: string;
   cug: boolean;
   ba: boolean;
   callOut: boolean;
@@ -1709,7 +1713,8 @@ function CrewNameCombobox({ value, onChange }: { value: string; onChange: (val: 
 function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefilledData?: Record<string, unknown> }) {
   const [form, setForm] = useState({
     reportingTime: (prefilledData?.reportingTime as string) || toLocalDateTimeString(new Date()),
-    crewName: (prefilledData?.crewName as string) || '',
+    lpName: (prefilledData?.lpName as string) || '',
+    alpName: (prefilledData?.alpName as string) || '',
     nominatedType: (prefilledData?.nominatedType as string) || 'nominated',
     gradation: (prefilledData?.gradation as string) || '',
     trainType: (prefilledData?.trainType as string) || 'goods',
@@ -1728,7 +1733,7 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
   const resetForm = () => {
     setForm({
       reportingTime: toLocalDateTimeString(new Date()),
-      crewName: '', nominatedType: 'nominated', gradation: '', trainType: 'goods',
+      lpName: '', alpName: '', nominatedType: 'nominated', gradation: '', trainType: 'goods',
       trainNo: '', locoNo: '', section: '', fromStation: '', toStation: '',
       fromTime: toLocalDateTimeString(new Date()), toTime: '', signalCheck: 'normal',
     });
@@ -1743,10 +1748,10 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
   useEffect(() => { setTimeout(() => firstInputRef.current?.focus(), 100); }, []);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.crewName || !form.trainNo || !form.locoNo || !form.section || !form.fromStation || !form.toStation || !form.fromTime) { toast.error('Please fill all required fields'); return; }
+    if (!form.lpName || !form.alpName || !form.trainNo || !form.locoNo || !form.section || !form.fromStation || !form.toStation || !form.fromTime) { toast.error('Please fill all required fields'); return; }
     setLoading(true);
     try {
-      await footPlateApi.submit({ ...form, toTime: form.toTime || null });
+      await footPlateApi.submit({ ...form, crewName: `${form.lpName} / ${form.alpName}`, toTime: form.toTime || null });
       onSuccess();
     } catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Submission failed'); }
     finally { setLoading(false); }
@@ -1765,7 +1770,8 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Clock className="h-3.5 w-3.5" /></span>Inspection Details</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2"><Label className="flex items-center gap-1">Reporting Time <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><Input ref={firstInputRef} type="datetime-local" value={form.reportingTime} onChange={(e) => updateField('reportingTime', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
-                <div className="space-y-2"><Label className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.crewName} onChange={(val) => updateField('crewName', val)} /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">LP Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.lpName} onChange={(val) => updateField('lpName', val)} /></div>
+                <div className="space-y-2"><Label className="flex items-center gap-1">ALP Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.alpName} onChange={(val) => updateField('alpName', val)} /></div>
                 <div className="space-y-2"><Label>Nomination Type</Label><Select value={form.nominatedType} onValueChange={(v) => updateField('nominatedType', v)}><SelectTrigger className="active:scale-[0.99] transition-transform form-field-focus"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nominated">Nominated</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
                 <div className="space-y-2"><Label>Gradation</Label><Input placeholder="e.g. A, B, C" value={form.gradation} onChange={(e) => updateField('gradation', e.target.value)} className="active:scale-[0.99] transition-transform form-field-focus" /></div>
               </div>
@@ -1816,7 +1822,8 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
 // ==================== AMBUSH FORM ====================
 function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefilledData?: Record<string, unknown> }) {
   const [form, setForm] = useState({
-    crewName: (prefilledData?.crewName as string) || '',
+    lpName: (prefilledData?.lpName as string) || '',
+    alpName: (prefilledData?.alpName as string) || '',
     date: (prefilledData?.date as string) || toDateString(new Date()),
     cug: (prefilledData?.cug as boolean) || false,
     ba: (prefilledData?.ba as boolean) || false,
@@ -1844,7 +1851,7 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
   const toggleCheck = (field: string) => setForm((f) => ({ ...f, [field]: !f[field as keyof typeof f] }));
   const resetForm = () => {
     setForm({
-      crewName: '',
+      lpName: '', alpName: '',
       date: toDateString(new Date()),
       cug: false, ba: false, callOut: false, whistlingCheck: false, speedCheck: false,
       securingLoad: false, shunting: false, automaticSignal: false,
@@ -1868,9 +1875,9 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
   ];
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.crewName.trim()) { toast.error('Please enter the crew name'); return; }
+    if (!form.lpName.trim() || !form.alpName.trim()) { toast.error('Please enter LP and ALP names'); return; }
     setLoading(true);
-    try { await ambushApi.submit({ ...form, crewName: form.crewName }); onSuccess(); }
+    try { await ambushApi.submit({ ...form, crewName: `${form.lpName} / ${form.alpName}` }); onSuccess(); }
     catch (err: unknown) { toast.error(err instanceof Error ? err.message : 'Submission failed'); }
     finally { setLoading(false); }
   };
@@ -1885,7 +1892,10 @@ function AmbushForm({ onSuccess, prefilledData }: { onSuccess: () => void; prefi
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <h4 className="text-sm font-semibold text-primary mb-3 flex items-center gap-2"><span className="section-icon-badge"><Users className="h-3.5 w-3.5" /></span>Crew Information</h4>
-              <div className="space-y-2"><Label htmlFor="amCrewName" className="flex items-center gap-1">Crew Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.crewName} onChange={(val) => setForm((f) => ({ ...f, crewName: val }))} /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2"><Label htmlFor="amCrewName" className="flex items-center gap-1">LP Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.lpName} onChange={(val) => setForm((f) => ({ ...f, lpName: val }))} /></div>
+                <div className="space-y-2"><Label htmlFor="amAlpName" className="flex items-center gap-1">ALP Name <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500" aria-label="required" /></Label><CrewNameCombobox value={form.alpName} onChange={(val) => setForm((f) => ({ ...f, alpName: val }))} /></div>
+              </div>
             </div>
             <div className="form-divider-enhanced" />
             <div>
@@ -2296,7 +2306,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
     return result.filter((r) => {
       if (type === 'footplate') {
         const fp = r as FootPlateReport;
-        return (fp.crewName?.toLowerCase().includes(q) || fp.trainNo?.toLowerCase().includes(q) || fp.section?.toLowerCase().includes(q) || fp.fromStation?.toLowerCase().includes(q) || fp.toStation?.toLowerCase().includes(q));
+        return (fp.lpName?.toLowerCase().includes(q) || fp.alpName?.toLowerCase().includes(q) || fp.trainNo?.toLowerCase().includes(q) || fp.section?.toLowerCase().includes(q) || fp.fromStation?.toLowerCase().includes(q) || fp.toStation?.toLowerCase().includes(q));
       } else if (type === 'counseling') {
         const cs = r as CounselingReport;
         return (cs.title?.toLowerCase().includes(q) || cs.place?.toLowerCase().includes(q) || cs.description?.toLowerCase().includes(q));
@@ -2412,7 +2422,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
             {type === 'footplate' ? (
               <TableRow className="bg-muted/50 border-b-2 border-border">
                 {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">LP / ALP</TableHead><TableHead className="px-4 py-3">Train</TableHead><TableHead className="px-4 py-3">Section</TableHead><TableHead className="px-4 py-3">Shift</TableHead><TableHead className="px-4 py-3">Signal</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}
               </TableRow>
             ) : type === 'counseling' ? (
               <TableRow className="bg-muted/50 border-b-2 border-border">
@@ -2422,7 +2432,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
             ) : (
               <TableRow className="bg-muted/50 border-b-2 border-border">
                 {bulkMode && <TableHead className="px-3 py-3 w-10"><button onClick={toggleSelectAll} className="p-0.5">{selectedIds.size === filteredReports.length && filteredReports.length > 0 ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableHead>}
-                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">Crew</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
+                <TableHead className="px-4 py-3">Date</TableHead><TableHead className="px-4 py-3">LP / ALP</TableHead><TableHead>CUG</TableHead><TableHead>BA</TableHead><TableHead>Overspeed</TableHead><TableHead>Score</TableHead>{isAdmin && <TableHead className="px-4 py-3">Status</TableHead>}<TableHead></TableHead>
               </TableRow>
             )}
           </TableHeader>
@@ -2463,7 +2473,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
                 <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDateTime((report as FootPlateReport).reportingTime)}</TableCell>
-                  <TableCell className="text-sm font-medium px-4 py-3">{(report as FootPlateReport).crewName}</TableCell>
+                  <TableCell className="text-sm font-medium px-4 py-3"><div className="flex flex-col gap-0.5"><span className="text-xs text-muted-foreground">LP: {(report as FootPlateReport).lpName || (report as FootPlateReport).crewName}</span><span className="text-xs text-muted-foreground">ALP: {(report as FootPlateReport).alpName || '—'}</span></div></TableCell>
                   <TableCell className="text-sm px-4 py-3">{(report as FootPlateReport).trainNo}</TableCell>
                   <TableCell className="text-sm px-4 py-3">{(report as FootPlateReport).section}</TableCell>
                   <TableCell className="px-4 py-3">{getDayNightBadge((report as FootPlateReport).dayNight)}</TableCell>
@@ -2492,7 +2502,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
                 <TableRow key={report.id} className={`hover:bg-muted/30 transition-colors even:bg-muted/20 cursor-pointer active:bg-muted/40 table-row-hover-green table-row-accent ${selectedIds.has(report.id) ? 'bg-primary/5' : ''}`} onClick={() => { if (bulkMode) { toggleSelect(report.id); } else { setDetailReport(report.id); setDetailOpen(true); } }}>
                   {bulkMode && <TableCell className="px-3 py-3" onClick={(e) => e.stopPropagation()}><button onClick={() => toggleSelect(report.id)} className="p-0.5">{selectedIds.has(report.id) ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}</button></TableCell>}
                   <TableCell className="text-xs px-4 py-3">{formatDate((report as AmbushReport).date)}</TableCell>
-                  <TableCell className="text-sm font-medium px-4 py-3 max-w-[120px] truncate">{(report as AmbushReport).crewName || '—'}</TableCell>
+                  <TableCell className="text-sm font-medium px-4 py-3 max-w-[160px] truncate"><div className="flex flex-col gap-0.5"><span className="text-xs text-muted-foreground">LP: {(report as AmbushReport).lpName || (report as AmbushReport).crewName}</span><span className="text-xs text-muted-foreground">ALP: {(report as AmbushReport).alpName || '—'}</span></div></TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).cug ? 'default' : 'secondary'}>{(report as AmbushReport).cug ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3"><Badge variant={(report as AmbushReport).ba ? 'default' : 'secondary'}>{(report as AmbushReport).ba ? '✓' : '✗'}</Badge></TableCell>
                   <TableCell className="px-4 py-3">{(report as AmbushReport).overspeed ? <Badge variant="destructive">Overspeed</Badge> : <Badge variant="outline">OK</Badge>}</TableCell>
@@ -2549,7 +2559,7 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
           type === 'footplate' ? (
             <div key={report.id} className="mobile-report-card bg-card border-border dark:bg-card dark:border-border hover:shadow-sm cursor-pointer" onClick={() => { setDetailReport(report.id); setDetailOpen(true); }}>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">{(report as FootPlateReport).crewName}</span>
+                <span className="text-sm font-semibold">{(report as FootPlateReport).lpName || (report as FootPlateReport).crewName} <span className="text-xs font-normal text-muted-foreground">/ {(report as FootPlateReport).alpName || '—'}</span></span>
                 {getDayNightBadge((report as FootPlateReport).dayNight)}
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
@@ -2682,7 +2692,8 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
             {type === 'footplate' && fp ? (
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Reporting Time</p><p className="text-sm font-medium mt-0.5">{formatDateTime(fp.reportingTime)}</p></div>
-                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Crew Name</p><p className="text-sm font-medium mt-0.5">{fp.crewName}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">LP Name</p><p className="text-sm font-medium mt-0.5">{fp.lpName || fp.crewName}</p></div>
+                <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">ALP Name</p><p className="text-sm font-medium mt-0.5">{fp.alpName || '—'}</p></div>
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Train Number</p><p className="text-sm font-medium mt-0.5">{fp.trainNo}</p></div>
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Loco Number</p><p className="text-sm font-medium mt-0.5">{fp.locoNo}</p></div>
                 <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Section</p><p className="text-sm font-medium mt-0.5">{fp.section}</p></div>
@@ -2750,7 +2761,8 @@ function ReportDetailDialog({ reportId, type, open, onClose, onDuplicate }: { re
                 })()}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Date</p><p className="text-sm font-medium mt-0.5">{formatDate(am.date)}</p></div>
-                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Crew Name</p><p className="text-sm font-medium mt-0.5">{am.crewName || '—'}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">LP Name</p><p className="text-sm font-medium mt-0.5">{am.lpName || am.crewName || '—'}</p></div>
+                  <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">ALP Name</p><p className="text-sm font-medium mt-0.5">{am.alpName || '—'}</p></div>
                   <div className="p-3 rounded-lg bg-muted/50"><p className="text-xs text-muted-foreground">Created</p><p className="text-sm font-medium mt-0.5">{formatDateTime(am.createdAt)}</p></div>
                 </div>
                 <div>
@@ -3217,7 +3229,7 @@ function GlobalSearch({ mode, onOpenReport }: {
         id: r.id,
         type: 'footplate' as const,
         title: `FP: ${r.trainNo} — ${r.section}`,
-        subtitle: `${r.crewName} · ${formatDate(r.reportingTime)}`,
+        subtitle: `${r.lpName || r.crewName} · ${formatDate(r.reportingTime)}`,
       }));
 
       const amResults = (amData as { reports: AmbushReport[] }).reports.map((r) => ({
@@ -4014,7 +4026,7 @@ function CLIDashboard() {
       const fp = report as FootPlateReport;
       setPrefilledFP({
         reportingTime: toLocalDateTimeString(new Date()),
-        crewName: fp.crewName, nominatedType: fp.nominatedType, gradation: fp.gradation || '',
+        lpName: fp.lpName || '', alpName: fp.alpName || '', crewName: fp.crewName, nominatedType: fp.nominatedType, gradation: fp.gradation || '',
         trainType: fp.trainType, trainNo: fp.trainNo, locoNo: fp.locoNo, section: fp.section,
         fromStation: fp.fromStation, toStation: fp.toStation,
         fromTime: toLocalDateTimeString(new Date()), toTime: '', signalCheck: fp.signalCheck || 'normal',
@@ -4025,6 +4037,7 @@ function CLIDashboard() {
       const am = report as AmbushReport;
       setPrefilledAm({
         date: toDateString(new Date()),
+        lpName: am.lpName || '', alpName: am.alpName || '', crewName: am.crewName,
         cug: am.cug, ba: am.ba, callOut: am.callOut, whistlingCheck: am.whistlingCheck,
         speedCheck: am.speedCheck, securingLoad: am.securingLoad, shunting: am.shunting,
         automaticSignal: am.automaticSignal, unauthorizedPerson: am.unauthorizedPerson,
@@ -4435,7 +4448,7 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
 
   // TASK 7: Recent Inspections - combine all reports sorted by date
   const allRecentReports: Array<{ id: string; type: 'footplate' | 'ambush'; date: string; detail: string; meta?: string }> = [
-    ...fpReports.map((r) => ({ id: r.id, type: 'footplate' as const, date: r.reportingTime, detail: r.crewName, meta: r.dayNight })),
+    ...fpReports.map((r) => ({ id: r.id, type: 'footplate' as const, date: r.reportingTime, detail: `${r.lpName || ''} / ${r.alpName || ''}`, meta: r.dayNight })),
     ...ambushReports.map((r) => {
       const passCount = [r.cug, r.ba, r.callOut, r.whistlingCheck, r.speedCheck, r.securingLoad, r.shunting, r.automaticSignal, r.rsValveHandling, r.bagPacking, r.runningRoomInspection, r.cvvrs, r.whitelistingCurvature, r.whitelistingLCGate, r.spmAnalysis, r.lobbyInspection].filter(Boolean).length;
       return { id: r.id, type: 'ambush' as const, date: r.date, detail: `${passCount}/16 checks`, meta: r.overspeed ? 'Overspeed!' : undefined };
@@ -6162,7 +6175,7 @@ function TimelineView({ userId }: { userId: string }) {
       ...allFp.map((r) => ({
         id: r.id, date: r.reportingTime, type: 'footplate' as const,
         title: `Foot Plate — ${r.trainNo}`,
-        detail: `${r.crewName} | ${r.section} | ${r.fromStation} → ${r.toStation}`,
+        detail: `${r.lpName || ''} (LP) / ${r.alpName || ''} (ALP) | ${r.section} | ${r.fromStation} → ${r.toStation}`,
         badge: getDayNightBadge(r.dayNight),
       })),
       ...allAm.map((r) => ({
@@ -7406,12 +7419,16 @@ function CLICrewMappingView({ userId }: { userId: string }) {
   const crewMap = useMemo(() => {
     const map = new Map<string, { fpReports: FootPlateReport[]; amReports: AmbushReport[] }>();
     fpReports.forEach((fp) => {
-      const key = fp.crewName?.trim() || 'Unknown Crew';
+      const lp = fp.lpName?.trim() || '';
+      const alp = fp.alpName?.trim() || '';
+      const key = lp && alp ? `${lp} / ${alp}` : (fp.crewName?.trim() || 'Unknown Crew');
       if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
       map.get(key)!.fpReports.push(fp);
     });
     amReports.forEach((am) => {
-      const key = am.crewName?.trim() || 'Unknown Crew';
+      const lp = am.lpName?.trim() || '';
+      const alp = am.alpName?.trim() || '';
+      const key = lp && alp ? `${lp} / ${alp}` : (am.crewName?.trim() || 'Unknown Crew');
       if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
       map.get(key)!.amReports.push(am);
     });
@@ -7713,15 +7730,19 @@ function CrewMappingView() {
 
   const crewMap = useMemo(() => {
     const map = new Map<string, { fpReports: FootPlateReport[]; amReports: AmbushReport[] }>();
-    // Group foot plate reports by crew name
+    // Group foot plate reports by LP/ALP name
     fpReports.forEach((fp) => {
-      const key = fp.crewName?.trim() || 'Unknown Crew';
+      const lp = fp.lpName?.trim() || '';
+      const alp = fp.alpName?.trim() || '';
+      const key = lp && alp ? `${lp} / ${alp}` : (fp.crewName?.trim() || 'Unknown Crew');
       if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
       map.get(key)!.fpReports.push(fp);
     });
-    // Group ambush reports by crew name (direct match)
+    // Group ambush reports by LP/ALP name (direct match)
     amReports.forEach((am) => {
-      const key = am.crewName?.trim() || 'Unknown Crew';
+      const lp = am.lpName?.trim() || '';
+      const alp = am.alpName?.trim() || '';
+      const key = lp && alp ? `${lp} / ${alp}` : (am.crewName?.trim() || 'Unknown Crew');
       if (!map.has(key)) map.set(key, { fpReports: [], amReports: [] });
       map.get(key)!.amReports.push(am);
     });
@@ -7895,12 +7916,13 @@ function AdminReports() {
         const reports = (data.footPlateReports && Array.isArray(data.footPlateReports) ? data.footPlateReports : []) as Array<Record<string, unknown>>;
         if (reports.length === 0) { toast.error('No foot plate reports to export'); setDownloading(false); return; }
         csvContent += `FOOT PLATE REPORTS (${reports.length} records)\n`;
-        csvContent += `Date/Time,Crew Name,Train Type,Train No,Loco No,Section,From Station,To Station,From Time,To Time,Day/Night,Signal Check,Available Time,Status,CLI Name,Employee ID,HQ,Notes\n`;
+        csvContent += `Date/Time,LP Name,ALP Name,Train Type,Train No,Loco No,Section,From Station,To Station,From Time,To Time,Day/Night,Signal Check,Available Time,Status,CLI Name,Employee ID,HQ,Notes\n`;
         reports.forEach((r) => {
           const user = r.user as Record<string, unknown> | undefined;
           csvContent += [
             escapeCsv(formatCsvDateTime(String(r.reportingTime || ''))),
-            escapeCsv(r.crewName || ''),
+            escapeCsv(r.lpName || r.crewName || ''),
+            escapeCsv(r.alpName || ''),
             escapeCsv(r.trainType || ''),
             escapeCsv(r.trainNo || ''),
             escapeCsv(r.locoNo || ''),
@@ -7923,7 +7945,7 @@ function AdminReports() {
         const reports = (data.ambushReports && Array.isArray(data.ambushReports) ? data.ambushReports : []) as Array<Record<string, unknown>>;
         if (reports.length === 0) { toast.error('No ambush reports to export'); setDownloading(false); return; }
         csvContent += `AMBUSH REPORTS (${reports.length} records)\n`;
-        csvContent += `Date,Crew Name,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,Whitelist.Curve,Whitelist.LCGate,SPM Analysis,Lobby Insp.,No Overspeed,Compliance Score,Grade,Status,CLI Name,Employee ID,HQ,Remarks\n`;
+        csvContent += `Date,LP Name,ALP Name,CUG,BA,Call Out,Whistling,Speed Check,Securing Load,Shunting,Auto Signal,Unauthorized,RS Valve,Bag Packing,Running Room,CVVRS,Whitelist.Curve,Whitelist.LCGate,SPM Analysis,Lobby Insp.,No Overspeed,Compliance Score,Grade,Status,CLI Name,Employee ID,HQ,Remarks\n`;
         reports.forEach((r) => {
           const user = r.user as Record<string, unknown> | undefined;
           const checkKeys = ['cug', 'ba', 'callOut', 'whistlingCheck', 'speedCheck', 'securingLoad', 'shunting', 'automaticSignal', 'rsValveHandling', 'bagPacking', 'runningRoomInspection', 'cvvrs', 'whitelistingCurvature', 'whitelistingLCGate', 'spmAnalysis', 'lobbyInspection'];
@@ -7932,7 +7954,8 @@ function AdminReports() {
           const grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : score >= 35 ? 'D' : 'F';
           csvContent += [
             escapeCsv(formatCsvDate(String(r.date || ''))),
-            escapeCsv(r.crewName || ''),
+            escapeCsv(r.lpName || r.crewName || ''),
+            escapeCsv(r.alpName || ''),
             r.cug ? 'Yes' : 'No',
             r.ba ? 'Yes' : 'No',
             r.callOut ? 'Yes' : 'No',
@@ -8619,12 +8642,13 @@ function ExportData() {
 
     if (fpReports.length > 0) {
       csvContent += `FOOT PLATE REPORTS\n`;
-      csvContent += `Date/Time,Crew Name,Train Type,Train No,Loco No,Section,From Station,To Station,From Time,To Time,Day/Night,Signal Check,Available Time,Status,CLI Name,Employee ID,HQ,Notes\n`;
+      csvContent += `Date/Time,LP Name,ALP Name,Train Type,Train No,Loco No,Section,From Station,To Station,From Time,To Time,Day/Night,Signal Check,Available Time,Status,CLI Name,Employee ID,HQ,Notes\n`;
       fpReports.forEach((r) => {
         const user = r.user as Record<string, unknown> | undefined;
         csvContent += [
           escapeCsv(formatCsvDateTime(String(r.reportingTime || ''))),
-          escapeCsv(r.crewName || ''),
+          escapeCsv(r.lpName || r.crewName || ''),
+          escapeCsv(r.alpName || ''),
           escapeCsv(r.trainType || ''),
           escapeCsv(r.trainNo || ''),
           escapeCsv(r.locoNo || ''),
@@ -8832,8 +8856,8 @@ function ExportData() {
                   <div>
                     <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Train className="h-4 w-4" />Foot Plate Reports ({fpReports.length})</h4>
                     <div className="table-modern" style={{ maxHeight: '15rem' }}>
-                      <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">Crew</TableHead><TableHead className="text-xs px-3 py-2.5">Train</TableHead><TableHead className="text-xs px-3 py-2.5">Section</TableHead><TableHead className="text-xs px-3 py-2.5">Signal</TableHead></TableRow></TableHeader>
-                        <TableBody>{fpReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20 stagger-row-enter" style={{ animationDelay: `${i * 50}ms` }}><TableCell className="text-xs">{formatDate(String(r.reportingTime || ''))}</TableCell><TableCell className="text-xs">{r.crewName || ''}</TableCell><TableCell className="text-xs">{r.trainNo || ''}</TableCell><TableCell className="text-xs">{r.section || ''}</TableCell><TableCell className="text-xs"><Badge variant={r.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{String(r.signalCheck || '')}</Badge></TableCell></TableRow>); })}{fpReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {fpReports.length - 10} more records</TableCell></TableRow>}</TableBody>
+                      <Table><TableHeader><TableRow className="bg-muted/50 border-b-2 border-border"><TableHead className="text-xs px-3 py-2.5">Date</TableHead><TableHead className="text-xs px-3 py-2.5">LP / ALP</TableHead><TableHead className="text-xs px-3 py-2.5">Train</TableHead><TableHead className="text-xs px-3 py-2.5">Section</TableHead><TableHead className="text-xs px-3 py-2.5">Signal</TableHead></TableRow></TableHeader>
+                        <TableBody>{fpReports.slice(0, 10).map((r, i) => { const user = r.user as Record<string, unknown> | undefined; return (<TableRow key={i} className="even:bg-muted/20 stagger-row-enter" style={{ animationDelay: `${i * 50}ms` }}><TableCell className="text-xs">{formatDate(String(r.reportingTime || ''))}</TableCell><TableCell className="text-xs"><div><span>{r.lpName || ''}</span><br /><span className="text-muted-foreground">{r.alpName || ''}</span></div></TableCell><TableCell className="text-xs">{r.trainNo || ''}</TableCell><TableCell className="text-xs">{r.section || ''}</TableCell><TableCell className="text-xs"><Badge variant={r.signalCheck === 'abnormal' ? 'destructive' : 'outline'} className="text-[10px]">{String(r.signalCheck || '')}</Badge></TableCell></TableRow>); })}{fpReports.length > 10 && <TableRow><TableCell colSpan={5} className="text-center text-xs text-muted-foreground py-2">...and {fpReports.length - 10} more records</TableCell></TableRow>}</TableBody>
                       </Table>
                     </div>
                   </div>

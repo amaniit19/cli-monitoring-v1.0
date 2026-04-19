@@ -21,7 +21,9 @@ export async function POST(request: NextRequest) {
     ];
 
     const sections = ['NDLS-CNB', 'CNB-LKO', 'BPL-NGP', 'HWH-PKA', 'MAS-SBC', 'ADI-BRC', 'JP-JU', 'CSTM-PUNE'];
-    const crewNames = ['R. Mehta / S. Yadav', 'A. Verma / K. Singh', 'P. Gupta / D. Kumar', 'V. Joshi / M. Patel', 'S. Reddy / N. Rao'];
+    const lpNames = ['R. Mehta', 'A. Verma', 'P. Gupta', 'V. Joshi', 'S. Reddy', 'K. Sharma', 'D. Mishra', 'R. Patel'];
+    const alpNames = ['S. Yadav', 'K. Singh', 'D. Kumar', 'M. Patel', 'N. Rao', 'A. Tiwari', 'J. Pillai', 'B. Desai'];
+    const crewNames = lpNames.map((lp, i) => `${lp} / ${alpNames[i]}`);
     const gradations = ['A', 'A', 'B', 'B', 'C'];
     const stations: Record<string, [string, string]> = {
       'NDLS-CNB': ['New Delhi', 'Kanpur Central'],
@@ -93,11 +95,16 @@ export async function POST(request: NextRequest) {
 
       const stns = stations[section] || ['Station A', 'Station B'];
 
+      const crewIdx = Math.floor(Math.random() * lpNames.length);
+      const selectedCrew = crewNames[crewIdx];
+
       await db.footPlateReport.create({
         data: {
           userId: userIdx,
           reportingTime: reportDate,
-          crewName: crewNames[Math.floor(Math.random() * crewNames.length)],
+          crewName: selectedCrew,
+          lpName: lpNames[crewIdx],
+          alpName: alpNames[crewIdx],
           nominatedType: Math.random() < 0.7 ? 'nominated' : 'other',
           gradation: gradations[Math.floor(Math.random() * gradations.length)],
           trainType,
@@ -123,10 +130,15 @@ export async function POST(request: NextRequest) {
       const reportDate = new Date(now.getTime() - daysAgo * dayMs);
       reportDate.setHours(6 + Math.floor(Math.random() * 14), Math.floor(Math.random() * 60), 0, 0);
 
+      const amCrewIdx = Math.floor(Math.random() * lpNames.length);
+
       await db.ambushReport.create({
         data: {
           userId: userIdx,
           date: reportDate,
+          crewName: crewNames[amCrewIdx],
+          lpName: lpNames[amCrewIdx],
+          alpName: alpNames[amCrewIdx],
           cug: Math.random() < 0.75,
           ba: Math.random() < 0.80,
           callOut: Math.random() < 0.70,

@@ -83,7 +83,9 @@ model FootPlateReport {
   id            String   @id @default(cuid())
   userId        String
   reportingTime DateTime
-  crewName      String
+  crewName      String   @default("")
+  lpName        String   @default("")
+  alpName       String   @default("")
   nominatedType String   @default("nominated") // "nominated" or "other"
   gradation     String?
   trainType     String   @default("goods") // "goods" or "pass"
@@ -114,7 +116,9 @@ model AmbushReport {
   id                     String   @id @default(cuid())
   userId                 String
   date                   DateTime
-  crewName               String   @default("") // Same crew as in foot plate report
+  crewName               String   @default("") // Legacy: auto-generated from lpName + alpName
+  lpName                 String   @default("")
+  alpName                String   @default("")
   cug                    Boolean  @default(false)  // CUG Check (min 100/month)
   ba                     Boolean  @default(false)  // BA machine check (min 50/month)
   callOut                Boolean  @default(false)

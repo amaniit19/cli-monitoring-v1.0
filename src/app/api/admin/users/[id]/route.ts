@@ -52,6 +52,8 @@ export async function GET(
           id: true,
           reportingTime: true,
           crewName: true,
+          lpName: true,
+          alpName: true,
           trainType: true,
           trainNo: true,
           locoNo: true,

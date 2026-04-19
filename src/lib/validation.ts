@@ -17,7 +17,8 @@ export const schemas = {
   }),
 
   footPlate: z.object({
-    crewName: z.string().min(1, 'Crew name is required').max(200).trim(),
+    lpName: z.string().min(1, 'LP name is required').max(200).trim(),
+    alpName: z.string().min(1, 'ALP name is required').max(200).trim(),
     nominatedType: z.enum(['nominated', 'other']),
     gradation: z.string().max(50).optional(),
     trainType: z.enum(['goods', 'pass']),
@@ -33,7 +34,8 @@ export const schemas = {
   }),
 
   ambush: z.object({
-    crewName: z.string().min(1, 'Crew name is required').max(200).trim(),
+    lpName: z.string().min(1, 'LP name is required').max(200).trim(),
+    alpName: z.string().min(1, 'ALP name is required').max(200).trim(),
     date: z.string().min(1, 'Date is required'),
     remarks: z.string().max(2000).optional(),
     notes: z.string().max(2000).optional(),

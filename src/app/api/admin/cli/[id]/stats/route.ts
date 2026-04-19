@@ -176,7 +176,7 @@ export async function GET(
         title: `Foot Plate - ${r.trainNo}`,
         subtitle: `${r.fromStation} → ${r.toStation}`,
         date: r.reportingTime.toISOString(),
-        detail: `Crew: ${r.crewName}`,
+        detail: `LP: ${r.lpName || '-'} | ALP: ${r.alpName || '-'}`,
         shift: r.dayNight,
         signalCheck: r.signalCheck,
       })),

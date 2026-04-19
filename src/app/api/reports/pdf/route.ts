@@ -83,7 +83,7 @@ function formatDateStr(date: Date): string {
 
 function generatePDFHTML(
   fpReports: Array<{
-    reportingTime: Date; crewName: string; trainType: string; trainNo: string; locoNo: string;
+    reportingTime: Date; crewName: string; lpName: string; alpName: string; trainType: string; trainNo: string; locoNo: string;
     section: string; fromStation: string; toStation: string; signalCheck: string | null;
     availableTime: string | null; dayNight: string | null; user?: { name: string; employeeId: string; hq: string | null };
   }>,
@@ -158,7 +158,8 @@ function generatePDFHTML(
         <tr>
           <th>Date/Time</th>
           <th>CLI Name</th>
-          <th>Crew</th>
+          <th>LP Name</th>
+          <th>ALP Name</th>
           <th>Train</th>
           <th>Loco</th>
           <th>Section</th>
@@ -174,7 +175,8 @@ function generatePDFHTML(
           <tr>
             <td>${formatDateStr(new Date(r.reportingTime))}</td>
             <td>${r.user?.name || '-'}</td>
-            <td>${r.crewName}</td>
+            <td>${r.lpName || r.crewName}</td>
+            <td>${r.alpName || '-'}</td>
             <td>${r.trainNo} (${r.trainType})</td>
             <td>${r.locoNo}</td>
             <td>${r.section}</td>

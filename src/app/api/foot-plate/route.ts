@@ -31,14 +31,16 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const {
-      reportingTime, crewName, nominatedType, gradation,
+      reportingTime, lpName, alpName, nominatedType, gradation,
       trainType, trainNo, locoNo, section, fromStation, toStation,
       fromTime, toTime, signalCheck,
     } = body;
 
-    if (!reportingTime || !crewName || !trainNo || !locoNo || !section || !fromStation || !toStation || !fromTime) {
+    if (!reportingTime || !lpName || !alpName || !trainNo || !locoNo || !section || !fromStation || !toStation || !fromTime) {
       return NextResponse.json({ error: 'All required fields must be provided' }, { status: 400 });
     }
+
+    const crewName = `${lpName.trim()} / ${alpName.trim()}`;
 
     const reportingDate = new Date(reportingTime);
     const fromDate = new Date(fromTime);
@@ -52,6 +54,8 @@ export async function POST(request: NextRequest) {
         userId: payload.userId,
         reportingTime: reportingDate,
         crewName,
+        lpName: lpName.trim(),
+        alpName: alpName.trim(),
         nominatedType: nominatedType || 'nominated',
         gradation: gradation || '',
         trainType: trainType || 'goods',
@@ -107,7 +111,9 @@ export async function GET(request: NextRequest) {
     if (search && search.trim()) {
       const q = search.trim();
       where.OR = [
-        { crewName: { contains: q, mode: 'insensitive' } },
+        { lpName: { contains: q, mode: 'insensitive' } },
+        { alpName: { contains: q, mode: 'insensitive' } },
+        { crewName: { contains: q, mode: 'insensitive' }},
         { trainNo: { contains: q, mode: 'insensitive' } },
         { section: { contains: q, mode: 'insensitive' } },
         { locoNo: { contains: q, mode: 'insensitive' } },

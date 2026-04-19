@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
         orderBy: { createdAt: 'desc' },
         take: 20,
         select: {
-          reportingTime: true, crewName: true, trainNo: true, section: true,
+          reportingTime: true, crewName: true, lpName: true, alpName: true, trainNo: true, section: true,
           fromStation: true, toStation: true, signalCheck: true, dayNight: true,
           createdAt: true, status: true,
         },
@@ -178,7 +178,7 @@ export async function GET(request: NextRequest) {
           return `<tr>
             <td>${new Date(r.reportingTime).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
             <td><span class="badge badge-day">Foot Plate</span></td>
-            <td>${r.crewName} | Train ${r.trainNo} | ${r.section} | ${r.fromStation}→${r.toStation} | ${r.signalCheck || 'normal'}</td>
+            <td>${r.lpName || r.crewName} (LP) / ${r.alpName || '-'} (ALP) | Train ${r.trainNo} | ${r.section} | ${r.fromStation}→${r.toStation} | ${r.signalCheck || 'normal'}</td>
             <td><span class="badge badge-${r.status || 'submitted'}">${(r.status || 'submitted').charAt(0).toUpperCase() + (r.status || 'submitted').slice(1)}</span></td>
           </tr>`;
         }

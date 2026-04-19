@@ -2453,3 +2453,42 @@ Stage Summary:
 - CLIs can still type custom crew names which auto-save for future use
 - Zero lint errors, page loads at HTTP 200
 - New API: GET /api/staff/global (authenticated, returns deduplicated staff across all users)
+
+---
+Task ID: lp-alp-names
+Agent: Main Orchestrator
+Task: Replace crew name field with LP Name and ALP Name in Ambush and Footplate reports
+
+Work Log:
+- Updated Prisma schema: Added `lpName` (String, default "") and `alpName` (String, default "") to both FootPlateReport and AmbushReport models
+- Pushed schema to database with `bun run db:push` - database in sync
+- Updated foot-plate API (POST/GET): Accepts lpName+alpName, auto-generates crewName as "LP / ALP", includes lpName+alpName in search
+- Updated ambush API (POST/GET): Same approach - accepts lpName+alpName, auto-generates crewName, includes in search
+- Updated validation schemas: footPlate.ambush now require lpName and alpName instead of crewName
+- Updated 8 additional API files: recent-activity, cli-summary, pdf, seed-data, backup (restore), admin/users/[id], admin/cli/[id]/stats
+- Updated FootPlateForm: Two separate CrewNameCombobox fields (LP Name, ALP Name) in a grid layout
+- Updated AmbushForm: Same - two CrewNameCombobox fields in a grid layout under "Crew Information" section
+- Updated TypeScript interfaces: FootPlateReport and AmbushReport both have lpName and alpName fields
+- Updated ReportsTable headers: "Crew" → "LP / ALP" for both footplate and ambush tables
+- Updated table rows: Show LP and ALP names in two-line format with muted labels
+- Updated mobile card view: Shows "LP Name / ALP Name" format
+- Updated ReportDetailDialog: Shows "LP Name" and "ALP Name" as separate detail cards for both FP and AM
+- Updated CSV export (3 locations): Headers changed to "LP Name,ALP Name", data uses lpName+alpName with crewName fallback
+- Updated CLI overview recent inspections: Shows lpName in subtitle
+- Updated AdminPerformance reports: Uses lpName/alpName in detail column
+- Updated CLI Timeline: Shows "LP Name (LP) / ALP Name (ALP)" in detail
+- Updated Admin User Detail dialog table: Header changed to "LP / ALP", shows lpName/alpName in cells
+- Updated CrewMappingView (CLI): Groups by lpName/alpName combination, falls back to crewName for old data
+- Updated CrewMappingView (Admin): Same grouping logic
+- Updated PDF export: Header changed to "LP Name" and "ALP Name" columns
+- Updated duplicate report function: Pre-fills lpName and alpName when duplicating reports
+- All existing data with crewName is backward-compatible via fallback patterns (|| crewName)
+- ESLint passes with zero errors
+
+Stage Summary:
+- Replaced single "Crew Name" field with separate "LP Name" and "ALP Name" fields across entire application
+- Database: 2 new fields added to both report models, crewName kept as legacy auto-generated field
+- API: All 10 API files updated to accept/store/search/display lpName and alpName
+- Frontend: Forms, tables, detail dialogs, CSV exports, PDF exports, crew mapping all updated
+- Backward compatibility: All display logic uses `lpName || crewName` pattern for existing data
+- Zero lint errors, application loads successfully (HTTP 200)
