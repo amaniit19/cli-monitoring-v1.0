@@ -4033,59 +4033,6 @@ function CLIDashboard() {
   );
 }
 
-// ==================== STATUS WORKFLOW BAR ====================
-function StatusWorkflowBar({ isAdmin }: { isAdmin?: boolean }) {
-  const [stats, setStats] = useState<{ submitted: number; reviewed: number; flagged: number } | null>(null);
-  const { user } = useAuthStore();
-
-  useEffect(() => {
-    reportsApi.getStatusStats().then(setStats).catch(() => {});
-  }, []);
-
-  if (!stats) return <Skeleton className="h-20 w-full" />;
-
-  const steps = [
-    { label: 'Submitted', count: stats.submitted, color: stats.submitted > 0 ? 'bg-blue-500 dark:bg-blue-400' : 'bg-muted-foreground/30', ring: stats.submitted > 0 ? 'ring-blue-200 dark:ring-blue-800' : 'ring-muted' },
-    { label: 'Reviewed', count: stats.reviewed, color: stats.reviewed > 0 ? 'bg-green-500 dark:bg-green-400' : 'bg-muted-foreground/30', ring: stats.reviewed > 0 ? 'ring-green-200 dark:ring-green-800' : 'ring-muted' },
-    { label: 'Flagged', count: stats.flagged, color: stats.flagged > 0 ? 'bg-red-500 dark:bg-red-400' : 'bg-muted-foreground/30', ring: stats.flagged > 0 ? 'ring-red-200 dark:ring-red-800' : 'ring-muted' },
-  ];
-
-  return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="pt-5 pb-5">
-        <div className="flex items-center gap-2 mb-4">
-          <Activity className="h-4 w-4 text-primary" />
-          <h4 className="text-sm font-semibold text-primary">Report Status Workflow</h4>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          {steps.map((step, i) => (
-            <React.Fragment key={step.label}>
-              <div className="flex flex-col items-center gap-1.5 flex-1">
-                <div className={`relative w-12 h-12 rounded-full ring-4 ${step.ring} flex items-center justify-center transition-all duration-300`}>
-                  <div className={`w-full h-full rounded-full ${step.color} flex items-center justify-center text-white font-bold text-sm shadow-sm transition-all duration-300`}>
-                    {step.count}
-                  </div>
-                </div>
-                <span className="text-xs font-medium text-muted-foreground">{step.label}</span>
-              </div>
-              {i < steps.length - 1 && (
-                <div className="flex-shrink-0 flex items-center justify-center px-1">
-                  <div className="w-8 sm:w-12 h-0.5 bg-gradient-to-r from-muted-foreground/20 to-muted-foreground/40 relative">
-                    <ChevronRightIcon className="absolute -right-1 -top-1.5 h-3 w-3 text-muted-foreground/40" />
-                  </div>
-                </div>
-              )}
-            </React.Fragment>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground text-center mt-3">
-          {isAdmin ? 'All users combined' : `${user?.name || 'Your'} report pipeline`}
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
 // ==================== MONTHLY PERFORMANCE CHART ====================
 function MonthlyPerformanceChart({ userId }: { userId: string }) {
   const [data, setData] = useState<Array<{ month: string; footPlate: number; ambush: number }> | null>(null);
@@ -4488,11 +4435,6 @@ function CLIOverview({ userId, refreshKey, onNavigate }: { userId: string; refre
           </Card>
         </motion.div>
       )}
-
-      {/* Status Workflow Bar */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.08 }}>
-        <StatusWorkflowBar />
-      </motion.div>
 
       {/* Monthly Performance Chart */}
       <MonthlyPerformanceChart userId={userId} />
@@ -5689,110 +5631,11 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
         );
       })()}
 
-      {/* Feature: Week-over-Week Comparison Widget */}
-      {/* Status Workflow Bar (Admin) */}
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38 }}>
-        <StatusWorkflowBar isAdmin />
-      </motion.div>
-
       {/* Daily Summary Card */}
       <DailySummaryCard />
 
       {/* FEATURE 6: Inspection Gap Reminder Widget */}
       <InspectionGapsWidget />
-
-      {hasData && dailyStats.length >= 1 && (() => {
-        const now = new Date();
-        const currentDay = now.getDay();
-        const mondayOffset = currentDay === 0 ? 6 : currentDay - 1;
-        const thisMonday = new Date(now);
-        thisMonday.setDate(now.getDate() - mondayOffset);
-        thisMonday.setHours(0, 0, 0, 0);
-        const lastMonday = new Date(thisMonday);
-        lastMonday.setDate(thisMonday.getDate() - 7);
-
-        const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-        const thisWeekData = Array.from({ length: 7 }, (_, i) => {
-          const d = new Date(thisMonday);
-          d.setDate(thisMonday.getDate() + i);
-          const ds = d.toISOString().split('T')[0];
-          const stat = dailyStats.find((s) => s.date === ds);
-          return { day: dayNames[i], count: stat ? stat.footPlate + stat.ambush : 0 };
-        });
-
-        const lastWeekData = Array.from({ length: 7 }, (_, i) => {
-          const d = new Date(lastMonday);
-          d.setDate(lastMonday.getDate() + i);
-          const ds = d.toISOString().split('T')[0];
-          const stat = dailyStats.find((s) => s.date === ds);
-          return { day: dayNames[i], count: stat ? stat.footPlate + stat.ambush : 0 };
-        });
-
-        // Only show days that have passed this week
-        const daysToShow = currentDay === 0 ? 7 : currentDay;
-        const thisWeekTotal = thisWeekData.slice(0, daysToShow).reduce((s, d) => s + d.count, 0);
-        const lastWeekTotal = lastWeekData.slice(0, daysToShow).reduce((s, d) => s + d.count, 0);
-        const pctChange = lastWeekTotal === 0 ? (thisWeekTotal > 0 ? 100 : 0) : Math.round(((thisWeekTotal - lastWeekTotal) / lastWeekTotal) * 100);
-        const isPositive = pctChange >= 0;
-        const maxVal = Math.max(...thisWeekData.map((d) => d.count), ...lastWeekData.map((d) => d.count), 1);
-
-        return (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-            <Card className="hover:shadow-md transition-shadow">
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2"><Calendar className="h-4 w-4 text-primary" />This Week vs Last Week</CardTitle>
-                <CardDescription>Comparing daily report counts for the current and previous week</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-4 mb-4">
-                  <div className="flex-1">
-                    <p className="text-2xl font-bold">{thisWeekTotal}</p>
-                    <p className="text-xs text-muted-foreground">This week (so far)</p>
-                  </div>
-                  <div className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold ${
-                    isPositive
-                      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                      : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                  }`}>
-                    {isPositive ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
-                    {pctChange > 0 ? '+' : ''}{pctChange}%
-                  </div>
-                  <div className="flex-1 text-right">
-                    <p className="text-2xl font-bold text-muted-foreground">{lastWeekTotal}</p>
-                    <p className="text-xs text-muted-foreground">Same period last week</p>
-                  </div>
-                </div>
-                {/* Mini bar chart */}
-                <div className="space-y-1.5">
-                  {thisWeekData.slice(0, daysToShow).map((day, i) => (
-                    <div key={day.day} className="flex items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground w-6 text-right font-medium">{day.day}</span>
-                      <div className="flex-1 flex gap-1 items-center h-5">
-                        <div
-                          className="h-3 rounded-sm bg-primary/60 dark:bg-primary/50 transition-all duration-500"
-                          style={{ width: `${(day.count / maxVal) * 100}%`, minWidth: day.count > 0 ? '4px' : '0' }}
-                          title={`This week: ${day.count}`}
-                        />
-                        <div
-                          className="h-3 rounded-sm bg-muted-60 dark:bg-muted-50 transition-all duration-500"
-                          style={{ width: `${(lastWeekData[i].count / maxVal) * 100}%`, minWidth: lastWeekData[i].count > 0 ? '4px' : '0' }}
-                          title={`Last week: ${lastWeekData[i].count}`}
-                        />
-                      </div>
-                      <span className="text-[10px] text-muted-foreground w-5">{day.count}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex items-center gap-4 mt-3 text-[10px] text-muted-foreground">
-                  <div className="flex items-center gap-1.5"><div className="w-3 h-2 rounded-sm bg-primary/60 dark:bg-primary/50" />This Week</div>
-                  <div className="flex items-center gap-1.5"><div className="w-3 h-2 rounded-sm bg-muted-60 dark:bg-muted-50" />Last Week</div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        );
-      })()}
 
       {hasData && (
         <div className="grid grid-cols-3 gap-4">

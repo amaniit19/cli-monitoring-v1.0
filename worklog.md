@@ -1874,3 +1874,23 @@ Stage Summary:
 - **Fix**: Removed unused broken imports, fixed 3 additional TypeScript/variable issues
 - **Impact**: The entire application was broken (blank page), not just the crew management feature
 - All crew management features (Add/Edit/Delete crew members, Crew Mapping view) are now accessible in CLI portal
+
+---
+Task ID: remove-status-workflow-week-comparison
+Agent: Main Orchestrator
+Task: Remove "Report Status Workflow" and "This Week vs Last Week" from CLI and Admin dashboards
+
+Work Log:
+- Removed StatusWorkflowBar component from CLI Overview (line ~4492-4495)
+- Removed StatusWorkflowBar component from Admin Overview (line ~5692-5696)
+- Removed "This Week vs Last Week" week-over-week comparison widget from Admin Overview (lines ~5704-5795)
+- Removed StatusWorkflowBar function definition entirely (~50 lines)
+- Cleaned up stale section comment
+- Verified reportsApi.getStatusStats no longer referenced anywhere
+- ESLint passes with zero errors
+- Dev server compiles successfully
+
+Stage Summary:
+- Removed 2 dashboard widgets: Report Status Workflow (CLI + Admin) and This Week vs Last Week (Admin only)
+- ~100 lines of code removed
+- No orphaned references or unused imports remaining
