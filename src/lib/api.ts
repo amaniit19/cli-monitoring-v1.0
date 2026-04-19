@@ -212,8 +212,8 @@ export const staffApi = {
   add: (data: { type: string; name?: string; employeeId: string; phone?: string; lobby?: string }) =>
     apiRequest('/api/staff', { method: 'POST', body: data }),
   update: (data: { id: string; name?: string; phone?: string; lobby?: string }) =>
-    apiRequest('/api/staff', { method: 'PATCH', body: data }),
-  delete: (id: string) => apiRequest(`/api/staff?id=${id}`, { method: 'DELETE' }),
+    apiRequest(`/api/staff/${data.id}`, { method: 'PATCH', body: { name: data.name, phone: data.phone, lobby: data.lobby } }),
+  delete: (id: string) => apiRequest(`/api/staff/${id}`, { method: 'DELETE' }),
   importExcel: async (file: File): Promise<{ success: boolean; imported: number; skipped: number; errors: string[] }> => {
     let token = '';
     if (typeof window !== 'undefined') {

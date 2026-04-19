@@ -8855,8 +8855,8 @@ function StaffManagementView() {
     setLoading(true);
     try {
       const params = `type=${activeTab}`;
-      const data = await staffApi.getAll(params) as { staff: StaffMember[] };
-      setStaffList(data.staff || []);
+      const data = await staffApi.getAll(params) as { staffMembers: StaffMember[] };
+      setStaffList(data.staffMembers || []);
     } catch {
       toast.error('Failed to load staff members');
     } finally {
