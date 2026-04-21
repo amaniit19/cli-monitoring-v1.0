@@ -1,4 +1,79 @@
 ---
+Task ID: deployment-prep
+Agent: Main Orchestrator
+Task: Prepare project for deployment (Vercel + Supabase + GitHub CI)
+
+Work Log:
+- Created missing `/api/upload/route.ts` — photo uploads were broken because the route didn't exist
+- Created `.env.example` with all required environment variables documented for local SQLite and production Supabase
+- Created `vercel.json` with build configuration (prisma generate + next build, bun install)
+- Created `prisma/schema.postgresql.prisma` — PostgreSQL schema for Supabase deployment
+- Updated `package.json` with `postinstall: "prisma generate"` and `db:push:pg` convenience script
+- Created `.github/workflows/ci.yml` — GitHub Actions CI that runs lint on push/PR
+- Updated `.gitignore` to allow `.env.example` in git
+- ESLint passes with zero errors
+- Dev server running correctly on port 3000
+
+Stage Summary:
+- Project is now ready for Vercel + Supabase deployment
+- Bug fix: /api/upload route created (photo uploads now work for counseling reports)
+- Deployment files: .env.example, vercel.json, schema.postgresql.prisma, .github/workflows/ci.yml
+- To deploy: Create Supabase DB → Push schema → Connect GitHub → Deploy on Vercel → Seed admin user
+
+---
+Task ID: 2-6
+Agent: Full-Stack Developer
+Task: Prepare project for Vercel + Supabase deployment with GitHub CI
+
+Work Log:
+- Created `.env.example` with all required environment variables (DATABASE_URL, NEXT_PUBLIC_APP_URL, JWT_SECRET, ADMIN_EMPLOYEE_ID, ADMIN_PASSWORD, DIRECT_URL) with documentation for both local SQLite and production Supabase setups
+- Created `vercel.json` with Next.js framework config, build command (prisma generate + next build), bun install command, and git deployment enabled
+- Updated `package.json` scripts:
+  - Added `"postinstall": "prisma generate"` — ensures Prisma client is generated after `bun install` on Vercel
+  - Added `"db:push:pg": "prisma db push --schema=prisma/schema.postgresql.prisma"` — convenience script for pushing schema to Supabase
+- Created `prisma/schema.postgresql.prisma` — identical to existing schema but with `provider = "postgresql"` and `directUrl = env("DIRECT_URL")` for Supabase connection pooling. Kept `schema.prisma` unchanged for local SQLite development.
+- Created `.github/workflows/ci.yml` — GitHub Actions CI workflow that runs on push/PR to main, sets up Bun, installs deps, generates Prisma client, and runs ESLint
+- Updated `.gitignore` — added `!.env.example` exception so the env template is tracked in git
+- Verified: ESLint passes with zero errors (exit code 0)
+
+Stage Summary:
+- **6 files created/modified** for production deployment readiness
+- `.env.example` — environment variable template (tracked in git)
+- `vercel.json` — Vercel build configuration
+- `package.json` — added postinstall + db:push:pg scripts
+- `prisma/schema.postgresql.prisma` — PostgreSQL schema for Supabase (production)
+- `.github/workflows/ci.yml` — CI pipeline (lint on push/PR)
+- `.gitignore` — updated to allow .env.example in git
+- Original `prisma/schema.prisma` kept as-is for local SQLite development
+- No application code changes — purely deployment infrastructure
+- Zero lint errors
+
+---
+Task ID: 1
+Agent: Full-Stack Developer
+Task: Create the missing /api/upload route for photo uploads in counseling reports
+
+Work Log:
+- Created `/src/app/api/upload/route.ts` — POST handler for multipart/form-data file uploads
+  - JWT auth verification via `verifyToken` from `@/lib/auth` (Authorization: Bearer token)
+  - Accepts `file` field (required) and `folder` field (optional, defaults to 'counseling')
+  - Validates file type: only image/jpeg, image/jpg, image/png, image/gif, image/webp allowed
+  - Validates file size: max 5MB
+  - Generates unique filename using `Date.now()` + `crypto.randomBytes(4)` pattern (e.g., `1776095880712-au0a05.png`)
+  - Creates `public/uploads/{folder}/` directory with `{ recursive: true }` if it doesn't exist
+  - Uses Node.js `fs/promises` (mkdir, writeFile) for file operations
+  - Returns JSON: `{ url: "/uploads/{folder}/{filename}", filename: "{filename}" }`
+  - Proper error handling: 401 (no auth/invalid token), 400 (no file, invalid type, too large), 500 (server error)
+- Follows existing project auth pattern (same token extraction and verifyToken usage as counseling, auth/me routes)
+- ESLint passes with zero errors
+
+Stage Summary:
+- 1 new API route file: `src/app/api/upload/route.ts`
+- POST /api/upload — handles image uploads with JWT auth, type/size validation, unique filenames, directory creation
+- Fixes broken photo uploads in counseling reports (frontend `uploadApi.upload(file, 'counseling')` now resolves correctly)
+- Zero lint errors
+
+---
 Task ID: 4
 Agent: Full Stack Developer
 Task: Enhance developer dashboard UI with system tools and detailed panels

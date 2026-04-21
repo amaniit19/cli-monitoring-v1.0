@@ -1,0 +1,253 @@
+// =============================================================================
+// Prisma Schema — PostgreSQL (Supabase) Production
+// =============================================================================
+// Use this schema when deploying to Vercel with Supabase.
+// Local development uses schema.prisma (SQLite).
+//
+// To push this schema to your Supabase database:
+//   DATABASE_URL="postgresql://..." bun run db:push:pg
+//
+// Or manually:
+//   DATABASE_URL="postgresql://..." npx prisma db push --schema=prisma/schema.postgresql.prisma
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  employeeId  String   @unique
+  phone       String
+  email       String?
+  password    String
+  role        String   @default("CLI") // "CLI", "DIVISION_ADMIN", "HQ_ADMIN"
+  hq          String?
+  lpList      String?  // JSON array of {name, hq}
+  alpList     String?  // JSON array of {name, hq}
+  isActive         Boolean  @default(true)
+  isCreatedByAdmin Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  footPlateReports   FootPlateReport[]
+  ambushReports      AmbushReport[]
+  counselingReports    CounselingReport[]
+  speedometerChecks   SpeedometerCheck[]
+  crewMembers        CrewMember[]
+  sentMessages       DirectMessage[] @relation("SentMessages")
+  receivedMessages   DirectMessage[] @relation("ReceivedMessages")
+  sentReminders      Reminder[]      @relation("ReminderSender")
+  receivedReminders  Reminder[]      @relation("ReminderReceiver")
+  staffMembers       StaffMember[]
+  auditLogs          AuditLog[]      @relation("UserAuditLogs")
+
+  @@index([role])
+  @@index([hq])
+  @@index([isActive])
+  @@index([employeeId])
+}
+
+model StaffMember {
+  id         String   @id @default(cuid())
+  userId     String   // Which user added this staff
+  type       String   // "LP", "ALP", or "CLI"
+  name       String?  // Staff name
+  employeeId String   // Employee ID
+  phone      String?  // Phone number
+  lobby      String?  // Lobby / HQ / Depot
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, employeeId])
+  @@index([userId])
+  @@index([type])
+}
+
+model Reminder {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  message    String
+  method     String   @default("all") // "all", "sms", "email", "inapp"
+  status     String   @default("sent") // "sent", "failed", "pending"
+  sentViaSms    Boolean  @default(false)
+  sentViaEmail  Boolean  @default(false)
+  sentViaInApp  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  sender   User @relation("ReminderSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReminderReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
+}
+
+model FootPlateReport {
+  id            String   @id @default(cuid())
+  userId        String
+  reportingTime DateTime
+  crewName      String   @default("")
+  lpName        String   @default("")
+  alpName       String   @default("")
+  nominatedType String   @default("nominated") // "nominated" or "other"
+  gradation     String?
+  trainType     String   @default("goods") // "goods" or "pass"
+  trainNo       String
+  locoNo        String
+  section       String
+  fromStation   String
+  toStation     String
+  fromTime      DateTime
+  toTime        DateTime?
+  signalCheck   String?  @default("normal") // "normal", "abnormal", "not_checked"
+  availableTime String?  // auto-calculated
+  dayNight      String?  @default("day") // "day", "night", "wee_hours"
+  notes         String?
+  status        String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@index([userId, createdAt])
+}
+
+model AmbushReport {
+  id                     String   @id @default(cuid())
+  userId                 String
+  date                   DateTime
+  crewName               String   @default("") // Legacy: auto-generated from lpName + alpName
+  lpName                 String   @default("")
+  alpName                String   @default("")
+  cug                    Boolean  @default(false)  // CUG Check (min 100/month)
+  ba                     Boolean  @default(false)  // BA machine check (min 50/month)
+  callOut                Boolean  @default(false)
+  whistlingCheck         Boolean  @default(false)
+  speedCheck             Boolean  @default(false)  // Speed Check by speed gun (min 80/month)
+  securingLoad           Boolean  @default(false)  // Securing of load (min 10/month)
+  shunting               Boolean  @default(false)  // Shunting monitoring (min 15/month)
+  automaticSignal        Boolean  @default(false)  // Automatic section (min 3/month)
+  unauthorizedPerson     Boolean  @default(false)  // Unauthorised person in cab (min 30/month)
+  rsValveHandling        Boolean  @default(false)  // RS Valve demonstration (min 20/month)
+  bagPacking             Boolean  @default(false)  // Bag Packing (min 30/month)
+  runningRoomInspection  Boolean  @default(false)  // Running/room inspection (min 2/month)
+  cvvrs                  Boolean  @default(false)  // CVVRS (min 2/month)
+  whitelistingCurvature  Boolean  @default(false)  // Whitelisting Check at curvature (min 10/month)
+  whitelistingLCGate     Boolean  @default(false)  // Whitelisting Check at L/C gate (min 10/month)
+  spmAnalysis            Boolean  @default(false)  // SPM Analysis (min 30/month)
+  lobbyInspection        Boolean  @default(false)  // Lobby inspection (min 2/month)
+  overspeed              Boolean  @default(false)
+  remarks                String?
+  notes                  String?
+  status                 String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+  @@index([userId, createdAt])
+}
+
+model DirectMessage {
+  id        String   @id @default(cuid())
+  senderId  String
+  receiverId String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([createdAt])
+}
+
+model CounselingReport {
+  id              String   @id @default(cuid())
+  userId          String
+  date            DateTime
+  title           String   // Title/subject of counseling session
+  place           String?  // Where counseling took place
+  photoUrl        String?  // Uploaded photo URL
+  description     String   // Detailed counseling description
+  status          String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model CrewMember {
+  id        String   @id @default(cuid())
+  userId    String   // The CLI user who added this crew member
+  name      String   // Crew member name (e.g., "LP Sharma + ALP Kumar")
+  phone     String?  // Phone number
+  crewId    String   // Crew ID / Employee ID (e.g., railway ID)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model SpeedometerCheck {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  section   String
+  count     Int      // Number of speedometers checked
+  note      String?
+  status    String   @default("submitted") // "submitted", "reviewed", "flagged"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?  // Who performed the action (null for system)
+  action    String   // "CREATE_REPORT", "UPDATE_STATUS", "LOGIN", "LOGOUT", "DELETE_REPORT", "CREATE_USER", "EXPORT_DATA", etc.
+  resource  String?  // "FootPlateReport", "AmbushReport", "User", etc.
+  resourceId String? // ID of the affected resource
+  details   String?  // JSON string with additional context
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User? @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+}
