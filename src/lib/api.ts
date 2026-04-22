@@ -126,7 +126,7 @@ export const adminApi = {
     apiRequest('/api/admin/users', { method: 'PATCH', body: { userId, isActive } }),
   seedAdmin: (employeeId: string, password: string, token: string) =>
     apiRequest('/api/admin/seed', { method: 'POST', body: { employeeId, password }, headers: { Authorization: `Bearer ${token}` } }),
-  seedSampleData: () => apiRequest('/api/admin/seed-data', { method: 'POST' }),
+
   resetUserPassword: (userId: string, newPassword: string) =>
     apiRequest(`/api/admin/users/${userId}/password`, { method: 'PATCH', body: { newPassword } }),
   getHealth: () => apiRequest('/api/health'),

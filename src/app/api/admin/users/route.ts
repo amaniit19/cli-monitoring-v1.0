@@ -56,6 +56,22 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Auto-create CLI staff member entry in staff directory
+    try {
+      await db.staffMember.create({
+        data: {
+          userId: payload.userId, // linked to admin who created
+          type: 'CLI',
+          name: user.name,
+          employeeId: user.employeeId,
+          phone: user.phone,
+          lobby: user.hq,
+        },
+      });
+    } catch (staffErr) {
+      console.error('Auto staff creation failed (non-blocking):', staffErr);
+    }
+
     logAudit({ userId: payload.userId, action: AuditActions.CREATE_USER, resource: 'User', resourceId: user.id, details: { name: user.name, employeeId: user.employeeId } });
 
     return NextResponse.json({

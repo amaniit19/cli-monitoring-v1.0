@@ -1,4 +1,23 @@
 ---
+Task ID: prod-fix-1-4
+Agent: Production Bug Fix Agent
+Task: Fix 4 production issues — CLI user staff creation, gap description clarity, seed data removal, login error display
+
+Work Log:
+- **Issue 1 — CLI users not showing in staff management**: Added auto-creation of StaffMember record (type 'CLI') in POST /api/admin/users/route.ts after db.user.create(). StaffMember is linked to the admin's userId (the creator). Wrapped in try-catch so staff creation failure doesn't block user creation.
+- **Issue 2 — Misleading "no report in 7+ days" description**: Updated two CardDescription texts in page.tsx from "CLIs with no report submissions in the last 7 days" / "CLIs with no reports in 7+ days" to "CLIs (active 7+ days) with no recent reports" to clarify that brand-new CLIs are excluded.
+- **Issue 3 — Remove seed data**: Deleted `/api/admin/seed-data/route.ts` and removed `seedSampleData` function from `lib/api.ts`. Kept `/api/admin/seed/route.ts` for initial admin setup. No references to seedSampleData existed in page.tsx.
+- **Issue 4 — Login error messages**: Added `loginError` state to LoginPage component, set specific error messages in catch block (not found, incorrect password, deactivated, other). Added `setLoginError('')` to onChange handlers for both employeeId and password inputs. Added animated AlertCircle error banner between form fields and Remember Me checkbox. Imported `AlertCircle` from lucide-react.
+- Lint passes with zero errors. Dev server compiles and responds 200.
+
+Stage Summary:
+- 3 files modified, 1 file deleted (seed-data/route.ts + its directory)
+- Issue 1: `/src/app/api/admin/users/route.ts` — auto StaffMember creation after user creation
+- Issues 2 & 4: `/src/app/page.tsx` — description text updates + login error UI
+- Issue 3: `/src/lib/api.ts` — removed seedSampleData; deleted `/src/app/api/admin/seed-data/route.ts`
+- Zero lint errors, dev server running correctly
+
+---
 Task ID: deployment-prep
 Agent: Main Orchestrator
 Task: Prepare project for deployment (Vercel + Supabase + GitHub CI)

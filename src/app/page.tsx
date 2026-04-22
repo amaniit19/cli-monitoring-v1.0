@@ -61,7 +61,7 @@ import {
   Search, Printer, Inbox, ArrowUpRight, ArrowDownRight,
   Bell, Edit, Timer, Trash2 as TrashIcon,
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
-  Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame,
+  Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, AlertCircle,
   ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
@@ -567,6 +567,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
   const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const { setAuth } = useAuthStore();
@@ -582,12 +583,16 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Login failed';
       if (message.includes('not found')) {
+        setLoginError('Employee ID not found. Please check your ID and contact admin if you need an account.');
         toast.error('Employee ID not found. Please check your ID.', { description: 'Contact admin if you need an account.' });
       } else if (message.includes('Incorrect password') || message.includes('Invalid')) {
+        setLoginError('Incorrect password. Please try again or contact admin to reset.');
         toast.error('Incorrect password. Please try again.');
       } else if (message.includes('deactivated')) {
+        setLoginError('Your account has been deactivated. Please contact your administrator.');
         toast.error('Account is deactivated.', { description: 'Contact your administrator.' });
       } else {
+        setLoginError(message);
         toast.error(message);
       }
     } finally { setLoading(false); }
@@ -650,7 +655,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                     id="employeeId"
                     placeholder="e.g. ADMIN001"
                     value={employeeId}
-                    onChange={(e) => setEmployeeId(e.target.value)}
+                    onChange={(e) => { setEmployeeId(e.target.value); setLoginError(''); }}
                     className="pl-10 focus:ring-2 focus:ring-primary/20 transition-all form-field-focus"
                   />
                 </div>
@@ -664,7 +669,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Enter your password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); setLoginError(''); }}
                     className="pl-10 pr-10 focus:ring-2 focus:ring-primary/20 transition-all form-field-focus"
                   />
                   <button
@@ -677,6 +682,16 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                   </button>
                 </div>
               </div>
+              {loginError && (
+                <motion.div
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-start gap-2"
+                >
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <p>{loginError}</p>
+                </motion.div>
+              )}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -3829,7 +3844,7 @@ function InspectionGapAlert() {
             <Badge variant="destructive" className="text-xs badge-glow-destructive">{gaps.length}</Badge>
           </CardTitle>
           <CardDescription className="text-red-600/80 dark:text-red-400/80">
-            CLIs with no report submissions in the last 7 days
+            CLIs (active 7+ days) with no recent reports
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -5257,7 +5272,7 @@ function InspectionGapsWidget() {
             <CardTitle className="text-base flex items-center gap-2 text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4" />Inspection Gaps
             </CardTitle>
-            <CardDescription>CLIs with no reports in 7+ days</CardDescription>
+            <CardDescription>CLIs (active 7+ days) with no recent reports</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
