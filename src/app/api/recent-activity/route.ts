@@ -16,11 +16,17 @@ export async function GET(request: NextRequest) {
 
     const isAdmin = payload.role === 'ADMIN';
 
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
     const [footPlateReports, ambushReports] = await Promise.all([
       db.footPlateReport.findMany({
         take: 5,
         orderBy: { createdAt: 'desc' },
-        where: isAdmin ? {} : { userId: payload.userId },
+        where: {
+          ...(isAdmin ? {} : { userId: payload.userId }),
+          createdAt: { gte: sevenDaysAgo },
+        },
         select: {
           id: true,
           createdAt: true,
@@ -39,7 +45,10 @@ export async function GET(request: NextRequest) {
       db.ambushReport.findMany({
         take: 5,
         orderBy: { createdAt: 'desc' },
-        where: isAdmin ? {} : { userId: payload.userId },
+        where: {
+          ...(isAdmin ? {} : { userId: payload.userId }),
+          createdAt: { gte: sevenDaysAgo },
+        },
         select: {
           id: true,
           createdAt: true,
