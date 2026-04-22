@@ -58,7 +58,7 @@ import {
   Menu, Plus, Trash2, HomeIcon, User, Download, Sun, Moon, Clock,
   AlertTriangle, CheckCircle2, XCircle, Eye, EyeOff, ChevronLeft, ChevronRight,
   Activity, Gauge, MapPin, Calendar, Phone, Building2, TrendingUp,
-  Search, Database, Printer, Inbox, ArrowUpRight, ArrowDownRight,
+  Search, Printer, Inbox, ArrowUpRight, ArrowDownRight,
   Bell, Edit, Timer, Trash2 as TrashIcon,
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
   Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame,
@@ -580,7 +580,16 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
       setAuth(data.token, data.user);
       toast.success(`Welcome, ${data.user.name}!`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Login failed');
+      const message = err instanceof Error ? err.message : 'Login failed';
+      if (message.includes('not found')) {
+        toast.error('Employee ID not found. Please check your ID.', { description: 'Contact admin if you need an account.' });
+      } else if (message.includes('Incorrect password') || message.includes('Invalid')) {
+        toast.error('Incorrect password. Please try again.');
+      } else if (message.includes('deactivated')) {
+        toast.error('Account is deactivated.', { description: 'Contact your administrator.' });
+      } else {
+        toast.error(message);
+      }
     } finally { setLoading(false); }
   };
 
@@ -5561,7 +5570,6 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState('month');
-  const [seeding, setSeeding] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -5572,17 +5580,6 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
     };
     load();
   }, [period, refreshKey]);
-
-  const handleSeedData = async () => {
-    setSeeding(true);
-    try {
-      const res = await adminApi.seedSampleData() as { message: string; footPlateReports: number; ambushReports: number };
-      toast.success(`${res.message}: ${res.footPlateReports} FP, ${res.ambushReports} Ambush`);
-      const d = await adminApi.getDashboard(period) as DashboardData;
-      setData(d);
-    } catch { toast.error('Failed to seed sample data'); }
-    finally { setSeeding(false); }
-  };
 
   if (loading || !data) return (<div className="space-y-4"><div className="flex gap-2">{['week', 'month', 'year'].map((p) => <Skeleton key={p} className="h-9 w-20" />)}</div><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}</div></div>);
 
@@ -5664,12 +5661,6 @@ function AdminOverview({ refreshKey, onNavigate }: { refreshKey?: number; onNavi
             <FileDown className="h-4 w-4" />
             <span className="hidden sm:inline">Download</span> Summary
           </Button>
-          {!hasData && (
-            <Button variant="secondary" size="sm" onClick={handleSeedData} disabled={seeding} className="gap-1.5">
-              <Database className="h-4 w-4" />
-              {seeding ? 'Seeding...' : 'Load Sample Data'}
-            </Button>
-          )}
         </div>
       </div>
 
@@ -6054,18 +6045,7 @@ function CLILeaderboard({ cliPerformance }: { cliPerformance: DashboardData['cli
 }
 
 // ==================== QUICK ACTIONS WIDGET ====================
-function QuickActionsWidget({ hasData, onNavigate }: { hasData: boolean; onNavigate?: (tab: AdminTab) => void }) {
-  const [seeding, setSeeding] = useState(false);
-
-  const handleSeedDemoData = async () => {
-    setSeeding(true);
-    try {
-      await adminApi.seedSampleData();
-      toast.success('Demo data seeded successfully!');
-    } catch { toast.error('Failed to seed demo data'); }
-    finally { setSeeding(false); }
-  };
-
+function QuickActionsWidget({ onNavigate }: { hasData?: boolean; onNavigate?: (tab: AdminTab) => void }) {
   const actions = [
     {
       label: 'Add Announcement',
@@ -6095,14 +6075,6 @@ function QuickActionsWidget({ hasData, onNavigate }: { hasData: boolean; onNavig
         }
       },
     },
-    {
-      label: 'Seed Demo Data',
-      icon: <Database className="h-5 w-5" />,
-      color: 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 hover:border-blue-400 dark:hover:border-blue-600',
-      iconColor: 'text-blue-600 dark:text-blue-400',
-      action: !hasData ? handleSeedDemoData : undefined,
-      disabled: hasData || seeding,
-    },
   ];
 
   return (
@@ -6120,17 +6092,10 @@ function QuickActionsWidget({ hasData, onNavigate }: { hasData: boolean; onNavig
             <button
               key={action.label}
               onClick={action.action}
-              disabled={action.disabled}
-              className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all duration-200 active:scale-[0.97] ${action.disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-sm'} ${action.color}`}
+              className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all duration-200 active:scale-[0.97] cursor-pointer hover:-translate-y-0.5 hover:shadow-sm ${action.color}`}
             >
               <div className={action.iconColor}>{action.icon}</div>
               <span className="text-xs font-medium text-center leading-tight">{action.label}</span>
-              {action.disabled && action.label === 'Seed Demo Data' && (
-                <span className="text-[10px] text-muted-foreground">Data exists</span>
-              )}
-              {seeding && action.label === 'Seed Demo Data' && (
-                <span className="text-[10px] text-muted-foreground flex items-center gap-1"><span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />Seeding...</span>
-              )}
             </button>
           ))}
         </div>
@@ -8947,10 +8912,15 @@ const StaffTypeBadge = ({ type }: { type: 'LP' | 'ALP' | 'CLI' }) => {
 };
 
 function StaffManagementView() {
+  const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'LP' | 'ALP' | 'CLI'>('LP');
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // "View As User" dropdown for admin
+  const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [cliUsers, setCliUsers] = useState<Array<{ id: string; name: string; employeeId: string }>>([]);
 
   // Add/Edit dialog state
   const [formDialogOpen, setFormDialogOpen] = useState(false);
@@ -8970,10 +8940,25 @@ function StaffManagementView() {
   // Delete confirmation state
   const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
 
+  // Load CLI users list for admin "View As" dropdown
+  useEffect(() => {
+    if (user?.role !== 'ADMIN') return;
+    const loadUsers = async () => {
+      try {
+        const data = await adminApi.getUsers() as { users: Array<{ id: string; name: string; employeeId: string }> };
+        setCliUsers(data.users || []);
+      } catch { /* silently fail */ }
+    };
+    loadUsers();
+  }, [user?.role]);
+
   const loadStaff = useCallback(async () => {
     setLoading(true);
     try {
-      const params = `type=${activeTab}`;
+      let params = `type=${activeTab}`;
+      if (selectedUserId) {
+        params += `&userId=${selectedUserId}`;
+      }
       const data = await staffApi.getAll(params) as { staffMembers: StaffMember[] };
       setStaffList(data.staffMembers || []);
     } catch {
@@ -8981,7 +8966,7 @@ function StaffManagementView() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, selectedUserId]);
 
   useEffect(() => { loadStaff(); }, [loadStaff]);
 
@@ -9157,8 +9142,22 @@ function StaffManagementView() {
 
         <CardContent>
           {/* Search bar */}
-          <div className="flex items-center gap-3 mb-4">
-            <div className="relative flex-1 max-w-xs">
+          <div className="flex items-center gap-3 mb-4 flex-wrap">
+            {user?.role === 'ADMIN' && cliUsers.length > 0 && (
+              <Select value={selectedUserId} onValueChange={(v) => setSelectedUserId(v === '__all__' ? '' : v)}>
+                <SelectTrigger className="w-[220px]">
+                  <Users className="h-4 w-4 mr-1.5 text-muted-foreground" />
+                  <SelectValue placeholder="View: My Staff" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">My Staff</SelectItem>
+                  {cliUsers.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>{u.name} ({u.employeeId})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <div className="relative flex-1 min-w-[180px] max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search by name or employee ID..."

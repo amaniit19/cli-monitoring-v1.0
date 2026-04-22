@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
 
     const user = await db.user.findUnique({ where: { employeeId } });
     if (!user) {
-      logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'invalid_credentials' } });
-      return NextResponse.json({ error: 'Invalid Employee ID or Password' }, { status: 401 });
+      logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'user_not_found' } });
+      return NextResponse.json({ error: 'Employee ID not found', code: 'USER_NOT_FOUND' }, { status: 401 });
     }
 
     if (!user.isActive) {
@@ -24,8 +24,8 @@ export async function POST(request: NextRequest) {
 
     const isValid = await verifyPassword(password, user.password);
     if (!isValid) {
-      logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'invalid_credentials' } });
-      return NextResponse.json({ error: 'Invalid Employee ID or Password' }, { status: 401 });
+      logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'wrong_password' } });
+      return NextResponse.json({ error: 'Incorrect password', code: 'WRONG_PASSWORD' }, { status: 401 });
     }
 
     const token = generateToken({ userId: user.id, role: user.role, employeeId: user.employeeId });

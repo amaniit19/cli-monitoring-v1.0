@@ -2593,3 +2593,55 @@ Stage Summary:
 - Report type label correctly shows the selected type (no more "Ambush Reports" for counseling/speedometer)
 - Counseling PDF shows uploaded photos with fallback for missing/broken images
 - Summary grid shows count of each report type at the top
+
+---
+Task ID: production-fixes-1-4
+Agent: Full-Stack Developer
+Task: Fix 4 production issues — staff visibility, gaps filtering, seed data removal, login error messages
+
+Work Log:
+- Issue 1: Added "View As User" dropdown to StaffManagementView
+  - Added `useAuthStore()` to get current user role
+  - Added `selectedUserId` state and `cliUsers` state for admin user selector
+  - Added useEffect to load CLI users list via `adminApi.getUsers()` (admin only)
+  - Modified `loadStaff` to append `&userId=${selectedUserId}` when a user is selected
+  - Added Select dropdown in the search bar area with Users icon, shows "My Staff" default + all CLI users
+  - Select uses `__all__` sentinel value to clear the filter (show logged-in user's staff)
+
+- Issue 2: Filter new CLIs from gaps API
+  - In `/api/admin/gaps/route.ts`, moved `sevenDaysAgo` before the `cliUsers` query
+  - Added `createdAt: { lt: sevenDaysAgo }` to the Prisma where clause to exclude CLIs created < 7 days ago
+  - Added `createdAt: true` to the select so frontend can use it for "New" badges if needed
+  - Brand new CLIs no longer appear in the "no report in 7+ days" gaps list
+
+- Issue 3: Removed Seed Data buttons
+  - Removed `const [seeding, setSeeding] = useState(false)` from AdminOverview
+  - Removed `handleSeedData` function from AdminOverview
+  - Removed "Load Sample Data" button from AdminOverview header toolbar
+  - Removed `const [seeding, setSeeding] = useState(false)` from QuickActionsWidget
+  - Removed `handleSeedDemoData` function from QuickActionsWidget
+  - Removed "Seed Demo Data" action object from QuickActionsWidget actions array
+  - Removed seeding spinner and disabled state rendering from action buttons
+  - Removed `Database` icon import (no longer used anywhere)
+  - Changed QuickActionsWidget `hasData` prop to optional since it's no longer needed
+
+- Issue 4: Specific login error messages
+  - In `/api/auth/login/route.ts`:
+    - Changed "user not found" error to `{ error: 'Employee ID not found', code: 'USER_NOT_FOUND' }`
+    - Changed "wrong password" error to `{ error: 'Incorrect password', code: 'WRONG_PASSWORD' }`
+    - Updated audit log reasons from 'invalid_credentials' to 'user_not_found' / 'wrong_password'
+  - In LoginPage catch block:
+    - Added conditional error message display based on error type
+    - "not found" → "Employee ID not found. Please check your ID." + description
+    - "Incorrect password" or "Invalid" → "Incorrect password. Please try again."
+    - "deactivated" → "Account is deactivated." + description
+    - Other errors → show raw message
+
+Stage Summary:
+- 3 files modified: `src/app/page.tsx`, `src/app/api/admin/gaps/route.ts`, `src/app/api/auth/login/route.ts`
+- Admin can now view any CLI user's staff via dropdown selector in Staff Management
+- New CLIs (< 7 days old) excluded from inspection gaps report
+- Seed data buttons removed from production UI
+- Login shows specific error messages for user not found, wrong password, and deactivated accounts
+- ESLint passes with zero errors
+- Dev server compiles and runs correctly

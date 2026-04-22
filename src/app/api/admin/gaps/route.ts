@@ -18,9 +18,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden. Admin access required.' }, { status: 403 });
     }
 
-    // Get all CLI users with phone and email
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    // Get all CLI users created more than 7 days ago (skip brand new CLIs)
     const cliUsers = await db.user.findMany({
-      where: { role: 'CLI', isActive: true },
+      where: { role: 'CLI', isActive: true, createdAt: { lt: sevenDaysAgo } },
       select: {
         id: true,
         name: true,
@@ -28,12 +32,9 @@ export async function GET(request: NextRequest) {
         hq: true,
         phone: true,
         email: true,
+        createdAt: true,
       },
     });
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    sevenDaysAgo.setHours(0, 0, 0, 0);
 
     const gaps: Array<{
       userId: string;
