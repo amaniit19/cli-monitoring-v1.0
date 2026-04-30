@@ -19,7 +19,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (!user.isActive) {
-      return NextResponse.json({ error: 'Account is deactivated. Contact admin.' }, { status: 403 });
+      return NextResponse.json({ error: 'Account is deactivated. Contact admin.', code: 'DEACTIVATED' }, { status: 403 });
+    }
+
+    // Check if user has not set a password yet (needs registration)
+    if (!user.password || user.password.length < 10) {
+      return NextResponse.json({ error: 'Your account is not set up yet. Please use the Sign Up page to create your password.', code: 'NOT_REGISTERED' }, { status: 403 });
     }
 
     const isValid = await verifyPassword(password, user.password);

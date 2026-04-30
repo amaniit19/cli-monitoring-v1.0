@@ -62,7 +62,7 @@ import {
   Bell, Edit, Timer, Trash2 as TrashIcon,
   Megaphone, Zap, ChevronRight as ChevronRightIcon, RotateCcw,
   Trophy, ShieldCheck, X, Info, FileDown, FilterX, Mail, Copy, Flame, AlertCircle,
-  ArrowUpDown, ArrowUp, ArrowDown, Keyboard,
+  ArrowUpDown, ArrowUp, ArrowDown, ArrowRight, Keyboard,
   RefreshCw, Wifi, WifiOff, LayoutDashboard, List, Sparkles, Target,
   Send, StickyNote, MoreHorizontal, CheckSquare, Square, SendHorizonal,
   UserPlus, UserCheck, KeyRound, BadgeCheck, MessageSquare, Smartphone,
@@ -588,6 +588,9 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
       } else if (message.includes('Incorrect password') || message.includes('Invalid')) {
         setLoginError('Incorrect password. Please try again or contact admin to reset.');
         toast.error('Incorrect password. Please try again.');
+      } else if (message.includes('not set up') || message.includes('NOT_REGISTERED')) {
+        setLoginError('Your account is not set up yet. Please use the Sign Up page to create your password.');
+        toast.error('Account not set up.', { description: 'Please register first.' });
       } else if (message.includes('deactivated')) {
         setLoginError('Your account has been deactivated. Please contact your administrator.');
         toast.error('Account is deactivated.', { description: 'Contact your administrator.' });
@@ -689,7 +692,14 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
                   className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-start gap-2"
                 >
                   <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                  <p>{loginError}</p>
+                  <div>
+                    <p>{loginError}</p>
+                    {loginError.includes('Sign Up') && (
+                      <button onClick={onGoSignup} className="text-primary font-medium hover:underline text-xs mt-1 block">
+                        Go to Sign Up →
+                      </button>
+                    )}
+                  </div>
                 </motion.div>
               )}
               <div className="flex items-center gap-2">
@@ -891,6 +901,7 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
   const [isVerified, setIsVerified] = useState(false);
   const [verifiedName, setVerifiedName] = useState('');
   const [verificationError, setVerificationError] = useState('');
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
   const updateForm = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
   const addLpEntry = () => setLpList((l) => [...l, { name: '', hq: '' }]);
@@ -909,12 +920,18 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
     setIsVerified(false);
     setVerifiedName('');
     try {
-      const result = await authApi.validateEmployee(form.employeeId.trim()) as { valid: boolean; user?: { name: string; employeeId: string }; message: string };
+      const result = await authApi.validateEmployee(form.employeeId.trim()) as { valid: boolean; alreadyRegistered?: boolean; user?: { name: string; employeeId: string; phone?: string; hq?: string }; message: string };
       if (result.valid) {
         setIsVerified(true);
         setVerifiedName(result.user?.name || '');
         updateForm('name', result.user?.name || '');
+        if (result.user?.phone) updateForm('phone', result.user.phone);
+        if (result.user?.hq) updateForm('hq', result.user.hq);
         toast.success('Employee ID verified! Please set your password to complete registration.');
+      } else if (result.alreadyRegistered) {
+        setAlreadyRegistered(true);
+        setVerifiedName(result.user?.name || '');
+        toast.info(result.message);
       } else {
         setVerificationError(result.message);
         toast.error(result.message);
@@ -1008,6 +1025,35 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
               </div>
             </div>
 
+            {alreadyRegistered ? (
+              <div className="space-y-4">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 p-4 text-center"
+                >
+                  <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
+                    <CheckCircle2 className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">
+                    Account Already Set Up
+                  </p>
+                  <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                    <span className="font-medium">{verifiedName}</span> ({form.employeeId}) has already been registered.
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Please use the <strong>Login</strong> page with your Employee ID and the password set by your administrator.
+                  </p>
+                </motion.div>
+                <Button type="button" className="w-full btn-gradient gap-2" onClick={onGoLogin}>
+                  <ArrowRight className="h-4 w-4" />
+                  Go to Login
+                </Button>
+                <Button type="button" variant="outline" className="w-full gap-2" onClick={() => { setAlreadyRegistered(false); setVerifiedName(''); updateForm('employeeId', ''); }}>
+                  Try Different Employee ID
+                </Button>
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Step 1: Verify Employee ID */}
               {!isVerified && (
@@ -1161,14 +1207,17 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                 </div>
               )}
             </form>
-            <div className="mt-4 text-center">
-              <p className="text-sm text-muted-foreground">
-                Already have an account?{' '}
-                <button onClick={onGoLogin} className="text-primary font-medium hover:underline">
-                  Sign in here
-                </button>
-              </p>
-            </div>
+            )}
+            {!alreadyRegistered && (
+              <div className="mt-4 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Already have an account?{' '}
+                  <button onClick={onGoLogin} className="text-primary font-medium hover:underline">
+                    Sign in here
+                  </button>
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -8187,9 +8236,8 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
     if (!form.employeeId.trim()) { toast.error('Please enter the Employee ID'); return; }
     if (form.employeeId.trim().length < 3) { toast.error('Employee ID must be at least 3 characters'); return; }
     if (!form.phone.trim()) { toast.error('Please enter the mobile number'); return; }
-    if (!form.password) { toast.error('Please set a password for the user'); return; }
-    if (form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
-    if (form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
+    if (form.password && form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
+    if (form.password && form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
 
     setLoading(true);
     try {
@@ -8201,7 +8249,11 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
         hq: form.hq.trim() || undefined,
         password: form.password,
       });
-      toast.success(`CLI user "${form.name.trim()}" (${form.employeeId.trim()}) created successfully!`);
+      const pw = form.password;
+      toast.success(pw
+        ? `CLI user "${form.name.trim()}" (${form.employeeId.trim()}) created with password. Share credentials with the employee.`
+        : `CLI user "${form.name.trim()}" (${form.employeeId.trim()}) created. Employee can register using the Sign Up page.`
+      );
       resetForm();
       onOpenChange(false);
       onUserAdded();
@@ -8319,11 +8371,20 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
             <div className="flex items-center gap-2 mb-3">
               <div className="section-icon-badge"><KeyRound className="h-3.5 w-3.5" /></div>
               <h4 className="font-medium text-sm">Set Initial Password</h4>
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">Required</Badge>
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0">Optional</Badge>
+            </div>
+            <div className="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 p-3 mb-3">
+              <div className="flex items-start gap-2">
+                <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                <div className="text-xs text-blue-700 dark:text-blue-300">
+                  <p className="font-medium">Leave password empty to let the employee register themselves.</p>
+                  <p className="mt-0.5">If you set a password, the employee can login directly.</p>
+                </div>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="add-password">Password <span className="text-destructive">*</span></Label>
+                <Label htmlFor="add-password">Password</Label>
                 <div className="relative group">
                   <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                   <Input
@@ -8345,7 +8406,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="add-confirmPassword">Confirm Password <span className="text-destructive">*</span></Label>
+                <Label htmlFor="add-confirmPassword">Confirm Password</Label>
                 <div className="relative group">
                   <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                   <Input
@@ -8370,9 +8431,9 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
               <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
               <div className="text-xs text-blue-700 dark:text-blue-300 space-y-0.5">
                 <p className="font-medium">How it works:</p>
-                <p>1. You create the user with an initial password.</p>
-                <p>2. Share the Employee ID and password with the employee.</p>
-                <p>3. The employee can login and change their password from Profile.</p>
+                <p>1. You create the user (with or without password).</p>
+                <p>2. <strong>With password:</strong> Share Employee ID + password — employee logs in directly.</p>
+                <p>3. <strong>Without password:</strong> Employee uses the Sign Up page to set their own password.</p>
               </div>
             </div>
           </div>

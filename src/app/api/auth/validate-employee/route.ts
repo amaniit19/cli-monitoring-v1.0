@@ -17,8 +17,11 @@ export async function POST(request: NextRequest) {
         name: true,
         employeeId: true,
         role: true,
+        phone: true,
+        hq: true,
         isCreatedByAdmin: true,
         isActive: true,
+        password: true,
       },
     });
 
@@ -29,20 +32,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (!user.isActive) {
-      return NextResponse.json({
-        valid: false,
-        message: 'Your account has been deactivated. Please contact your administrator.',
-      });
-    }
-
-    if (!user.isCreatedByAdmin && user.role === 'CLI') {
-      return NextResponse.json({
-        valid: false,
-        message: 'Your Employee ID was not approved by admin. Please contact your administrator to validate your account.',
-      });
-    }
-
     if (user.role === 'ADMIN') {
       return NextResponse.json({
         valid: false,
@@ -50,12 +39,44 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Valid admin-created CLI user
+    if (!user.isActive) {
+      return NextResponse.json({
+        valid: false,
+        message: 'Your account has been deactivated. Please contact your administrator.',
+      });
+    }
+
+    if (!user.isCreatedByAdmin) {
+      return NextResponse.json({
+        valid: false,
+        message: 'Your Employee ID was not approved by admin. Please contact your administrator to validate your account.',
+      });
+    }
+
+    // Check if user already has a password (already registered)
+    const hasPassword = user.password && user.password.length > 10;
+    if (hasPassword) {
+      return NextResponse.json({
+        valid: false,
+        alreadyRegistered: true,
+        message: 'Your account is already set up. Please login with your Employee ID and password.',
+        user: {
+          name: user.name,
+          employeeId: user.employeeId,
+          phone: user.phone,
+          hq: user.hq,
+        },
+      });
+    }
+
+    // Valid admin-created CLI user without password — ready for registration
     return NextResponse.json({
       valid: true,
       user: {
         name: user.name,
         employeeId: user.employeeId,
+        phone: user.phone,
+        hq: user.hq,
       },
       message: 'Employee ID verified successfully. Please set your password to complete registration.',
     });

@@ -16,15 +16,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, employeeId, phone, email, hq, password } = body;
 
-    if (!name || !employeeId || !phone || !password) {
-      return NextResponse.json({ error: 'Name, Employee ID, Mobile Number, and Password are required' }, { status: 400 });
+    if (!name || !employeeId || !phone) {
+      return NextResponse.json({ error: 'Name, Employee ID, and Mobile Number are required' }, { status: 400 });
     }
 
     if (employeeId.trim().length < 3) {
       return NextResponse.json({ error: 'Employee ID must be at least 3 characters' }, { status: 400 });
     }
 
-    if (password.length < 6) {
+    if (password && password.length < 6) {
       return NextResponse.json({ error: 'Password must be at least 6 characters' }, { status: 400 });
     }
 
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Mobile number already registered' }, { status: 409 });
     }
 
-    const hashedPassword = await hashPassword(password);
+    const hashedPassword = password ? await hashPassword(password) : null;
 
     const user = await db.user.create({
       data: {
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
         employeeId: employeeId.trim(),
         phone: phone.trim(),
         email: email?.trim() || null,
-        password: hashedPassword,
+        password: hashedPassword || '',
         role: 'CLI',
         hq: hq?.trim() || null,
         isCreatedByAdmin: true,

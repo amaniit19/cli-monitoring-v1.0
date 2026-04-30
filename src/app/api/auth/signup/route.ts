@@ -15,19 +15,24 @@ export async function POST(request: NextRequest) {
     // Validate Employee ID exists and was created by Admin
     const existingUser = await db.user.findUnique({
       where: { employeeId },
-      select: { id: true, isCreatedByAdmin: true, role: true, isActive: true },
+      select: { id: true, isCreatedByAdmin: true, role: true, isActive: true, password: true },
     });
 
     if (!existingUser || existingUser.role === 'ADMIN') {
-      return NextResponse.json({ error: 'Your Employee ID is not registered. Please contact your administrator to get access.' }, { status: 403 });
+      return NextResponse.json({ error: 'Your Employee ID is not registered. Please contact your administrator to get access.', code: 'NOT_REGISTERED' }, { status: 403 });
     }
 
     if (!existingUser.isActive) {
-      return NextResponse.json({ error: 'Your account has been deactivated. Contact admin.' }, { status: 403 });
+      return NextResponse.json({ error: 'Your account has been deactivated. Contact admin.', code: 'DEACTIVATED' }, { status: 403 });
     }
 
     if (!existingUser.isCreatedByAdmin) {
-      return NextResponse.json({ error: 'Your Employee ID was not approved by admin. Please contact your administrator.' }, { status: 403 });
+      return NextResponse.json({ error: 'Your Employee ID was not approved by admin. Please contact your administrator.', code: 'NOT_APPROVED' }, { status: 403 });
+    }
+
+    // Check if user already has a password (already registered)
+    if (existingUser.password && existingUser.password.length > 10) {
+      return NextResponse.json({ error: 'Your account is already set up. Please login directly with your Employee ID and password.', code: 'ALREADY_REGISTERED' }, { status: 409 });
     }
 
     // Employee ID was pre-created by Admin, now update with password and other details
