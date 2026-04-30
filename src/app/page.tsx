@@ -765,17 +765,41 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
               backgroundSize: '60px 32px',
             }}
           />
-          {/* Animated train silhouette */}
+          {/* Animated train silhouette — WAG-type electric locomotive */}
           <div className="absolute bottom-5" style={{ animation: 'trainMove 20s linear infinite' }}>
-            <svg width="80" height="24" viewBox="0 0 80 24" className="opacity-[0.07]">
-              <rect x="5" y="4" width="50" height="14" rx="3" fill="currentColor" />
-              <rect x="0" y="6" width="8" height="10" rx="2" fill="currentColor" />
-              <circle cx="15" cy="20" r="3" fill="currentColor" />
-              <circle cx="30" cy="20" r="3" fill="currentColor" />
-              <circle cx="45" cy="20" r="3" fill="currentColor" />
-              <rect x="55" y="2" width="25" height="16" rx="3" fill="currentColor" />
-              <circle cx="62" cy="20" r="3" fill="currentColor" />
-              <circle cx="75" cy="20" r="3" fill="currentColor" />
+            <svg width="120" height="28" viewBox="0 0 120 28" className="opacity-[0.08]">
+              {/* Main locomotive body */}
+              <rect x="10" y="2" width="65" height="16" rx="2" fill="currentColor" />
+              {/* Cab / driver cabin */}
+              <rect x="10" y="0" width="22" height="18" rx="2" fill="currentColor" />
+              {/* Cab windows */}
+              <rect x="13" y="3" width="7" height="6" rx="1" fill="var(--background, white)" opacity="0.4" />
+              <rect x="22" y="3" width="7" height="6" rx="1" fill="var(--background, white)" opacity="0.4" />
+              {/* Roof equipment / pantograph base */}
+              <rect x="35" y="0" width="30" height="3" rx="1" fill="currentColor" />
+              <rect x="42" y="-2" width="4" height="3" rx="0.5" fill="currentColor" />
+              <rect x="52" y="-2" width="4" height="3" rx="0.5" fill="currentColor" />
+              {/* Hood / nose section */}
+              <path d="M75 18 L75 6 Q75 2 79 2 L85 2 Q89 2 89 6 L89 18 Z" fill="currentColor" />
+              {/* Headlight */}
+              <circle cx="88" cy="10" r="1.5" fill="var(--background, white)" opacity="0.5" />
+              {/* Horn */}
+              <rect x="82" y="1" width="3" height="1.5" rx="0.5" fill="currentColor" />
+              {/* Underframe */}
+              <rect x="8" y="18" width="82" height="3" rx="1" fill="currentColor" />
+              {/* Bogie frames */}
+              <rect x="14" y="21" width="24" height="2" rx="1" fill="currentColor" />
+              <rect x="58" y="21" width="24" height="2" rx="1" fill="currentColor" />
+              {/* Wheels — front bogie */}
+              <circle cx="20" cy="25" r="3" fill="currentColor" />
+              <circle cx="32" cy="25" r="3" fill="currentColor" />
+              {/* Wheels — rear bogie */}
+              <circle cx="64" cy="25" r="3" fill="currentColor" />
+              <circle cx="76" cy="25" r="3" fill="currentColor" />
+              {/* Coupler / hook at rear */}
+              <rect x="0" y="17" width="10" height="3" rx="1" fill="currentColor" />
+              {/* Buffer at front */}
+              <rect x="89" y="16" width="4" height="5" rx="1" fill="currentColor" />
             </svg>
           </div>
         </div>
