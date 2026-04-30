@@ -1,4 +1,25 @@
 ---
+Task ID: fix-last-seen-activity
+Agent: Main Orchestrator
+Task: Fix admin dashboard showing "Never" for Last Activity when CLI user has logged in
+
+Work Log:
+- **Root cause**: The admin users list (`GET /api/admin/users`) only checked FootPlateReport and AmbushReport timestamps for "Last Activity". If a CLI user logged in but hadn't submitted any reports, it showed "Never".
+- **Fix**: Updated `src/app/api/admin/users/route.ts` GET handler to also query the AuditLog table for LOGIN entries:
+  - Batch-queries all LOGIN audit logs for all CLI users in a single query
+  - Builds a Map of userId → most recent login timestamp
+  - Combines login time with report timestamps, using whichever is most recent
+  - Performance: Only 1 additional query (batch) instead of N individual queries
+- **Verified**: CLI2026001 (Test CLI User) now shows lastActivity: 2026-04-30T15:22:58 instead of null
+- Lint passes with zero errors
+- Dev server compiles and responds correctly
+
+Stage Summary:
+- `src/app/api/admin/users/route.ts` — Added AuditLog-based login tracking to lastActivity calculation
+- Last Activity now reflects both report submissions AND login timestamps
+- Batch query approach for efficient database access
+
+---
 Task ID: fix-registration
 Agent: Main Orchestrator
 Task: Fix signup/registration not working + ensure CLI registration only works if admin has mapped the CLI

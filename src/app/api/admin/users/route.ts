@@ -115,7 +115,27 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    // Fetch last activity for each user (most recent report createdAt)
+    // Fetch last activity for each user (most recent report OR login from audit logs)
+    const userIds = users.map((u) => u.id);
+
+    // Batch-query all LOGIN audit logs for these users
+    const loginLogs = await db.auditLog.findMany({
+      where: {
+        userId: { in: userIds },
+        action: 'LOGIN',
+      },
+      select: { userId: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    // Build map: userId → most recent login timestamp
+    const loginMap = new Map<string, number>();
+    for (const log of loginLogs) {
+      const existing = loginMap.get(log.userId);
+      if (!existing || log.createdAt.getTime() > existing) {
+        loginMap.set(log.userId, log.createdAt.getTime());
+      }
+    }
+
     const usersWithActivity = await Promise.all(
       users.map(async (u) => {
         const [lastFp, lastAm] = await Promise.all([
@@ -131,6 +151,9 @@ export async function GET(request: NextRequest) {
           }),
         ]);
         const dates = [lastFp?.createdAt, lastAm?.createdAt].filter(Boolean).map((d) => new Date(d!).getTime());
+        // Include login time from audit log
+        const loginTime = loginMap.get(u.id);
+        if (loginTime) dates.push(loginTime);
         const lastActivity = dates.length > 0 ? new Date(Math.max(...dates)).toISOString() : null;
         return { ...u, lastActivity };
       })
