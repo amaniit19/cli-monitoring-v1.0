@@ -765,41 +765,99 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
               backgroundSize: '60px 32px',
             }}
           />
-          {/* Animated train silhouette — WAG-type electric locomotive */}
-          <div className="absolute bottom-5" style={{ animation: 'trainMove 20s linear infinite' }}>
-            <svg width="120" height="28" viewBox="0 0 120 28" className="opacity-[0.08]">
-              {/* Main locomotive body */}
-              <rect x="10" y="2" width="65" height="16" rx="2" fill="currentColor" />
-              {/* Cab / driver cabin */}
-              <rect x="10" y="0" width="22" height="18" rx="2" fill="currentColor" />
+          {/* Animated full Indian Railways train — WAP-7 locomotive + coaches */}
+          <div className="absolute bottom-5" style={{ animation: 'trainMove 25s linear infinite' }}>
+            <svg width="340" height="32" viewBox="0 0 340 32" className="opacity-[0.09]">
+              {/* ===== WAP-7 LOCOMOTIVE (front, right side) ===== */}
+              {/* Main long hood body */}
+              <rect x="210" y="4" width="90" height="15" rx="1" fill="currentColor" />
+              {/* Aerodynamic nose / front cowling */}
+              <path d="M300 4 L300 19 L318 19 Q325 19 328 14 L328 9 Q325 4 318 4 Z" fill="currentColor" />
+              {/* Cab section at rear of loco */}
+              <rect x="195" y="1" width="18" height="18" rx="2" fill="currentColor" />
               {/* Cab windows */}
-              <rect x="13" y="3" width="7" height="6" rx="1" fill="var(--background, white)" opacity="0.4" />
-              <rect x="22" y="3" width="7" height="6" rx="1" fill="var(--background, white)" opacity="0.4" />
-              {/* Roof equipment / pantograph base */}
-              <rect x="35" y="0" width="30" height="3" rx="1" fill="currentColor" />
-              <rect x="42" y="-2" width="4" height="3" rx="0.5" fill="currentColor" />
-              <rect x="52" y="-2" width="4" height="3" rx="0.5" fill="currentColor" />
-              {/* Hood / nose section */}
-              <path d="M75 18 L75 6 Q75 2 79 2 L85 2 Q89 2 89 6 L89 18 Z" fill="currentColor" />
+              <rect x="198" y="4" width="5" height="5" rx="1" fill="var(--background, white)" opacity="0.35" />
+              <rect x="205" y="4" width="5" height="5" rx="1" fill="var(--background, white)" opacity="0.35" />
+              {/* Roof equipment — pantograph */}
+              <rect x="230" y="1" width="40" height="3" rx="1" fill="currentColor" />
+              <rect x="240" y="-2" width="3" height="3" rx="0.5" fill="currentColor" />
+              <rect x="255" y="-2" width="3" height="3" rx="0.5" fill="currentColor" />
+              {/* Loco underframe */}
+              <rect x="193" y="19" width="136" height="2.5" rx="1" fill="currentColor" />
+              {/* Loco bogies */}
+              <rect x="200" y="21.5" width="28" height="2" rx="1" fill="currentColor" />
+              <rect x="265" y="21.5" width="28" height="2" rx="1" fill="currentColor" />
+              {/* Loco wheels */}
+              <circle cx="210" cy="25.5" r="2.8" fill="currentColor" />
+              <circle cx="220" cy="25.5" r="2.8" fill="currentColor" />
+              <circle cx="275" cy="25.5" r="2.8" fill="currentColor" />
+              <circle cx="285" cy="25.5" r="2.8" fill="currentColor" />
               {/* Headlight */}
-              <circle cx="88" cy="10" r="1.5" fill="var(--background, white)" opacity="0.5" />
+              <circle cx="325" cy="11" r="1.8" fill="var(--background, white)" opacity="0.5" />
               {/* Horn */}
-              <rect x="82" y="1" width="3" height="1.5" rx="0.5" fill="currentColor" />
-              {/* Underframe */}
-              <rect x="8" y="18" width="82" height="3" rx="1" fill="currentColor" />
-              {/* Bogie frames */}
-              <rect x="14" y="21" width="24" height="2" rx="1" fill="currentColor" />
-              <rect x="58" y="21" width="24" height="2" rx="1" fill="currentColor" />
-              {/* Wheels — front bogie */}
-              <circle cx="20" cy="25" r="3" fill="currentColor" />
-              <circle cx="32" cy="25" r="3" fill="currentColor" />
-              {/* Wheels — rear bogie */}
-              <circle cx="64" cy="25" r="3" fill="currentColor" />
-              <circle cx="76" cy="25" r="3" fill="currentColor" />
-              {/* Coupler / hook at rear */}
-              <rect x="0" y="17" width="10" height="3" rx="1" fill="currentColor" />
-              {/* Buffer at front */}
-              <rect x="89" y="16" width="4" height="5" rx="1" fill="currentColor" />
+              <rect x="318" y="2.5" width="4" height="1.5" rx="0.5" fill="currentColor" />
+              {/* WAP-7 livery stripe */}
+              <rect x="210" y="16" width="90" height="1.5" fill="var(--background, white)" opacity="0.12" />
+
+              {/* ===== COACH 1 — Sleeper/Chair car ===== */}
+              <rect x="105" y="5" width="86" height="14" rx="1.5" fill="currentColor" />
+              {/* Coach windows row */}
+              <rect x="110" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="118" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="126" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="134" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="142" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="150" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="158" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="166" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="174" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              {/* Coach doors */}
+              <rect x="116" y="10" width="4" height="7" rx="0.5" fill="var(--background, white)" opacity="0.15" />
+              <rect x="156" y="10" width="4" height="7" rx="0.5" fill="var(--background, white)" opacity="0.15" />
+              {/* Coach underframe */}
+              <rect x="103" y="19" width="90" height="2.5" rx="1" fill="currentColor" />
+              {/* Coach bogies */}
+              <rect x="108" y="21.5" width="22" height="2" rx="1" fill="currentColor" />
+              <rect x="160" y="21.5" width="22" height="2" rx="1" fill="currentColor" />
+              {/* Coach wheels */}
+              <circle cx="115" cy="25.5" r="2.5" fill="currentColor" />
+              <circle cx="124" cy="25.5" r="2.5" fill="currentColor" />
+              <circle cx="166" cy="25.5" r="2.5" fill="currentColor" />
+              <circle cx="175" cy="25.5" r="2.5" fill="currentColor" />
+              {/* Coach stripe */}
+              <rect x="105" y="16" width="86" height="1.2" fill="var(--background, white)" opacity="0.1" />
+
+              {/* ===== COACH 2 — Second coach ===== */}
+              <rect x="15" y="5" width="86" height="14" rx="1.5" fill="currentColor" />
+              {/* Coach windows row */}
+              <rect x="20" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="28" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="36" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="44" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="52" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="60" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="68" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="76" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              <rect x="84" y="8" width="5" height="4" rx="0.5" fill="var(--background, white)" opacity="0.25" />
+              {/* Coach doors */}
+              <rect x="38" y="10" width="4" height="7" rx="0.5" fill="var(--background, white)" opacity="0.15" />
+              <rect x="70" y="10" width="4" height="7" rx="0.5" fill="var(--background, white)" opacity="0.15" />
+              {/* Coach underframe */}
+              <rect x="13" y="19" width="90" height="2.5" rx="1" fill="currentColor" />
+              {/* Coach bogies */}
+              <rect x="18" y="21.5" width="22" height="2" rx="1" fill="currentColor" />
+              <rect x="70" y="21.5" width="22" height="2" rx="1" fill="currentColor" />
+              {/* Coach wheels */}
+              <circle cx="25" cy="25.5" r="2.5" fill="currentColor" />
+              <circle cx="34" cy="25.5" r="2.5" fill="currentColor" />
+              <circle cx="76" cy="25.5" r="2.5" fill="currentColor" />
+              <circle cx="85" cy="25.5" r="2.5" fill="currentColor" />
+              {/* Coach stripe */}
+              <rect x="15" y="16" width="86" height="1.2" fill="var(--background, white)" opacity="0.1" />
+
+              {/* ===== Couplers between coaches ===== */}
+              <rect x="193" y="18" width="2" height="4" rx="0.5" fill="currentColor" />
+              <rect x="103" y="18" width="2" height="4" rx="0.5" fill="currentColor" />
             </svg>
           </div>
         </div>
@@ -813,7 +871,7 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
           100% { background-position: 0% 50%; }
         }
         @keyframes trainMove {
-          0% { transform: translateX(-100px); }
+          0% { transform: translateX(-360px); }
           100% { transform: translateX(calc(100vw + 100px)); }
         }
       `}</style>
