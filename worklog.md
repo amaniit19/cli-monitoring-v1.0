@@ -1,4 +1,37 @@
 ---
+Task ID: fix-registration
+Agent: Main Orchestrator
+Task: Fix signup/registration not working + ensure CLI registration only works if admin has mapped the CLI
+
+Work Log:
+- **Root Cause 1 (Critical)**: In `Home()` component's `effectivePage` useMemo, the logic returned `'login'` whenever `isAuthenticated` was false — so clicking "Register here" called `setPage('signup')` but the signup page was never rendered.
+  - Fix: Changed `return 'login'` to `return page === 'signup' ? 'signup' : 'login'` to allow signup page to display when user is not authenticated.
+- **Root Cause 2 (Missing API)**: The signup page's first step calls `authApi.validateEmployee()` which hits `/api/auth/validate-employee`, but this endpoint did not exist.
+  - Fix: Created `/api/auth/validate-employee/route.ts` with POST handler that:
+    - Checks if employeeId exists in database (404 if not)
+    - Rejects ADMIN accounts (403)
+    - Rejects deactivated accounts (403)
+    - Rejects accounts not created by admin (403) — **enforces the business rule that CLI can only register if admin has mapped them**
+    - Returns `alreadyRegistered: true` if user already has a password (prevents re-registration)
+    - Returns `valid: true` with user details (name, phone, hq) if all checks pass
+- Tested full registration flow end-to-end:
+  - Created test CLI user (CLI2026001) without password
+  - Validated employee ID → returned valid: true with user details
+  - Signup → returned JWT token + user data
+  - Login with new credentials → success
+  - Re-registration attempt → blocked with ALREADY_REGISTERED error
+  - Non-existent employee ID → rejected with "not found" message
+- Lint passes with zero errors
+- Dev server compiles and responds correctly
+
+Stage Summary:
+- 2 files modified, 1 file created
+- `src/app/page.tsx` — Fixed effectivePage logic to allow signup page
+- `src/app/api/auth/validate-employee/route.ts` — New endpoint for employee ID verification
+- Registration now requires admin to pre-create the user (enforced by isCreatedByAdmin check)
+- Full registration flow verified: validate → signup → login → re-register blocked
+
+---
 Task ID: prod-fix-1-4
 Agent: Production Bug Fix Agent
 Task: Fix 4 production issues — CLI user staff creation, gap description clarity, seed data removal, login error display
