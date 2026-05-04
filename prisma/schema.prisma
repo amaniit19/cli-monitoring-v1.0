@@ -60,22 +60,28 @@ model StaffMember {
 }
 
 model Reminder {
-  id         String   @id @default(cuid())
-  senderId   String
-  receiverId String
-  message    String
-  method     String   @default("all") // "all", "sms", "email", "inapp"
-  status     String   @default("sent") // "sent", "failed", "pending"
-  sentViaSms    Boolean  @default(false)
-  sentViaEmail  Boolean  @default(false)
-  sentViaInApp  Boolean  @default(true)
-  createdAt   DateTime @default(now())
+  id                     String   @id @default(cuid())
+  senderId               String
+  recipientUserId        String   @map("receiverId")
+  title                  String   @default("Inspection Reminder")
+  message                String
+  reportType             String?
+  dueDate                DateTime?
+  priority               String   @default("medium")
+  status                 String   @default("pending") // "pending", "acknowledged", "completed"
+  emailEnabled           Boolean  @default(false) @map("sentViaEmail")
+  smsEnabled             Boolean  @default(false) @map("sentViaSms")
+  appNotificationEnabled Boolean  @default(true) @map("sentViaInApp")
+  createdAt              DateTime @default(now())
+  method                 String   @default("inapp") @ignore
 
-  sender   User @relation("ReminderSender", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver User @relation("ReminderReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  sender    User @relation("ReminderSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver  User @relation("ReminderReceiver", fields: [recipientUserId], references: [id], onDelete: Cascade)
 
   @@index([senderId])
-  @@index([receiverId])
+  @@index([recipientUserId])
+  @@index([status])
+  @@index([dueDate])
   @@index([createdAt])
 }
 

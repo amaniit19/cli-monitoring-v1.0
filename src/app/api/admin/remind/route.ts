@@ -2,18 +2,65 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { db } from '@/lib/db';
 
+const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
+const VALID_STATUSES = new Set(['pending', 'acknowledged', 'completed']);
+
+function normalizePriority(priority: unknown) {
+  const value = typeof priority === 'string' ? priority.toLowerCase() : 'medium';
+  return VALID_PRIORITIES.has(value) ? value : 'medium';
+}
+
+function normalizeStatus(status: unknown) {
+  const value = typeof status === 'string' ? status.toLowerCase() : 'pending';
+  return VALID_STATUSES.has(value) ? value : 'pending';
+}
+
+function parseDueDate(dueDate: unknown) {
+  if (!dueDate || typeof dueDate !== 'string') return null;
+  const parsed = new Date(dueDate);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toReminderResponse(reminder: {
+  id: string;
+  recipientUserId: string;
+  title: string;
+  message: string;
+  reportType: string | null;
+  dueDate: Date | null;
+  priority: string;
+  status: string;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  appNotificationEnabled: boolean;
+  createdAt: Date;
+  receiver: { name: string; employeeId: string };
+}) {
+  return {
+    id: reminder.id,
+    recipientUserId: reminder.recipientUserId,
+    title: reminder.title,
+    message: reminder.message,
+    reportType: reminder.reportType,
+    dueDate: reminder.dueDate,
+    priority: reminder.priority,
+    status: reminder.status,
+    emailEnabled: reminder.emailEnabled,
+    smsEnabled: reminder.smsEnabled,
+    appNotificationEnabled: reminder.appNotificationEnabled,
+    createdAt: reminder.createdAt,
+    receiverName: reminder.receiver.name,
+    receiverEmployeeId: reminder.receiver.employeeId,
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const payload = verifyToken(token);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
-
+    if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     if (payload.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden. Admin access required.' }, { status: 403 });
     }
@@ -22,35 +69,19 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '20'), 1), 100);
     const offset = Math.max(parseInt(searchParams.get('offset') || '0'), 0);
 
-    const reminders = await db.reminder.findMany({
-      where: { senderId: payload.userId },
-      include: {
-        receiver: {
-          select: { name: true, employeeId: true },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      skip: offset,
-    });
-
-    const total = await db.reminder.count({
-      where: { senderId: payload.userId },
-    });
+    const [reminders, total] = await Promise.all([
+      db.reminder.findMany({
+        where: { senderId: payload.userId },
+        include: { receiver: { select: { name: true, employeeId: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip: offset,
+      }),
+      db.reminder.count({ where: { senderId: payload.userId } }),
+    ]);
 
     return NextResponse.json({
-      reminders: reminders.map((r) => ({
-        id: r.id,
-        message: r.message,
-        method: r.method,
-        status: r.status,
-        sentViaSms: r.sentViaSms,
-        sentViaEmail: r.sentViaEmail,
-        sentViaInApp: r.sentViaInApp,
-        createdAt: r.createdAt,
-        receiverName: r.receiver.name,
-        receiverEmployeeId: r.receiver.employeeId,
-      })),
+      reminders: reminders.map(toReminderResponse),
       pagination: {
         total,
         limit,
@@ -67,117 +98,72 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const payload = verifyToken(token);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
-
+    if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     if (payload.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden. Admin access required.' }, { status: 403 });
     }
 
     const body = await request.json();
-    const { receiverId, message, method = 'all' } = body;
+    const recipientUserId = body.recipientUserId || body.receiverId;
+    const sendToAll = body.all === true || recipientUserId === 'all';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Inspection Reminder';
 
-    if (!receiverId || !message) {
-      return NextResponse.json({ error: 'receiverId and message are required' }, { status: 400 });
+    if (!message) {
+      return NextResponse.json({ error: 'message is required' }, { status: 400 });
     }
 
-    // Verify receiver exists and is a CLI user
-    const receiver = await db.user.findUnique({
-      where: { id: receiverId },
-      select: { id: true, name: true, employeeId: true, phone: true, email: true, role: true },
-    });
+    const recipients = sendToAll
+      ? await db.user.findMany({
+          where: { role: 'CLI', isActive: true },
+          select: { id: true, name: true, employeeId: true },
+        })
+      : await db.user.findMany({
+          where: { id: recipientUserId, role: 'CLI', isActive: true },
+          select: { id: true, name: true, employeeId: true },
+        });
 
-    if (!receiver || receiver.role !== 'CLI') {
-      return NextResponse.json({ error: 'CLI user not found' }, { status: 404 });
+    if (recipients.length === 0) {
+      return NextResponse.json({ error: 'No active CLI recipients found' }, { status: 404 });
     }
 
-    const validMethods = ['all', 'sms', 'email', 'inapp'];
-    const selectedMethod = validMethods.includes(method) ? method : 'all';
+    const reminderData = recipients.map((recipient) => ({
+      senderId: payload.userId,
+      recipientUserId: recipient.id,
+      title,
+      message,
+      reportType: typeof body.reportType === 'string' && body.reportType.trim() ? body.reportType.trim() : null,
+      dueDate: parseDueDate(body.dueDate),
+      priority: normalizePriority(body.priority),
+      status: normalizeStatus(body.status),
+      emailEnabled: Boolean(body.emailEnabled),
+      smsEnabled: Boolean(body.smsEnabled),
+      appNotificationEnabled: body.appNotificationEnabled !== false,
+    }));
 
-    // Determine delivery channels
-    const sendSms = selectedMethod === 'all' || selectedMethod === 'sms';
-    const sendEmail = selectedMethod === 'all' || selectedMethod === 'email';
-    const sendInApp = selectedMethod === 'all' || selectedMethod === 'inapp';
+    await db.reminder.createMany({ data: reminderData });
 
-    // Create the reminder record in the database
-    const reminder = await db.reminder.create({
-      data: {
+    const createdReminders = await db.reminder.findMany({
+      where: {
         senderId: payload.userId,
-        receiverId,
+        recipientUserId: { in: recipients.map((recipient) => recipient.id) },
         message,
-        method: selectedMethod,
-        status: 'sent',
-        sentViaSms: sendSms && !!receiver.phone,
-        sentViaEmail: sendEmail && !!receiver.email,
-        sentViaInApp: sendInApp,
       },
+      include: { receiver: { select: { name: true, employeeId: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: recipients.length,
     });
-
-    // Also create a DirectMessage for in-app notification
-    if (sendInApp) {
-      await db.directMessage.create({
-        data: {
-          senderId: payload.userId,
-          receiverId,
-          message: `[Reminder] ${message}`,
-          isRead: false,
-        },
-      });
-    }
-
-    // SMS delivery simulation - in production, integrate with Twilio/MSG91
-    let smsResult = null;
-    if (sendSms && receiver.phone) {
-      // In production: await twilioClient.messages.create({...})
-      // For now, we log and mark as sent
-      console.log(`[SMS SENT] To: ${receiver.phone}, Message: ${message}`);
-      smsResult = {
-        to: receiver.phone,
-        masked: receiver.phone.length > 4
-          ? `*******${receiver.phone.slice(-4)}`
-          : receiver.phone,
-        status: 'sent',
-        provider: 'simulated',
-      };
-    }
-
-    // Email delivery simulation - in production, integrate with Resend/SendGrid
-    let emailResult = null;
-    if (sendEmail && receiver.email) {
-      // In production: await resend.emails.send({...})
-      // For now, we log and mark as sent
-      console.log(`[EMAIL SENT] To: ${receiver.email}, Message: ${message}`);
-      emailResult = {
-        to: receiver.email,
-        status: 'sent',
-        provider: 'simulated',
-      };
-    }
 
     return NextResponse.json({
       success: true,
-      reminder: {
-        id: reminder.id,
-        receiverName: receiver.name,
-        receiverEmployeeId: receiver.employeeId,
-        message,
-        method: selectedMethod,
-        createdAt: reminder.createdAt,
-      },
-      delivery: {
-        sms: smsResult,
-        email: emailResult,
-        inApp: sendInApp ? { status: 'sent' } : null,
-      },
+      count: createdReminders.length,
+      reminders: createdReminders.map(toReminderResponse),
     });
   } catch (error) {
-    console.error('Send reminder error:', error);
+    console.error('Create in-app reminder error:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

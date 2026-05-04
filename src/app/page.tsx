@@ -1693,6 +1693,7 @@ function StatCard({ label, value, icon, color, index, trend, sparklineData, tool
           </div>
         </CardContent>
       </Card>
+
     </motion.div>
   );
 
@@ -1970,6 +1971,7 @@ function FootPlateForm({ onSuccess, prefilledData }: { onSuccess: () => void; pr
           </form>
         </CardContent>
       </Card>
+
     </motion.div>
   );
 }
@@ -4025,19 +4027,25 @@ function StatusBadge({ status, onCycle }: { status: string; onCycle: () => void 
 function RemindersInbox() {
   const [reminders, setReminders] = useState<Array<{
     id: string;
+    recipientUserId: string;
+    title: string;
     message: string;
-    method: string;
+    reportType: string | null;
+    dueDate: string | null;
+    priority: string;
     status: string;
-    sentViaSms: boolean;
-    sentViaEmail: boolean;
-    sentViaInApp: boolean;
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+    appNotificationEnabled: boolean;
     createdAt: string;
     senderName: string;
     senderEmployeeId: string;
   }>>([]);
   const [loading, setLoading] = useState(true);
+  const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchReminders = useCallback(() => {
+    setLoading(true);
     remindersApi.getReceived().then((data) => {
       setReminders((data as { reminders: typeof reminders }).reminders || []);
     }).catch(() => {
@@ -4046,6 +4054,21 @@ function RemindersInbox() {
       setLoading(false);
     });
   }, []);
+
+  useEffect(() => { fetchReminders(); }, [fetchReminders]);
+
+  const handleAcknowledge = async (reminderId: string) => {
+    setAcknowledgingId(reminderId);
+    try {
+      await remindersApi.acknowledge(reminderId);
+      toast.success('Reminder acknowledged');
+      fetchReminders();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to acknowledge reminder');
+    } finally {
+      setAcknowledgingId(null);
+    }
+  };
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -4103,22 +4126,45 @@ function RemindersInbox() {
                         <span className="text-sm font-medium">{r.senderName}</span>
                         <span className="text-[11px] text-muted-foreground whitespace-nowrap">{formatDate(r.createdAt)}</span>
                       </div>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <p className="text-sm font-medium">{r.title}</p>
+                        <Badge variant="secondary" className="text-[10px] capitalize">{r.priority}</Badge>
+                        <Badge variant="outline" className="text-[10px] capitalize">{r.status}</Badge>
+                      </div>
                       <p className="text-sm text-muted-foreground leading-relaxed">{r.message}</p>
+                      {(r.reportType || r.dueDate) && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {r.reportType ? `Report: ${r.reportType}` : ''}
+                          {r.reportType && r.dueDate ? ' • ' : ''}
+                          {r.dueDate ? `Due: ${new Date(r.dueDate).toLocaleDateString('en-IN')}` : ''}
+                        </p>
+                      )}
                       <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                        {r.sentViaSms && (
+                        {r.smsEnabled && (
                           <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950/30 dark:text-green-400">
-                            <Smartphone className="h-2.5 w-2.5" />SMS
+                            <Smartphone className="h-2.5 w-2.5" />SMS Placeholder
                           </Badge>
                         )}
-                        {r.sentViaEmail && (
+                        {r.emailEnabled && (
                           <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
-                            <Mail className="h-2.5 w-2.5" />Email
+                            <Mail className="h-2.5 w-2.5" />Email Placeholder
                           </Badge>
                         )}
-                        {r.sentViaInApp && (
+                        {r.appNotificationEnabled && (
                           <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
                             <MessageSquare className="h-2.5 w-2.5" />In-App
                           </Badge>
+                        )}
+                        {r.status === 'pending' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-6 px-2 text-[10px]"
+                            disabled={acknowledgingId === r.id}
+                            onClick={() => handleAcknowledge(r.id)}
+                          >
+                            {acknowledgingId === r.id ? 'Saving...' : 'Acknowledge'}
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -4129,6 +4175,7 @@ function RemindersInbox() {
           )}
         </CardContent>
       </Card>
+
     </motion.div>
   );
 }
@@ -5352,7 +5399,6 @@ function InspectionGapsWidget() {
   const [gapsLoading, setGapsLoading] = useState(true);
   const [reminderDialog, setReminderDialog] = useState<InspectionGap | null>(null);
   const [reminderMsg, setReminderMsg] = useState('');
-  const [reminderMethod, setReminderMethod] = useState<'all' | 'sms' | 'email' | 'inapp'>('all');
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -5372,17 +5418,19 @@ function InspectionGapsWidget() {
     setSending(true);
     try {
       const result = await reminderApi.send({
-        receiverId: reminderDialog.userId,
+        recipientUserId: reminderDialog.userId,
+        title: 'Inspection Reminder',
         message: reminderMsg,
-        method: reminderMethod,
-      }) as { success: boolean; delivery: { sms: { masked: string; status: string } | null; email: { to: string; status: string } | null; inApp: { status: string } | null } };
+        reportType: 'inspection',
+        priority: reminderDialog.daysSinceActivity >= 999 || reminderDialog.daysSinceActivity >= 14 ? 'high' : 'medium',
+        status: 'pending',
+        emailEnabled: false,
+        smsEnabled: false,
+        appNotificationEnabled: true,
+      }) as { success: boolean; count: number };
 
       if (result.success) {
-        const deliveryParts: string[] = [];
-        if (result.delivery.inApp) deliveryParts.push('in-app notification');
-        if (result.delivery.sms) deliveryParts.push(`SMS to ${result.delivery.sms.masked}`);
-        if (result.delivery.email) deliveryParts.push(`email to ${result.delivery.email.to}`);
-        toast.success(`Reminder sent to ${reminderDialog.name} via ${deliveryParts.join(', ')}`);
+        toast.success(`In-app reminder sent to ${reminderDialog.name}`);
       }
       setReminderDialog(null);
       setReminderMsg('');
@@ -5473,47 +5521,13 @@ function InspectionGapsWidget() {
               </Badge>
             </div>
 
-            {/* Delivery method */}
-            <div className="space-y-2">
-              <Label className="text-sm font-medium">Delivery Method</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {([
-                  { value: 'all' as const, label: 'All Channels', desc: 'SMS, Email & In-App', icon: <Send className="h-4 w-4" /> },
-                  { value: 'sms' as const, label: 'SMS Only', desc: 'To mobile number', icon: <Smartphone className="h-4 w-4" /> },
-                  { value: 'email' as const, label: 'Email Only', desc: 'To email address', icon: <Mail className="h-4 w-4" /> },
-                  { value: 'inapp' as const, label: 'In-App Only', desc: 'Push notification', icon: <MessageSquare className="h-4 w-4" /> },
-                ]).map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setReminderMethod(opt.value)}
-                    className={`flex items-center gap-2 p-3 rounded-lg border text-left transition-all duration-150 active:scale-[0.98] ${
-                      reminderMethod === opt.value
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
-                        : 'border-border hover:border-primary/40 hover:bg-muted/30'
-                    }`}
-                  >
-                    <div className={reminderMethod === opt.value ? 'text-primary' : 'text-muted-foreground'}>{opt.icon}</div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium leading-tight">{opt.label}</p>
-                      <p className="text-[10px] text-muted-foreground">{opt.desc}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Warning badges */}
             <div className="flex flex-wrap gap-2">
-              {!reminderDialog?.phone && (reminderMethod === 'all' || reminderMethod === 'sms') && (
-                <Badge variant="outline" className="text-[10px] border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
-                  <AlertTriangle className="h-3 w-3 mr-1" />No phone number on file
-                </Badge>
-              )}
-              {!reminderDialog?.email && (reminderMethod === 'all' || reminderMethod === 'email') && (
-                <Badge variant="outline" className="text-[10px] border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
-                  <AlertTriangle className="h-3 w-3 mr-1" />No email on file
-                </Badge>
-              )}
+              <Badge variant="outline" className="text-[10px] border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
+                <MessageSquare className="h-3 w-3 mr-1" />In-app only
+              </Badge>
+              <Badge variant="outline" className="text-[10px] border-muted-foreground/30 text-muted-foreground">
+                SMS/email placeholders disabled
+              </Badge>
             </div>
 
             {/* Message */}
@@ -5559,12 +5573,16 @@ function InspectionGapsWidget() {
 function ReminderHistoryPanel() {
   const [reminders, setReminders] = useState<Array<{
     id: string;
+    recipientUserId: string;
+    title: string;
     message: string;
-    method: string;
+    reportType: string | null;
+    dueDate: string | null;
+    priority: string;
     status: string;
-    sentViaSms: boolean;
-    sentViaEmail: boolean;
-    sentViaInApp: boolean;
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+    appNotificationEnabled: boolean;
     createdAt: string;
     receiverName: string;
     receiverEmployeeId: string;
@@ -5572,6 +5590,9 @@ function ReminderHistoryPanel() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState('Please review and complete your pending inspection reports.');
+  const [bulkSending, setBulkSending] = useState(false);
 
   const fetchHistory = useCallback(async () => {
     setLoading(true);
@@ -5599,6 +5620,34 @@ function ReminderHistoryPanel() {
 
   const truncateMsg = (msg: string, len: number) => msg.length > len ? msg.slice(0, len) + '…' : msg;
 
+  const handleSendBulkReminder = async () => {
+    if (!bulkMessage.trim()) return;
+    setBulkSending(true);
+    try {
+      const result = await reminderApi.send({
+        all: true,
+        title: 'Inspection Reminder',
+        message: bulkMessage,
+        reportType: 'inspection',
+        priority: 'medium',
+        status: 'pending',
+        emailEnabled: false,
+        smsEnabled: false,
+        appNotificationEnabled: true,
+      }) as { success: boolean; count: number };
+
+      if (result.success) {
+        toast.success(`In-app reminder created for ${result.count} CLI${result.count === 1 ? '' : 's'}`);
+        setBulkDialogOpen(false);
+        fetchHistory();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to create reminders');
+    } finally {
+      setBulkSending(false);
+    }
+  };
+
   if (loading) {
     return (
       <motion.div {...fadeIn} className="space-y-4">
@@ -5616,10 +5665,16 @@ function ReminderHistoryPanel() {
     <motion.div {...fadeIn} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <SendHorizonal className="h-5 w-5 text-amber-500" />
-            Reminder History
-          </CardTitle>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <SendHorizonal className="h-5 w-5 text-amber-500" />
+              Reminder History
+            </CardTitle>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setBulkDialogOpen(true)}>
+              <SendHorizonal className="h-3.5 w-3.5" />
+              Remind All CLIs
+            </Button>
+          </div>
           <CardDescription>View all reminders sent to CLI inspectors with delivery status</CardDescription>
         </CardHeader>
         <CardContent>
@@ -5642,9 +5697,9 @@ function ReminderHistoryPanel() {
                       <th>Date/Time</th>
                       <th>Recipient</th>
                       <th className="hidden md:table-cell">Employee ID</th>
-                      <th>Message</th>
-                      <th>Delivery</th>
-                      <th className="hidden sm:table-cell">Method</th>
+                      <th>Reminder</th>
+                      <th>Status</th>
+                      <th className="hidden sm:table-cell">Channels</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -5655,35 +5710,39 @@ function ReminderHistoryPanel() {
                         </td>
                         <td className="font-medium">{r.receiverName}</td>
                         <td className="hidden md:table-cell text-xs text-muted-foreground font-mono">{r.receiverEmployeeId}</td>
-                        <td className="max-w-[200px] truncate text-xs" title={r.message}>
-                          {truncateMsg(r.message, 40)}
+                        <td className="max-w-[240px] text-xs" title={r.message}>
+                          <p className="font-medium truncate">{r.title}</p>
+                          <p className="truncate text-muted-foreground">{truncateMsg(r.message, 48)}</p>
+                          {(r.reportType || r.dueDate) && (
+                            <p className="text-[10px] text-muted-foreground">
+                              {r.reportType || 'Reminder'}{r.dueDate ? ` - Due ${new Date(r.dueDate).toLocaleDateString('en-IN')}` : ''}
+                            </p>
+                          )}
                         </td>
                         <td>
+                          <Badge variant="secondary" className="text-[10px] capitalize">{r.status}</Badge>
+                        </td>
+                        <td className="hidden sm:table-cell">
                           <div className="flex items-center gap-1 flex-wrap">
-                            {r.sentViaSms && (
+                            {r.smsEnabled && (
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950/30 dark:text-green-400">
-                                <Smartphone className="h-2.5 w-2.5" />SMS
+                                <Smartphone className="h-2.5 w-2.5" />SMS Placeholder
                               </Badge>
                             )}
-                            {r.sentViaEmail && (
+                            {r.emailEnabled && (
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
-                                <Mail className="h-2.5 w-2.5" />Email
+                                <Mail className="h-2.5 w-2.5" />Email Placeholder
                               </Badge>
                             )}
-                            {r.sentViaInApp && (
+                            {r.appNotificationEnabled && (
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
                                 <MessageSquare className="h-2.5 w-2.5" />In-App
                               </Badge>
                             )}
-                            {!r.sentViaSms && !r.sentViaEmail && !r.sentViaInApp && (
+                            {!r.smsEnabled && !r.emailEnabled && !r.appNotificationEnabled && (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </div>
-                        </td>
-                        <td className="hidden sm:table-cell">
-                          <Badge variant="secondary" className="text-[10px] capitalize">
-                            {r.method}
-                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -5707,6 +5766,53 @@ function ReminderHistoryPanel() {
           )}
         </CardContent>
       </Card>
+      <Dialog open={bulkDialogOpen} onOpenChange={setBulkDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <SendHorizonal className="h-4 w-4 text-amber-500" />
+              Remind All CLIs
+            </DialogTitle>
+            <DialogDescription>Create an internal in-app reminder for every active CLI</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline" className="text-[10px] border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
+                <MessageSquare className="h-3 w-3 mr-1" />In-app only
+              </Badge>
+              <Badge variant="outline" className="text-[10px] border-muted-foreground/30 text-muted-foreground">
+                SMS/email placeholders disabled
+              </Badge>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bulk-reminder-msg" className="text-sm font-medium">Message</Label>
+              <Textarea
+                id="bulk-reminder-msg"
+                value={bulkMessage}
+                onChange={(e) => setBulkMessage(e.target.value)}
+                rows={4}
+                className="resize-none form-field-focus"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setBulkDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleSendBulkReminder} disabled={bulkSending || !bulkMessage.trim()} className="gap-1.5">
+              {bulkSending ? (
+                <>
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <SendHorizonal className="h-3.5 w-3.5" />
+                  Create Reminders
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 }
@@ -9722,19 +9828,60 @@ function StaffManagementView() {
 }
 
 // ==================== MAIN APP ====================
+function normalizeUserRole(role: string | null | undefined): 'admin' | 'cli' | null {
+  const normalized = role?.trim().toLowerCase();
+  if (normalized === 'admin' || normalized === 'division_admin' || normalized === 'hq_admin') return 'admin';
+  if (normalized === 'cli') return 'cli';
+  return null;
+}
+
 export default function Home() {
-  const [page, setPage] = useState<PageState>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('cli-auth-storage');
-      if (stored) { try { const parsed = JSON.parse(stored); if (parsed?.state?.isAuthenticated && parsed?.state?.user) { return parsed.state.user.role === 'ADMIN' ? 'admin-dashboard' : 'cli-dashboard'; } } catch { /* ignore */ } }
-    }
-    return 'login';
-  });
+  const [page, setPage] = useState<PageState>('login');
+  const [authHydrated, setAuthHydrated] = useState(false);
   const { isAuthenticated, user } = useAuthStore();
+  const role = normalizeUserRole(user?.role);
+
+  useEffect(() => {
+    const persistApi = useAuthStore.persist;
+    setAuthHydrated(persistApi.hasHydrated());
+    const unsubscribe = persistApi.onFinishHydration((state) => {
+      console.log('Auth store hydrated role:', state.user?.role);
+      setAuthHydrated(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    console.log('Dashboard role check:', {
+      isAuthenticated,
+      roleFromUser: user?.role,
+      normalizedRole: role,
+      authHydrated,
+    });
+  }, [isAuthenticated, user?.role, role, authHydrated]);
+
   const effectivePage = useMemo(() => {
-    if (isAuthenticated && user) { if (page === 'login' || page === 'signup') { return user.role === 'ADMIN' ? 'admin-dashboard' : 'cli-dashboard'; } return page; }
+    if (!authHydrated) return 'login';
+    if (isAuthenticated && user) {
+      if (!role) return null;
+      if (page === 'login' || page === 'signup') {
+        if (role === 'admin') return 'admin-dashboard';
+        if (role === 'cli') return 'cli-dashboard';
+      }
+      if (role === 'admin' && page === 'cli-dashboard') return 'admin-dashboard';
+      if (role === 'cli' && page === 'admin-dashboard') return 'cli-dashboard';
+      return page;
+    }
     return page === 'signup' ? 'signup' : 'login';
-  }, [isAuthenticated, user, page]);
+  }, [authHydrated, isAuthenticated, user, role, page]);
+
+  if (!authHydrated || (isAuthenticated && user && !role)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground">
+        Loading...
+      </div>
+    );
+  }
 
   return (
     <AnimatePresence mode="wait">

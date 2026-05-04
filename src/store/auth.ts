@@ -29,6 +29,7 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isAuthenticated: false,
       setAuth: (token: string, user: User) => {
+        console.log('Auth setAuth role:', user.role);
         set({ token, user, isAuthenticated: true });
       },
       clearAuth: () => {

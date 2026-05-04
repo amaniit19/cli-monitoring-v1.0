@@ -216,7 +216,20 @@ export const adminGapsApi = {
 };
 
 export const reminderApi = {
-  send: (data: { receiverId: string; message: string; method?: string }) =>
+  send: (data: {
+    receiverId?: string;
+    recipientUserId?: string;
+    all?: boolean;
+    title?: string;
+    message: string;
+    reportType?: string;
+    dueDate?: string;
+    priority?: string;
+    status?: string;
+    emailEnabled?: boolean;
+    smsEnabled?: boolean;
+    appNotificationEnabled?: boolean;
+  }) =>
     apiRequest('/api/admin/remind', { method: 'POST', body: data }),
   getHistory: (limit?: number, offset?: number) =>
     apiRequest(`/api/admin/remind?limit=${limit || 20}&offset=${offset || 0}`),
@@ -224,6 +237,10 @@ export const reminderApi = {
 
 export const remindersApi = {
   getReceived: () => apiRequest('/api/reminders/received'),
+  acknowledge: (reminderId: string) =>
+    apiRequest('/api/reminders/received', { method: 'PATCH', body: { reminderId, status: 'acknowledged' } }),
+  complete: (reminderId: string) =>
+    apiRequest('/api/reminders/received', { method: 'PATCH', body: { reminderId, status: 'completed' } }),
 };
 
 export const cliSummaryApi = {

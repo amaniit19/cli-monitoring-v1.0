@@ -12,7 +12,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Employee ID and Password are required' }, { status: 400 });
     }
 
-    const user = await db.user.findUnique({ where: { employeeId } });
+    const user = await db.user.findUnique({
+      where: { employeeId },
+      select: {
+        id: true,
+        name: true,
+        employeeId: true,
+        phone: true,
+        password: true,
+        role: true,
+        hq: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
     if (!user) {
       logAudit({ action: AuditActions.LOGIN_FAILED, resource: 'User', details: { employeeId: body.employeeId, reason: 'user_not_found' } });
       return NextResponse.json({ error: 'Employee ID not found', code: 'USER_NOT_FOUND' }, { status: 401 });
@@ -33,7 +46,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Incorrect password', code: 'WRONG_PASSWORD' }, { status: 401 });
     }
 
-    const token = generateToken({ userId: user.id, role: user.role, employeeId: user.employeeId });
+    console.log('Login role from DB:', { employeeId: user.employeeId, role: user.role });
+
+    const token = generateToken({ id: user.id, userId: user.id, role: user.role, employeeId: user.employeeId });
 
     logAudit({ userId: user.id, action: AuditActions.LOGIN, resource: 'User', resourceId: user.id });
 
