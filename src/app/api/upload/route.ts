@@ -4,7 +4,7 @@ import { verifyToken } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
-const BUCKET_NAME = 'uploads';
+const BUCKET_NAME = process.env.SUPABASE_STORAGE_BUCKET || 'uploads';
 
 function sanitizeFileName(fileName: string) {
   const safeName = fileName

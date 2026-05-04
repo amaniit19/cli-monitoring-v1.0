@@ -2449,11 +2449,13 @@ function ReportsTable({ type, userId, isAdmin, enableBulk, fromDate, toDate }: {
           return true;
         });
       } else {
-        const d = type === 'counseling' ? (r as CounselingReport).date : (r as AmbushReport).date;
-        const reportDate = new Date(d).toISOString().split('T')[0];
-        if (fromDate && reportDate < fromDate) return false;
-        if (toDate && reportDate > toDate) return false;
-        return true;
+        result = result.filter((r) => {
+          const d = type === 'counseling' ? (r as CounselingReport).date : (r as AmbushReport).date;
+          const reportDate = new Date(d).toISOString().split('T')[0];
+          if (fromDate && reportDate < fromDate) return false;
+          if (toDate && reportDate > toDate) return false;
+          return true;
+        });
       }
     }
 
