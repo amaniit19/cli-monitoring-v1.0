@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
         role: true,
         isActive: true,
         isCreatedByAdmin: true,
+        mustChangePassword: true,
         password: true,
       },
     });
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     if (user.role === 'ADMIN') {
       return NextResponse.json({
         valid: false,
-        message: 'Admin accounts cannot register here.',
+        message: 'Admin accounts do not register here. Please return to the Sign In page and log in directly.',
       }, { status: 403 });
     }
 
@@ -58,8 +59,8 @@ export async function POST(request: NextRequest) {
       }, { status: 403 });
     }
 
-    // Check if already registered (has a real password set)
-    if (user.password && user.password.length > 10) {
+    // Check if already registered (CLI has already created their permanent password)
+    if (user.mustChangePassword === false && user.password && user.password.length > 10) {
       return NextResponse.json({
         valid: false,
         alreadyRegistered: true,

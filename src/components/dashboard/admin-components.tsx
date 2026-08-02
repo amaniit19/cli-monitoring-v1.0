@@ -2833,26 +2833,33 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const updateField = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const resetForm = () => setForm({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
+  const updateField = (field: string, value: string) => {
+    setErrorMessage('');
+    setForm((f) => ({ ...f, [field]: value }));
+  };
+
+  const resetForm = () => {
+    setErrorMessage('');
+    setForm({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage('');
     if (!form.name.trim()) { toast.error('Please enter the employee name'); return; }
     if (!form.employeeId.trim()) { toast.error('Please enter the Employee ID'); return; }
     if (form.employeeId.trim().length < 3) { toast.error('Employee ID must be at least 3 characters'); return; }
-    if (!form.phone.trim()) { toast.error('Please enter the mobile number'); return; }
-    if (!form.password) { toast.error('Please set a password for the user'); return; }
-    if (form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
-    if (form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
+    if (form.password && form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
+    if (form.password && form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
 
     setLoading(true);
     try {
       await adminApi.addUser({
         name: form.name.trim(),
         employeeId: form.employeeId.trim(),
-        phone: form.phone.trim(),
+        phone: form.phone.trim() || 'N/A',
         email: form.email.trim() || undefined,
         hq: form.hq.trim() || undefined,
         password: form.password,
@@ -2862,7 +2869,9 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
       onOpenChange(false);
       onUserAdded();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to create user');
+      const msg = err instanceof Error ? err.message : 'Failed to create user';
+      setErrorMessage(msg);
+      toast.error('Cannot create user', { description: msg });
     } finally {
       setLoading(false);
     }
@@ -2881,6 +2890,17 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
           <DialogDescription>Create a new CLI employee account. The employee can login with the credentials you set.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-2 form-field-stagger">
+          {/* User Already Exists Alert */}
+          {errorMessage && (
+            <div className="p-3.5 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm flex items-start gap-2.5 shadow-sm animate-in fade-in slide-in-from-top-2">
+              <AlertCircle className="h-5 w-5 shrink-0 text-destructive mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-xs uppercase tracking-wider">User Already Exists / Creation Error</p>
+                <p className="text-xs font-medium leading-relaxed">{errorMessage}</p>
+              </div>
+            </div>
+          )}
+
           {/* Employee ID & Name */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">

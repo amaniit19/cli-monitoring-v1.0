@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     // Validate Employee ID exists and was created by Admin
     const existingUser = await db.user.findUnique({
       where: { employeeId },
-      select: { id: true, isCreatedByAdmin: true, role: true, isActive: true, password: true },
+      select: { id: true, isCreatedByAdmin: true, mustChangePassword: true, role: true, isActive: true, password: true },
     });
 
     if (!existingUser || existingUser.role === 'ADMIN') {
@@ -30,8 +30,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Your Employee ID was not approved by admin. Please contact your administrator.', code: 'NOT_APPROVED' }, { status: 403 });
     }
 
-    // Check if user already has a password (already registered)
-    if (existingUser.password && existingUser.password.length > 10) {
+    // Check if user already has a permanent password
+    if (existingUser.mustChangePassword === false && existingUser.password && existingUser.password.length > 10) {
       return NextResponse.json({ error: 'Your account is already set up. Please login directly with your Employee ID and password.', code: 'ALREADY_REGISTERED' }, { status: 409 });
     }
 
@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
       data: {
         phone: phone.trim(),
         password: hashedPassword,
+        mustChangePassword: false,
         name: name.trim(),
         hq: hq || undefined,
         lpList: lpList ? JSON.stringify(lpList) : undefined,

@@ -116,14 +116,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'message is required' }, { status: 400 });
     }
 
+    const emailEnabled = Boolean(body.emailEnabled);
+    const smsEnabled = Boolean(body.smsEnabled);
+    const appNotificationEnabled = body.appNotificationEnabled !== false;
+
     const recipients = sendToAll
       ? await db.user.findMany({
           where: { role: 'CLI', isActive: true },
-          select: { id: true, name: true, employeeId: true },
+          select: { id: true, name: true, employeeId: true, phone: true, email: true },
         })
       : await db.user.findMany({
           where: { id: recipientUserId, role: 'CLI', isActive: true },
-          select: { id: true, name: true, employeeId: true },
+          select: { id: true, name: true, employeeId: true, phone: true, email: true },
         });
 
     if (recipients.length === 0) {
@@ -139,12 +143,30 @@ export async function POST(request: NextRequest) {
       dueDate: parseDueDate(body.dueDate),
       priority: normalizePriority(body.priority),
       status: normalizeStatus(body.status),
-      emailEnabled: Boolean(body.emailEnabled),
-      smsEnabled: Boolean(body.smsEnabled),
-      appNotificationEnabled: body.appNotificationEnabled !== false,
+      emailEnabled,
+      smsEnabled,
+      appNotificationEnabled,
     }));
 
     await db.reminder.createMany({ data: reminderData });
+
+    // Trigger SMS and Email dispatchers asynchronously
+    const { sendEmailNotification, sendSMSNotification } = await import('@/lib/notifications');
+    recipients.forEach((recipient) => {
+      if (emailEnabled && recipient.email) {
+        sendEmailNotification({
+          to: recipient.email,
+          subject: title,
+          text: `Dear ${recipient.name},\n\n${message}\n\nRegards,\nRailway CLI Monitoring System`,
+        }).catch((err) => console.error('Email dispatch error:', err));
+      }
+      if (smsEnabled && recipient.phone) {
+        sendSMSNotification({
+          to: recipient.phone,
+          message: `[CLI Monitoring] ${title}: ${message}`,
+        }).catch((err) => console.error('SMS dispatch error:', err));
+      }
+    });
 
     const createdReminders = await db.reminder.findMany({
       where: {

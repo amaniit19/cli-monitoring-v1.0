@@ -16,8 +16,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, employeeId, phone, email, hq, password } = body;
 
-    if (!name || !employeeId || !phone) {
-      return NextResponse.json({ error: 'Name, Employee ID, and Mobile Number are required' }, { status: 400 });
+    if (!name || !employeeId) {
+      return NextResponse.json({ error: 'Name and Employee ID are required' }, { status: 400 });
     }
 
     if (employeeId.trim().length < 3) {
@@ -31,13 +31,16 @@ export async function POST(request: NextRequest) {
     // Check if Employee ID already exists
     const existingUser = await db.user.findUnique({ where: { employeeId: employeeId.trim() } });
     if (existingUser) {
-      return NextResponse.json({ error: 'Employee ID already exists' }, { status: 409 });
+      return NextResponse.json({ error: `Employee ID "${employeeId.trim()}" already exists. Please use a unique Employee ID.` }, { status: 409 });
     }
 
-    // Check if phone already exists
-    const existingPhone = await db.user.findFirst({ where: { phone: phone.trim() } });
-    if (existingPhone) {
-      return NextResponse.json({ error: 'Mobile number already registered' }, { status: 409 });
+    // Check if phone already exists (only if provided and not N/A)
+    const phoneVal = phone?.trim() || '';
+    if (phoneVal && phoneVal !== 'N/A') {
+      const existingPhone = await db.user.findFirst({ where: { phone: phoneVal } });
+      if (existingPhone) {
+        return NextResponse.json({ error: 'Mobile number already registered to another user' }, { status: 409 });
+      }
     }
 
     const hashedPassword = password ? await hashPassword(password) : null;
@@ -46,12 +49,13 @@ export async function POST(request: NextRequest) {
       data: {
         name: name.trim(),
         employeeId: employeeId.trim(),
-        phone: phone.trim(),
+        phone: phoneVal || 'N/A',
         email: email?.trim() || null,
         password: hashedPassword || '',
         role: 'CLI',
         hq: hq?.trim() || null,
         isCreatedByAdmin: true,
+        mustChangePassword: true,
         isActive: true,
       },
     });

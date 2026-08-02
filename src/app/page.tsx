@@ -563,7 +563,7 @@ function SuccessAnimation({ show, message }: { show: boolean; message: string })
 }
 
 // ==================== LOGIN PAGE ====================
-function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
+function LoginPage({ onGoSignup }: { onGoSignup: (initialEmployeeId?: string) => void }) {
   const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -577,7 +577,19 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
     if (!employeeId || !password) { toast.error('Please enter Employee ID and Password'); return; }
     setLoading(true);
     try {
-      const data = await authApi.login(employeeId, password) as { token: string; user: { id: string; name: string; employeeId: string; phone: string; role: string; hq: string | null } };
+      const data = await authApi.login(employeeId, password) as {
+        token: string;
+        mustChangePassword?: boolean;
+        user: { id: string; name: string; employeeId: string; phone: string; role: string; hq: string | null; mustChangePassword?: boolean };
+      };
+
+      const isUserAdmin = data.user?.role === 'ADMIN' || data.user?.role === 'ADMIN001';
+      if (!isUserAdmin && (data.mustChangePassword || data.user?.mustChangePassword)) {
+        toast.info('Temporary password detected. Please set your new password to complete setup.');
+        onGoSignup(employeeId);
+        return;
+      }
+
       setAuth(data.token, data.user);
       toast.success(`Welcome, ${data.user.name}!`);
     } catch (err: unknown) {
@@ -890,9 +902,10 @@ function LoginPage({ onGoSignup }: { onGoSignup: () => void }) {
 }
 
 // ==================== SIGNUP PAGE ====================
-function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
+function SignupPage({ onGoLogin, initialEmployeeId }: { onGoLogin: () => void; initialEmployeeId?: string }) {
+  const safeInitialId = typeof initialEmployeeId === 'string' ? initialEmployeeId.trim() : '';
   const [form, setForm] = useState({
-    name: '', employeeId: '', phone: '', password: '', confirmPassword: '', hq: '',
+    name: '', employeeId: safeInitialId, phone: '', password: '', confirmPassword: '', hq: '',
   });
   const [lpList, setLpList] = useState<Array<{ name: string; hq: string }>>([]);
   const [alpList, setAlpList] = useState<Array<{ name: string; hq: string }>>([]);
@@ -902,6 +915,25 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
   const [verifiedName, setVerifiedName] = useState('');
   const [verificationError, setVerificationError] = useState('');
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+
+  useEffect(() => {
+    const empId = typeof initialEmployeeId === 'string' ? initialEmployeeId.trim() : '';
+    if (empId && !isVerified) {
+      authApi.validateEmployee(empId).then((result) => {
+        const res = result as { valid: boolean; user?: { name: string; employeeId: string; phone?: string; hq?: string } };
+        if (res.valid) {
+          setIsVerified(true);
+          setVerifiedName(res.user?.name || '');
+          setForm((f) => ({
+            ...f,
+            name: res.user?.name || '',
+            phone: res.user?.phone || f.phone,
+            hq: res.user?.hq || f.hq,
+          }));
+        }
+      }).catch(() => { /* silent fallback */ });
+    }
+  }, [initialEmployeeId, isVerified]);
 
   const updateForm = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
   const addLpEntry = () => setLpList((l) => [...l, { name: '', hq: '' }]);
@@ -914,13 +946,14 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
     setAlpList((l) => l.map((e, i) => (i === idx ? { ...e, [field]: value } : e)));
 
   const handleValidate = async () => {
-    if (!form.employeeId.trim()) { toast.error('Please enter your Employee ID'); return; }
+    const empId = (form.employeeId || '').trim();
+    if (!empId) { toast.error('Please enter your Employee ID'); return; }
     setValidating(true);
     setVerificationError('');
     setIsVerified(false);
     setVerifiedName('');
     try {
-      const result = await authApi.validateEmployee(form.employeeId.trim()) as { valid: boolean; alreadyRegistered?: boolean; user?: { name: string; employeeId: string; phone?: string; hq?: string }; message: string };
+      const result = await authApi.validateEmployee(empId) as { valid: boolean; alreadyRegistered?: boolean; user?: { name: string; employeeId: string; phone?: string; hq?: string }; message: string };
       if (result.valid) {
         setIsVerified(true);
         setVerifiedName(result.user?.name || '');
@@ -933,12 +966,13 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
         setVerifiedName(result.user?.name || '');
         toast.info(result.message);
       } else {
-        setVerificationError(result.message);
-        toast.error(result.message);
+        setVerificationError(result.message || 'Employee ID not found. Please contact your administrator.');
+        toast.error(result.message || 'Validation failed');
       }
-    } catch {
-      setVerificationError('Validation failed. Please check your Employee ID and try again.');
-      toast.error('Validation failed');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Employee ID not found or not approved. Please contact your administrator.';
+      setVerificationError(msg);
+      toast.error('Validation failed', { description: 'Please contact your administrator.' });
     } finally { setValidating(false); }
   };
 
@@ -1100,7 +1134,7 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                     </motion.div>
                   )}
 
-                  <Button type="button" className="w-full btn-gradient gap-2" onClick={handleValidate} disabled={validating || !form.employeeId.trim()}>
+                  <Button type="button" className="w-full btn-gradient gap-2" onClick={handleValidate} disabled={validating || !String(form.employeeId || '').trim()}>
                     {validating ? (
                       <span className="flex items-center gap-2">
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -1169,33 +1203,6 @@ function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                     </div>
                   </div>
 
-              <div className="form-divider-enhanced" />
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">LP List (Loco Pilot)</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={addLpEntry}><Plus className="h-3 w-3 mr-1" /> Add LP</Button>
-                </div>
-                {lpList.map((entry, idx) => (
-                  <div key={idx} className="flex gap-2 items-start">
-                    <Input placeholder="LP Name" value={entry.name} onChange={(e) => updateLpEntry(idx, 'name', e.target.value)} className="flex-1" />
-                    <Input placeholder="HQ" value={entry.hq} onChange={(e) => updateLpEntry(idx, 'hq', e.target.value)} className="flex-1" />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeLpEntry(idx)} className="shrink-0 text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">ALP List (Asst. Loco Pilot)</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={addAlpEntry}><Plus className="h-3 w-3 mr-1" /> Add ALP</Button>
-                </div>
-                {alpList.map((entry, idx) => (
-                  <div key={idx} className="flex gap-2 items-start">
-                    <Input placeholder="ALP Name" value={entry.name} onChange={(e) => updateAlpEntry(idx, 'name', e.target.value)} className="flex-1" />
-                    <Input placeholder="HQ" value={entry.hq} onChange={(e) => updateAlpEntry(idx, 'hq', e.target.value)} className="flex-1" />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeAlpEntry(idx)} className="shrink-0 text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-              </div>
               <div className="flex gap-3 pt-2">
                 <Button type="submit" className="flex-1 btn-gradient btn-ripple" disabled={loading}>
                   {loading ? (
@@ -5402,6 +5409,9 @@ function InspectionGapsWidget() {
   const [reminderDialog, setReminderDialog] = useState<InspectionGap | null>(null);
   const [reminderMsg, setReminderMsg] = useState('');
   const [sending, setSending] = useState(false);
+  const [emailEnabled, setEmailEnabled] = useState(true);
+  const [smsEnabled, setSmsEnabled] = useState(true);
+  const [appNotificationEnabled, setAppNotificationEnabled] = useState(true);
 
   useEffect(() => {
     adminGapsApi.getGaps().then((data) => {
@@ -5417,6 +5427,10 @@ function InspectionGapsWidget() {
 
   const handleSendReminder = async () => {
     if (!reminderDialog || !reminderMsg.trim()) return;
+    if (!appNotificationEnabled && !smsEnabled && !emailEnabled) {
+      toast.error('Please select at least one notification channel');
+      return;
+    }
     setSending(true);
     try {
       const result = await reminderApi.send({
@@ -5426,13 +5440,18 @@ function InspectionGapsWidget() {
         reportType: 'inspection',
         priority: reminderDialog.daysSinceActivity >= 999 || reminderDialog.daysSinceActivity >= 14 ? 'high' : 'medium',
         status: 'pending',
-        emailEnabled: false,
-        smsEnabled: false,
-        appNotificationEnabled: true,
+        emailEnabled,
+        smsEnabled,
+        appNotificationEnabled,
       }) as { success: boolean; count: number };
 
       if (result.success) {
-        toast.success(`In-app reminder sent to ${reminderDialog.name}`);
+        const channels = [
+          appNotificationEnabled && 'In-App',
+          smsEnabled && 'SMS',
+          emailEnabled && 'Email',
+        ].filter(Boolean).join(', ');
+        toast.success(`Reminder dispatched to ${reminderDialog.name} via ${channels || 'selected channels'}`);
       }
       setReminderDialog(null);
       setReminderMsg('');
@@ -5523,13 +5542,25 @@ function InspectionGapsWidget() {
               </Badge>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="text-[10px] border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
-                <MessageSquare className="h-3 w-3 mr-1" />In-app only
-              </Badge>
-              <Badge variant="outline" className="text-[10px] border-muted-foreground/30 text-muted-foreground">
-                SMS/email placeholders disabled
-              </Badge>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Notification Channels</Label>
+              <div className="grid grid-cols-3 gap-2">
+                <label className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-medium cursor-pointer transition-all ${appNotificationEnabled ? 'bg-purple-50 border-purple-300 text-purple-800 dark:bg-purple-950/40 dark:border-purple-700 dark:text-purple-300 shadow-sm' : 'bg-muted/30 border-border text-muted-foreground opacity-70'}`}>
+                  <input type="checkbox" checked={appNotificationEnabled} onChange={(e) => setAppNotificationEnabled(e.target.checked)} className="rounded text-purple-600 focus:ring-purple-500" />
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  In-App
+                </label>
+                <label className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-medium cursor-pointer transition-all ${smsEnabled ? 'bg-green-50 border-green-300 text-green-800 dark:bg-green-950/40 dark:border-green-700 dark:text-green-300 shadow-sm' : 'bg-muted/30 border-border text-muted-foreground opacity-70'}`}>
+                  <input type="checkbox" checked={smsEnabled} onChange={(e) => setSmsEnabled(e.target.checked)} className="rounded text-green-600 focus:ring-green-500" />
+                  <Smartphone className="h-3.5 w-3.5" />
+                  SMS
+                </label>
+                <label className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-medium cursor-pointer transition-all ${emailEnabled ? 'bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-950/40 dark:border-blue-700 dark:text-blue-300 shadow-sm' : 'bg-muted/30 border-border text-muted-foreground opacity-70'}`}>
+                  <input type="checkbox" checked={emailEnabled} onChange={(e) => setEmailEnabled(e.target.checked)} className="rounded text-blue-600 focus:ring-blue-500" />
+                  <Mail className="h-3.5 w-3.5" />
+                  Email
+                </label>
+              </div>
             </div>
 
             {/* Message */}
@@ -5595,6 +5626,9 @@ function ReminderHistoryPanel() {
   const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
   const [bulkMessage, setBulkMessage] = useState('Please review and complete your pending inspection reports.');
   const [bulkSending, setBulkSending] = useState(false);
+  const [bulkEmailEnabled, setBulkEmailEnabled] = useState(true);
+  const [bulkSmsEnabled, setBulkSmsEnabled] = useState(true);
+  const [bulkAppEnabled, setBulkAppEnabled] = useState(true);
 
   const fetchHistory = useCallback(async () => {
     setLoading(true);
@@ -5624,6 +5658,10 @@ function ReminderHistoryPanel() {
 
   const handleSendBulkReminder = async () => {
     if (!bulkMessage.trim()) return;
+    if (!bulkAppEnabled && !bulkSmsEnabled && !bulkEmailEnabled) {
+      toast.error('Please select at least one notification channel');
+      return;
+    }
     setBulkSending(true);
     try {
       const result = await reminderApi.send({
@@ -5633,13 +5671,18 @@ function ReminderHistoryPanel() {
         reportType: 'inspection',
         priority: 'medium',
         status: 'pending',
-        emailEnabled: false,
-        smsEnabled: false,
-        appNotificationEnabled: true,
+        emailEnabled: bulkEmailEnabled,
+        smsEnabled: bulkSmsEnabled,
+        appNotificationEnabled: bulkAppEnabled,
       }) as { success: boolean; count: number };
 
       if (result.success) {
-        toast.success(`In-app reminder created for ${result.count} CLI${result.count === 1 ? '' : 's'}`);
+        const channels = [
+          bulkAppEnabled && 'In-App',
+          bulkSmsEnabled && 'SMS',
+          bulkEmailEnabled && 'Email',
+        ].filter(Boolean).join(', ');
+        toast.success(`Reminder dispatched to ${result.count} CLI${result.count === 1 ? '' : 's'} via ${channels || 'selected channels'}`);
         setBulkDialogOpen(false);
         fetchHistory();
       }
@@ -5728,12 +5771,12 @@ function ReminderHistoryPanel() {
                           <div className="flex items-center gap-1 flex-wrap">
                             {r.smsEnabled && (
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950/30 dark:text-green-400">
-                                <Smartphone className="h-2.5 w-2.5" />SMS Placeholder
+                                <Smartphone className="h-2.5 w-2.5" />SMS
                               </Badge>
                             )}
                             {r.emailEnabled && (
                               <Badge variant="outline" className="text-[10px] px-1.5 py-0 gap-0.5 border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
-                                <Mail className="h-2.5 w-2.5" />Email Placeholder
+                                <Mail className="h-2.5 w-2.5" />Email
                               </Badge>
                             )}
                             {r.appNotificationEnabled && (
@@ -5775,16 +5818,28 @@ function ReminderHistoryPanel() {
               <SendHorizonal className="h-4 w-4 text-amber-500" />
               Remind All CLIs
             </DialogTitle>
-            <DialogDescription>Create an internal in-app reminder for every active CLI</DialogDescription>
+            <DialogDescription>Dispatch reminder notifications to every active CLI</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="text-[10px] border-purple-300 bg-purple-50 text-purple-700 dark:border-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
-                <MessageSquare className="h-3 w-3 mr-1" />In-app only
-              </Badge>
-              <Badge variant="outline" className="text-[10px] border-muted-foreground/30 text-muted-foreground">
-                SMS/email placeholders disabled
-              </Badge>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Notification Channels</Label>
+              <div className="grid grid-cols-3 gap-2">
+                <label className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-medium cursor-pointer transition-all ${bulkAppEnabled ? 'bg-purple-50 border-purple-300 text-purple-800 dark:bg-purple-950/40 dark:border-purple-700 dark:text-purple-300 shadow-sm' : 'bg-muted/30 border-border text-muted-foreground opacity-70'}`}>
+                  <input type="checkbox" checked={bulkAppEnabled} onChange={(e) => setBulkAppEnabled(e.target.checked)} className="rounded text-purple-600 focus:ring-purple-500" />
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  In-App
+                </label>
+                <label className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-medium cursor-pointer transition-all ${bulkSmsEnabled ? 'bg-green-50 border-green-300 text-green-800 dark:bg-green-950/40 dark:border-green-700 dark:text-green-300 shadow-sm' : 'bg-muted/30 border-border text-muted-foreground opacity-70'}`}>
+                  <input type="checkbox" checked={bulkSmsEnabled} onChange={(e) => setBulkSmsEnabled(e.target.checked)} className="rounded text-green-600 focus:ring-green-500" />
+                  <Smartphone className="h-3.5 w-3.5" />
+                  SMS
+                </label>
+                <label className={`flex items-center gap-2 p-2 rounded-lg border text-xs font-medium cursor-pointer transition-all ${bulkEmailEnabled ? 'bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-950/40 dark:border-blue-700 dark:text-blue-300 shadow-sm' : 'bg-muted/30 border-border text-muted-foreground opacity-70'}`}>
+                  <input type="checkbox" checked={bulkEmailEnabled} onChange={(e) => setBulkEmailEnabled(e.target.checked)} className="rounded text-blue-600 focus:ring-blue-500" />
+                  <Mail className="h-3.5 w-3.5" />
+                  Email
+                </label>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="bulk-reminder-msg" className="text-sm font-medium">Message</Label>
@@ -8332,18 +8387,25 @@ function AdminReports() {
 function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; onOpenChange: (open: boolean) => void; onUserAdded: () => void }) {
   const [form, setForm] = useState({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const updateField = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
+  const updateField = (field: string, value: string) => {
+    setErrorMessage('');
+    setForm((f) => ({ ...f, [field]: value }));
+  };
 
-  const resetForm = () => setForm({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
+  const resetForm = () => {
+    setErrorMessage('');
+    setForm({ name: '', employeeId: '', phone: '', email: '', hq: '', password: '', confirmPassword: '' });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage('');
     if (!form.name.trim()) { toast.error('Please enter the employee name'); return; }
     if (!form.employeeId.trim()) { toast.error('Please enter the Employee ID'); return; }
     if (form.employeeId.trim().length < 3) { toast.error('Employee ID must be at least 3 characters'); return; }
-    if (!form.phone.trim()) { toast.error('Please enter the mobile number'); return; }
     if (form.password && form.password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
     if (form.password && form.password !== form.confirmPassword) { toast.error('Passwords do not match'); return; }
 
@@ -8352,7 +8414,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
       await adminApi.addUser({
         name: form.name.trim(),
         employeeId: form.employeeId.trim(),
-        phone: form.phone.trim(),
+        phone: form.phone.trim() || 'N/A',
         email: form.email.trim() || undefined,
         hq: form.hq.trim() || undefined,
         password: form.password,
@@ -8366,7 +8428,9 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
       onOpenChange(false);
       onUserAdded();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to create user');
+      const msg = err instanceof Error ? err.message : 'Failed to create user';
+      setErrorMessage(msg);
+      toast.error('Cannot create user', { description: msg });
     } finally {
       setLoading(false);
     }
@@ -8385,6 +8449,17 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
           <DialogDescription>Create a new CLI employee account. The employee can login with the credentials you set.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 pt-2 form-field-stagger">
+          {/* User Already Exists Alert */}
+          {errorMessage && (
+            <div className="p-3.5 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm flex items-start gap-2.5 shadow-sm animate-in fade-in slide-in-from-top-2">
+              <AlertCircle className="h-5 w-5 shrink-0 text-destructive mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-xs uppercase tracking-wider">User Already Exists / Creation Error</p>
+                <p className="text-xs font-medium leading-relaxed">{errorMessage}</p>
+              </div>
+            </div>
+          )}
+
           {/* Employee ID & Name */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -8422,7 +8497,7 @@ function AddNewUserDialog({ open, onOpenChange, onUserAdded }: { open: boolean; 
             <div className="space-y-2">
               <Label htmlFor="add-phone" className="flex items-center gap-1.5">
                 <Phone className="h-3.5 w-3.5 text-primary" />
-                Mobile Number <span className="text-destructive">*</span>
+                Mobile Number
               </Label>
               <div className="relative group">
                 <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
@@ -9839,6 +9914,7 @@ function normalizeUserRole(role: string | null | undefined): 'admin' | 'cli' | n
 
 export default function Home() {
   const [page, setPage] = useState<PageState>('login');
+  const [prefilledEmployeeId, setPrefilledEmployeeId] = useState('');
   const [authHydrated, setAuthHydrated] = useState(false);
   const { isAuthenticated, user } = useAuthStore();
   const role = normalizeUserRole(user?.role);
@@ -9887,8 +9963,28 @@ export default function Home() {
 
   return (
     <AnimatePresence mode="wait">
-      {effectivePage === 'login' && <motion.div key="login" {...fadeIn}><LoginPage onGoSignup={() => setPage('signup')} /></motion.div>}
-      {effectivePage === 'signup' && <motion.div key="signup" {...fadeIn}><SignupPage onGoLogin={() => setPage('login')} /></motion.div>}
+      {effectivePage === 'login' && (
+        <motion.div key="login" {...fadeIn}>
+          <LoginPage
+            onGoSignup={(empId?: unknown) => {
+              if (typeof empId === 'string') {
+                setPrefilledEmployeeId(empId);
+              } else {
+                setPrefilledEmployeeId('');
+              }
+              setPage('signup');
+            }}
+          />
+        </motion.div>
+      )}
+      {effectivePage === 'signup' && (
+        <motion.div key="signup" {...fadeIn}>
+          <SignupPage
+            initialEmployeeId={prefilledEmployeeId}
+            onGoLogin={() => setPage('login')}
+          />
+        </motion.div>
+      )}
       {effectivePage === 'cli-dashboard' && <motion.div key="cli" {...fadeIn}><CLIDashboard /></motion.div>}
       {effectivePage === 'admin-dashboard' && <motion.div key="admin" {...fadeIn}><AdminDashboard /></motion.div>}
 

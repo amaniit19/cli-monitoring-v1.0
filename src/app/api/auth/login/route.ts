@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
         role: true,
         hq: true,
         isActive: true,
+        mustChangePassword: true,
         createdAt: true,
       },
     });
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Incorrect password', code: 'WRONG_PASSWORD' }, { status: 401 });
     }
 
-    console.log('Login role from DB:', { employeeId: user.employeeId, role: user.role });
+    console.log('Login role from DB:', { employeeId: user.employeeId, role: user.role, mustChangePassword: user.mustChangePassword });
 
     const token = generateToken({ id: user.id, userId: user.id, role: user.role, employeeId: user.employeeId });
 
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       token,
+      mustChangePassword: user.role === 'CLI' ? Boolean(user.mustChangePassword) : false,
       user: {
         id: user.id,
         name: user.name,
@@ -61,6 +63,7 @@ export async function POST(request: NextRequest) {
         phone: user.phone,
         role: user.role,
         hq: user.hq,
+        mustChangePassword: user.role === 'CLI' ? Boolean(user.mustChangePassword) : false,
         createdAt: user.createdAt,
       },
     });

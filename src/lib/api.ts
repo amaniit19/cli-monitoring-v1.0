@@ -7,6 +7,28 @@ interface RequestOptions {
   headers?: Record<string, string>;
 }
 
+async function parseJsonResponse(response: Response, endpoint: string) {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      return await response.json();
+    } catch {
+      // Fall through to text handling if json parsing fails
+    }
+  }
+
+  const text = await response.text();
+  if (text.startsWith('<!DOCTYPE') || text.startsWith('<html') || contentType.includes('text/html')) {
+    throw new Error(`Server returned HTML instead of JSON (${response.status} ${response.statusText}) for ${endpoint}`);
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(text.trim() || `Server error (${response.status} ${response.statusText})`);
+  }
+}
+
 export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, headers = {} } = options;
 
@@ -34,10 +56,10 @@ export async function apiRequest<T>(endpoint: string, options: RequestOptions = 
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  const data = await response.json();
+  const data = await parseJsonResponse(response, endpoint);
 
   if (!response.ok) {
-    throw new Error(data.error || 'Request failed');
+    throw new Error(data?.error || `Request failed with status ${response.status}`);
   }
 
   return data as T;
@@ -110,8 +132,8 @@ export const uploadApi = {
       headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Upload failed');
+    const data = await parseJsonResponse(response, '/api/upload');
+    if (!response.ok) throw new Error(data?.error || 'Upload failed');
     return data;
   },
 };
@@ -156,8 +178,8 @@ export const adminApi = {
       headers: { Authorization: `Bearer ${token}` },
       body: formData,
     }).then(async r => {
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || 'Import failed');
+      const data = await parseJsonResponse(r, '/api/admin/backup');
+      if (!r.ok) throw new Error(data?.error || 'Import failed');
       return data;
     });
   },
@@ -279,8 +301,8 @@ export const staffApi = {
       headers: { Authorization: `Bearer ${token}` },
       body: formData,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Import failed');
+    const data = await parseJsonResponse(response, '/api/staff/import');
+    if (!response.ok) throw new Error(data?.error || 'Import failed');
     return data;
   },
 };

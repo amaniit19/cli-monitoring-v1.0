@@ -34,6 +34,7 @@ model User {
   alpList     String?  // JSON array of {name, hq}
   isActive         Boolean  @default(true)
   isCreatedByAdmin Boolean  @default(false)
+  mustChangePassword Boolean @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

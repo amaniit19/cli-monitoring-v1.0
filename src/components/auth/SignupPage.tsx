@@ -37,25 +37,27 @@ export function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
     setAlpList((l) => l.map((e, i) => (i === idx ? { ...e, [field]: value } : e)));
 
   const handleValidate = async () => {
-    if (!form.employeeId.trim()) { toast.error('Please enter your Employee ID'); return; }
+    const empId = (form.employeeId || '').trim();
+    if (!empId) { toast.error('Please enter your Employee ID'); return; }
     setValidating(true);
     setVerificationError('');
     setIsVerified(false);
     setVerifiedName('');
     try {
-      const result = await authApi.validateEmployee(form.employeeId.trim()) as { valid: boolean; user?: { name: string; employeeId: string }; message: string };
+      const result = await authApi.validateEmployee(empId) as { valid: boolean; user?: { name: string; employeeId: string }; message: string };
       if (result.valid) {
         setIsVerified(true);
         setVerifiedName(result.user?.name || '');
         updateForm('name', result.user?.name || '');
         toast.success('Employee ID verified! Please set your password to complete registration.');
       } else {
-        setVerificationError(result.message);
-        toast.error(result.message);
+        setVerificationError(result.message || 'Employee ID not found. Please contact your administrator.');
+        toast.error(result.message || 'Validation failed');
       }
-    } catch {
-      setVerificationError('Validation failed. Please check your Employee ID and try again.');
-      toast.error('Validation failed');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Employee ID not found or not approved. Please contact your administrator.';
+      setVerificationError(msg);
+      toast.error('Validation failed', { description: 'Please contact your administrator.' });
     } finally { setValidating(false); }
   };
 
@@ -208,7 +210,7 @@ export function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                     </motion.div>
                   )}
 
-                  <Button type="button" className="w-full btn-gradient gap-2" onClick={handleValidate} disabled={validating || !form.employeeId.trim()}>
+                  <Button type="button" className="w-full btn-gradient gap-2" onClick={handleValidate} disabled={validating || !String(form.employeeId || '').trim()}>
                     {validating ? (
                       <span className="flex items-center gap-2">
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -277,33 +279,6 @@ export function SignupPage({ onGoLogin }: { onGoLogin: () => void }) {
                     </div>
                   </div>
 
-              <div className="form-divider-enhanced" />
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">LP List (Loco Pilot)</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={addLpEntry}><Plus className="h-3 w-3 mr-1" /> Add LP</Button>
-                </div>
-                {lpList.map((entry, idx) => (
-                  <div key={idx} className="flex gap-2 items-start">
-                    <Input placeholder="LP Name" value={entry.name} onChange={(e) => updateLpEntry(idx, 'name', e.target.value)} className="flex-1" />
-                    <Input placeholder="HQ" value={entry.hq} onChange={(e) => updateLpEntry(idx, 'hq', e.target.value)} className="flex-1" />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeLpEntry(idx)} className="shrink-0 text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">ALP List (Asst. Loco Pilot)</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={addAlpEntry}><Plus className="h-3 w-3 mr-1" /> Add ALP</Button>
-                </div>
-                {alpList.map((entry, idx) => (
-                  <div key={idx} className="flex gap-2 items-start">
-                    <Input placeholder="ALP Name" value={entry.name} onChange={(e) => updateAlpEntry(idx, 'name', e.target.value)} className="flex-1" />
-                    <Input placeholder="HQ" value={entry.hq} onChange={(e) => updateAlpEntry(idx, 'hq', e.target.value)} className="flex-1" />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeAlpEntry(idx)} className="shrink-0 text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                ))}
-              </div>
               <div className="flex gap-3 pt-2">
                 <Button type="submit" className="flex-1 btn-gradient btn-ripple" disabled={loading}>
                   {loading ? (
